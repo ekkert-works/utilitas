@@ -64,6 +64,20 @@ func parseTriple(parts []string) (int, int, int, error) {
 	return major, minor, patch, nil
 }
 
+// String names the bump level.
+func (b Bump) String() string {
+	switch b {
+	case Major:
+		return "major"
+	case Minor:
+		return "minor"
+	case Patch:
+		return "patch"
+	default:
+		return "none"
+	}
+}
+
 // HighestBump returns the largest bump among the commit subjects.
 func HighestBump(subjects []string) Bump {
 	highest := None

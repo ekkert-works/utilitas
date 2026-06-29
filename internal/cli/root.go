@@ -10,6 +10,7 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
+	"github.com/ekkert/utilitas/internal/version"
 )
 
 // NewRootCommand builds the utilitas CLI.
@@ -95,6 +96,34 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd)
+	var (
+		versionJSON  bool
+		versionBase  string
+		versionSince string
+	)
+	versionCmd := &cobra.Command{
+		Use:   "version",
+		Short: "Print the planned version changes from conventional commits",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ref := versionBase
+			if versionSince != "" {
+				ref = versionSince
+			}
+			gitCommits, err := git.Commits(root, ref)
+			if err != nil {
+				return err
+			}
+			commits := make([]version.Commit, len(gitCommits))
+			for i, c := range gitCommits {
+				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+			}
+			return RunVersion(os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON)
+		},
+	}
+	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
+	versionCmd.Flags().StringVar(&versionBase, "base", "main", "base branch to compare against")
+	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd)
 	return rootCmd
 }
