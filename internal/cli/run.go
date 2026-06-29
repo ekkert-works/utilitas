@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/ekkert/utilitas/internal/affected"
@@ -64,7 +63,8 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 	})
 	logRunSummary(logger, taskName, results, time.Since(start))
 
-	if err := writeSummary(out, results, asJSON); err != nil {
+	// Color is wired off until colorEnabled lands; see PLAN.md.
+	if err := writeSummary(out, results, asJSON, false); err != nil {
 		return err
 	}
 	return runOutcome(results)
@@ -127,11 +127,11 @@ func cacheHitPercent(cached, eligible int) int {
 	return cached * 100 / eligible
 }
 
-func writeSummary(out io.Writer, results []task.ProjectResult, asJSON bool) error {
+func writeSummary(out io.Writer, results []task.ProjectResult, asJSON, color bool) error {
 	if asJSON {
 		return writeRunJSON(out, results)
 	}
-	return writeRunText(out, results)
+	return writeRunText(out, results, color)
 }
 
 // runOutcome reports a failure when any project's task did not succeed, so the
@@ -190,14 +190,32 @@ func statusOf(r task.ProjectResult) string {
 	}
 }
 
-func writeRunText(out io.Writer, results []task.ProjectResult) error {
-	writer := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(writer, "PROJECT\tSTATUS\tEXIT")
-	for _, r := range results {
-		fmt.Fprintf(writer, "%s\t%s\t%d\n", r.Project.Name, statusOf(r), r.Result.ExitCode)
+// writeRunText prints the per-project summary as an aligned table. Column widths
+// are computed from the plain status words, so coloring a status (which adds
+// invisible ANSI bytes) never disturbs the EXIT column. A tabwriter cannot do
+// this: it counts the escape bytes toward the cell width.
+func writeRunText(out io.Writer, results []task.ProjectResult, color bool) error {
+	nameWidth := len("PROJECT")
+	statusWidth := len("STATUS")
+	statuses := make([]string, len(results))
+	for i, r := range results {
+		statuses[i] = statusOf(r)
+		nameWidth = max(nameWidth, len(r.Project.Name))
+		statusWidth = max(statusWidth, len(statuses[i]))
 	}
-	if err := writer.Flush(); err != nil {
+
+	if _, err := fmt.Fprintf(out, "%-*s  %-*s  %s\n", nameWidth, "PROJECT", statusWidth, "STATUS", "EXIT"); err != nil {
 		return err
+	}
+	for i, r := range results {
+		status := statuses[i]
+		padding := strings.Repeat(" ", statusWidth-len(status))
+		if color {
+			status = paint(status, statusColor(status))
+		}
+		if _, err := fmt.Fprintf(out, "%-*s  %s%s  %d\n", nameWidth, r.Project.Name, status, padding, r.Result.ExitCode); err != nil {
+			return err
+		}
 	}
 	return writeFailureDetails(out, results)
 }
