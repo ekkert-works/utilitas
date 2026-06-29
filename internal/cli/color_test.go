@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -138,5 +141,23 @@ func TestJSONSummaryHasNoEscapesEvenWhenColored(t *testing.T) {
 
 	if strings.Contains(buf.String(), "\x1b") {
 		t.Errorf("JSON summary should never contain ANSI escapes\n%q", buf.String())
+	}
+}
+
+func TestColorDisabledForNonTerminalWriter(t *testing.T) {
+	regularFile, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatalf("create temp file: %v", err)
+	}
+	defer regularFile.Close()
+
+	cases := map[string]io.Writer{
+		"a buffer is not a terminal":       &bytes.Buffer{},
+		"a regular file is not a terminal": regularFile,
+	}
+	for name, writer := range cases {
+		if colorEnabled(writer, "") {
+			t.Errorf("%s: colorEnabled = true, want false", name)
+		}
 	}
 }
