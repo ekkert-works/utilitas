@@ -25,6 +25,39 @@ root, and data commands accept `--json` for machine-readable output.
 
 ## Commands
 
+### onboarding
+
+Sets up the workspace for utilitas and shows example commands. Run this first.
+It is automatic and idempotent: it reports prerequisites (git availability and
+the detected base branch), then applies a few safe setup steps, never overwriting
+existing files.
+
+```sh
+utilitas onboarding            # apply the setup
+utilitas onboarding --dry-run  # preview the steps without writing
+```
+
+The setup steps are:
+
+- add `.utilitas/` to `.gitignore` so the task cache is not committed,
+- create a starter `CODEOWNERS` when none exists,
+- scaffold a `utilitas.yaml` (name, starting version, default tasks) into each
+  discovered project that lacks one.
+
+```
+Setup:
+  create  ignore the .utilitas/ cache directory (.gitignore)
+  create  create a starter CODEOWNERS (CODEOWNERS)
+  create  scaffold utilitas.yaml for example.com/api (api/utilitas.yaml)
+
+Try:
+  utilitas list
+  utilitas run test
+  ...
+```
+
+Re-running it reports each already-satisfied step as `skip`.
+
 ### list
 
 Lists the discovered projects.
