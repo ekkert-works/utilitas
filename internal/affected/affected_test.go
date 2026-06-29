@@ -30,6 +30,33 @@ func TestMapsFileToNearestEnclosingProject(t *testing.T) {
 	}
 }
 
+func TestProjectWithChangedFilesIsAffected(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Root: "services/api"},
+		{Name: "web", Root: "web"},
+		{Name: "db", Root: "services/db"},
+	}
+	changed := []string{"services/api/main.go", "web/index.js"}
+
+	got := affected.DirectlyAffected(projects, changed)
+	want := []string{"api", "web"}
+	if !equalStrings(got, want) {
+		t.Errorf("DirectlyAffected = %v, want %v", got, want)
+	}
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func TestFileOutsideAnyProjectHasNoOwner(t *testing.T) {
 	projects := []project.Project{{Name: "api", Root: "services/api"}}
 
