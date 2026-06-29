@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/task"
@@ -72,6 +73,23 @@ func TestRunSkipsProjectsThatDoNotDefineTheTask(t *testing.T) {
 	}
 	if runner.calls != 0 {
 		t.Errorf("runner ran %d times; want 0 because no project defines a lint task\n%s", runner.calls, out.String())
+	}
+}
+
+func TestRunSkipsAProjectWhoseTasksMapIsEmpty(t *testing.T) {
+	runner := &okRunner{}
+	fsys := fstest.MapFS{
+		"web/package.json":  &fstest.MapFile{Data: []byte(`{"name":"@org/web"}`)},
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks: {}\n")},
+	}
+	var out bytes.Buffer
+	// "test" is a Node default, but an empty tasks map declares no tasks at all.
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"web/index.js"}, runner, newMemCache(), "test", 4, 0, &out, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+	if runner.calls != 0 {
+		t.Errorf("runner ran %d times; want 0 for a project whose tasks map is empty\n%s", runner.calls, out.String())
 	}
 }
 
