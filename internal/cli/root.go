@@ -60,10 +60,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "affected",
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := base
-			if since != "" {
-				ref = since
-			}
+			ref := baseRef(since, base, git.DetectBaseBranch(root))
 			changed, err := git.ChangedFiles(root, ref)
 			if err != nil {
 				return err
@@ -72,7 +69,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	affectedCmd.Flags().BoolVar(&affectedJSON, "json", false, "emit JSON")
-	affectedCmd.Flags().StringVar(&base, "base", "main", "base branch to compare against")
+	affectedCmd.Flags().StringVar(&base, "base", "", "base branch to compare against (default: the repository's main or master)")
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
 	var (
@@ -88,10 +85,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "Run a task across affected projects with caching and parallelism",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ref := runBase
-			if runSince != "" {
-				ref = runSince
-			}
+			ref := baseRef(runSince, runBase, git.DetectBaseBranch(root))
 			changed, err := git.ChangedFiles(root, ref)
 			if err != nil {
 				return err
@@ -103,7 +97,7 @@ func NewRootCommand() *cobra.Command {
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
 	runCmd.Flags().BoolVar(&runConfigured, "configured", false, "manage only projects that have a utilitas.yaml")
-	runCmd.Flags().StringVar(&runBase, "base", "main", "base branch to compare against")
+	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
@@ -117,10 +111,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := versionBase
-			if versionSince != "" {
-				ref = versionSince
-			}
+			ref := baseRef(versionSince, versionBase, git.DetectBaseBranch(root))
 			gitCommits, err := git.Commits(root, ref)
 			if err != nil {
 				return err
@@ -133,7 +124,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
-	versionCmd.Flags().StringVar(&versionBase, "base", "main", "base branch to compare against")
+	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
 	var ownersJSON bool
