@@ -175,3 +175,17 @@ func TestColorDisabledWhenNoColorSet(t *testing.T) {
 		t.Error("colorEnabled = true with NO_COLOR set, want false")
 	}
 }
+
+func TestColorEnabledForCharacterDevice(t *testing.T) {
+	// /dev/null is a character device, the same file class as a terminal, so it
+	// stands in for one without needing a pty.
+	device, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatalf("open %s: %v", os.DevNull, err)
+	}
+	defer device.Close()
+
+	if !colorEnabled(device, "") {
+		t.Error("colorEnabled = false for a character device, want true")
+	}
+}
