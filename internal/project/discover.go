@@ -5,9 +5,9 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"strings"
 
 	"github.com/BurntSushi/toml"
+	"golang.org/x/mod/modfile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -61,19 +61,26 @@ func detectDir(fsys fs.FS, dirPath string) (Project, bool, error) {
 	return cfg.applyTo(base), true, nil
 }
 
-// manifestKind maps a manifest file to its language and a name parser.
+// manifestInfo is what a manifest parser extracts: the project's ecosystem
+// identity and the identities it requires within that ecosystem.
+type manifestInfo struct {
+	name string
+	deps []string
+}
+
+// manifestKind maps a manifest file to its language and a parser.
 type manifestKind struct {
-	filename  string
-	language  Language
-	parseName func(content []byte) (string, bool, error)
+	filename string
+	language Language
+	parse    func(content []byte) (manifestInfo, bool, error)
 }
 
 // manifestKinds lists manifests in precedence order: the first present in a
 // directory determines the project's language.
 var manifestKinds = []manifestKind{
-	{"go.mod", Go, parseGoModuleName},
-	{"package.json", Node, parsePackageJSONName},
-	{"pyproject.toml", Python, parsePyprojectName},
+	{"go.mod", Go, parseGoManifest},
+	{"package.json", Node, parsePackageJSON},
+	{"pyproject.toml", Python, parsePyproject},
 }
 
 // detectManifest finds the first recognized manifest in dirPath and builds a base project from it.
@@ -86,14 +93,20 @@ func detectManifest(fsys fs.FS, dirPath string) (Project, bool, error) {
 		if err != nil {
 			return Project{}, false, err
 		}
-		name, ok, err := kind.parseName(content)
+		info, ok, err := kind.parse(content)
 		if err != nil {
 			return Project{}, false, err
 		}
 		if !ok {
 			continue
 		}
-		return Project{Name: name, Language: kind.language, Root: dirPath}, true, nil
+		return Project{
+			Name:         info.name,
+			Language:     kind.language,
+			Root:         dirPath,
+			ManifestName: info.name,
+			ManifestDeps: info.deps,
+		}, true, nil
 	}
 	return Project{}, false, nil
 }
@@ -104,7 +117,9 @@ type config struct {
 	Version string `yaml:"version"`
 }
 
-// applyTo merges the config onto a base project: a non-empty name overrides, other fields are added.
+// applyTo merges the config onto a base project: a non-empty name overrides the
+// display name, other fields are added. ManifestName is left untouched so
+// dependency resolution still works after a rename.
 func (c config) applyTo(base Project) Project {
 	if c.Name != "" {
 		base.Name = c.Name
@@ -129,39 +144,44 @@ func readConfig(fsys fs.FS, dirPath string) (config, error) {
 	return cfg, nil
 }
 
-// parseGoModuleName returns the module path from go.mod content.
-func parseGoModuleName(content []byte) (string, bool, error) {
-	for line := range strings.SplitSeq(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "module ") {
-			continue
-		}
-		return strings.TrimSpace(strings.TrimPrefix(line, "module")), true, nil
+// parseGoManifest extracts the module path and required module paths from go.mod content.
+func parseGoManifest(content []byte) (manifestInfo, bool, error) {
+	parsed, err := modfile.Parse("go.mod", content, nil)
+	if err != nil {
+		return manifestInfo{}, false, err
 	}
-	return "", false, nil
+	if parsed.Module == nil {
+		return manifestInfo{}, false, nil
+	}
+
+	var deps []string
+	for _, req := range parsed.Require {
+		deps = append(deps, req.Mod.Path)
+	}
+	return manifestInfo{name: parsed.Module.Mod.Path, deps: deps}, true, nil
 }
 
-// parsePackageJSONName returns the name field from package.json content.
-func parsePackageJSONName(content []byte) (string, bool, error) {
+// parsePackageJSON extracts the name field from package.json content.
+func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
 		Name string `json:"name"`
 	}
 	if err := json.Unmarshal(content, &manifest); err != nil {
-		return "", false, err
+		return manifestInfo{}, false, err
 	}
-	return manifest.Name, manifest.Name != "", nil
+	return manifestInfo{name: manifest.Name}, manifest.Name != "", nil
 }
 
-// parsePyprojectName returns the [project] name from pyproject.toml content.
-func parsePyprojectName(content []byte) (string, bool, error) {
+// parsePyproject extracts the [project] name from pyproject.toml content.
+func parsePyproject(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
 		Project struct {
 			Name string `toml:"name"`
 		} `toml:"project"`
 	}
 	if err := toml.Unmarshal(content, &manifest); err != nil {
-		return "", false, err
+		return manifestInfo{}, false, err
 	}
 	name := manifest.Project.Name
-	return name, name != "", nil
+	return manifestInfo{name: name}, name != "", nil
 }

@@ -21,7 +21,7 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 	}
 
 	want := []project.Project{
-		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api"},
+		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api", ManifestName: "github.com/org/repo/services/api"},
 	}
 	if !reflect.DeepEqual(projects, want) {
 		t.Errorf("Discover() = %#v, want %#v", projects, want)
@@ -40,7 +40,7 @@ func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	}
 
 	want := []project.Project{
-		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0"},
+		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0", ManifestName: "github.com/org/repo/services/api"},
 	}
 	if !reflect.DeepEqual(projects, want) {
 		t.Errorf("Discover() = %#v, want %#v", projects, want)
@@ -76,9 +76,9 @@ func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 
 	// fs.WalkDir visits paths in lexical order: jobs, services, web.
 	want := []project.Project{
-		{Name: "worker", Language: project.Python, Root: "jobs/worker"},
-		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api"},
-		{Name: "@org/web", Language: project.Node, Root: "web"},
+		{Name: "worker", Language: project.Python, Root: "jobs/worker", ManifestName: "worker"},
+		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api", ManifestName: "github.com/org/repo/services/api"},
+		{Name: "@org/web", Language: project.Node, Root: "web", ManifestName: "@org/web"},
 	}
 	if !reflect.DeepEqual(projects, want) {
 		t.Errorf("Discover() = %#v, want %#v", projects, want)

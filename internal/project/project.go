@@ -18,4 +18,11 @@ type Project struct {
 	Root string
 	// Version is the published version, set from the project's config.
 	Version string
+	// ManifestName is the identity other projects use to require this one within
+	// its ecosystem (module path for Go, package name for Node, distribution name
+	// for Python). It is independent of Name, which a config may override.
+	ManifestName string
+	// ManifestDeps are the ManifestNames this project requires, inferred from its
+	// native manifest within the same ecosystem.
+	ManifestDeps []string
 }
