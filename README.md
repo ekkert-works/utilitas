@@ -137,6 +137,9 @@ child processes they started, then reports the partial result.
 `--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
 default, `0`, disables the timeout).
 `--base` and `--since` work as they do for `affected`.
+`--configured` restricts the run to projects that declare a `utilitas.yaml`, so
+unconfigured directories (the workspace root, a Maven module, a dependency-only
+package) are neither hashed nor run. See [Opt-in projects](#opt-in-projects).
 
 `--log-level` (default `warn`) is a global flag that controls structured telemetry
 on stderr, separate from the data on stdout. At `info` every command emits a
@@ -213,6 +216,16 @@ tasks:                          # the project's complete task set (replaces the 
 
 All fields are optional. A project with no `utilitas.yaml` is still discovered and
 uses its manifest identity and the default tasks for its language.
+
+### Opt-in projects
+
+By default every directory with a manifest is a project. In a repository where
+some directories should not be managed, such as the workspace root, a module built
+by another tool, or a dependency-only package, pass `--configured` to `run`. With
+that flag a project is managed only if it declares a `utilitas.yaml`; the rest are
+neither hashed nor run. `utilitas onboarding` still auto-discovers every project to
+scaffold the `utilitas.yaml` files, so opting in is a matter of keeping the ones you
+want and deleting the rest.
 
 ### Dependencies
 
