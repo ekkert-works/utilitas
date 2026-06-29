@@ -50,7 +50,7 @@ func TestIndependentProjectsRunInParallel(t *testing.T) {
 	runner := &barrierRunner{started: make(chan string, 2), release: make(chan struct{})}
 	done := make(chan struct{})
 	go func() {
-		task.Run(runner, g, projects, "build", 2)
+		task.Run(task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2})
 		close(done)
 	}()
 

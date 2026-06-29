@@ -35,7 +35,7 @@ func TestRunsInTopologicalOrder(t *testing.T) {
 	}
 
 	runner := &recordingRunner{}
-	results := task.Run(runner, g, projects, "build", 4)
+	results := task.Run(task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 4})
 
 	if len(results) != 3 {
 		t.Fatalf("got %d results, want 3", len(results))
