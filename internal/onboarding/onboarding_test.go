@@ -55,3 +55,35 @@ func TestPlanSkipsGitignoreWhenAlreadyIgnored(t *testing.T) {
 		t.Error("gitignore action should be skipped when .utilitas/ is already ignored")
 	}
 }
+
+func TestPlanCreatesCodeownersWhenMissing(t *testing.T) {
+	fsys := fstest.MapFS{".gitignore": &fstest.MapFile{Data: []byte("")}}
+
+	actions, err := onboarding.Plan(fsys, nil)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+
+	a := actionFor(t, actions, "CODEOWNERS")
+	if !a.Pending {
+		t.Error("CODEOWNERS action should be pending when none exists")
+	}
+	if !strings.Contains(a.Content, "#") {
+		t.Errorf("CODEOWNERS template should be commented:\n%s", a.Content)
+	}
+}
+
+func TestPlanSkipsCodeownersWhenPresent(t *testing.T) {
+	fsys := fstest.MapFS{
+		".github/CODEOWNERS": &fstest.MapFile{Data: []byte("* @org/team\n")},
+	}
+
+	actions, err := onboarding.Plan(fsys, nil)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+
+	if actionFor(t, actions, "CODEOWNERS").Pending {
+		t.Error("CODEOWNERS action should be skipped when one already exists")
+	}
+}

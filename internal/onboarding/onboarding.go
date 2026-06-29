@@ -14,6 +14,17 @@ const (
 	gitignorePath = ".gitignore"
 )
 
+// codeownersLocations are searched, in order, to decide whether ownership is
+// already configured. A new file is created at the first location.
+var codeownersLocations = []string{"CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"}
+
+const codeownersTemplate = `# CODEOWNERS - map path globs to owners. The last matching rule wins.
+# Examples:
+#   *        @your-org/team
+#   /web/    @your-org/frontend
+#   *.go     @your-org/backend
+`
+
 // Action is one planned setup step. A pending action needs Content written to
 // Path; a skipped action records that the step was already satisfied.
 type Action struct {
@@ -29,7 +40,29 @@ func Plan(fsys fs.FS, projects []project.Project) ([]Action, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Action{gitignore}, nil
+	return []Action{gitignore, codeownersAction(fsys)}, nil
+}
+
+// codeownersAction creates a starter CODEOWNERS unless ownership is already configured.
+func codeownersAction(fsys fs.FS) Action {
+	if existing, ok := findExisting(fsys, codeownersLocations); ok {
+		return Action{Description: "ownership already configured in " + existing, Path: codeownersLocations[0]}
+	}
+	return Action{
+		Description: "create a starter CODEOWNERS",
+		Path:        codeownersLocations[0],
+		Content:     codeownersTemplate,
+		Pending:     true,
+	}
+}
+
+func findExisting(fsys fs.FS, paths []string) (string, bool) {
+	for _, path := range paths {
+		if _, err := fs.Stat(fsys, path); err == nil {
+			return path, true
+		}
+	}
+	return "", false
 }
 
 // gitignoreAction ensures the cache directory is ignored, preserving existing lines.
