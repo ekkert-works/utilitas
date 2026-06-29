@@ -2,6 +2,7 @@ package graph_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -56,6 +57,25 @@ func TestExplicitDependsOnAugmentsInferredEdges(t *testing.T) {
 	want := []string{"github.com/org/db", "worker"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Dependencies(api) = %#v, want %#v", got, want)
+	}
+}
+
+func TestUnknownDependsOnIsError(t *testing.T) {
+	fsys := fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - typo-service\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	_, err = graph.Build(projects)
+	if err == nil {
+		t.Fatal("expected an error for unknown depends_on, got nil")
+	}
+	if !strings.Contains(err.Error(), "typo-service") {
+		t.Errorf("error %q should name the unknown dependency", err)
 	}
 }
 
