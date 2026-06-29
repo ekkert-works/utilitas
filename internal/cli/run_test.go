@@ -93,6 +93,50 @@ func TestRunSkipsAProjectWhoseTasksMapIsEmpty(t *testing.T) {
 	}
 }
 
+func TestRunJSONLabelsNoTaskSkipAsNotApplicable(t *testing.T) {
+	var out bytes.Buffer
+	// No project defines "lint", so each is a no-task skip, distinct from the
+	// "skipped" used when a dependency failed.
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, &out, true)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	var got []struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
+	}
+	if len(got) != 3 {
+		t.Fatalf("got %d entries, want 3", len(got))
+	}
+	for _, entry := range got {
+		if entry.Status != "n/a" {
+			t.Errorf("entry %q status = %q, want n/a", entry.Name, entry.Status)
+		}
+	}
+}
+
+func TestRunSummaryCountsNoTaskProjectsSeparately(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, io.Discard, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	out := logs.String()
+	if !strings.Contains(out, "notask=3") {
+		t.Errorf("run summary should count 3 no-task projects\n%s", out)
+	}
+	if !strings.Contains(out, "ran=0") {
+		t.Errorf("no-task projects should not be counted as ran\n%s", out)
+	}
+}
+
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
 	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, false)

@@ -77,9 +77,11 @@ func logProject(logger *slog.Logger, taskName string, r task.ProjectResult) {
 
 // logRunSummary records the totals once the whole run has finished.
 func logRunSummary(logger *slog.Logger, taskName string, results []task.ProjectResult, elapsed time.Duration) {
-	var ran, cached, skipped, failed int
+	var ran, cached, skipped, failed, notask int
 	for _, r := range results {
 		switch {
+		case r.NoTask:
+			notask++
 		case r.Skipped:
 			skipped++
 		case !succeeded(r):
@@ -96,6 +98,7 @@ func logRunSummary(logger *slog.Logger, taskName string, results []task.ProjectR
 		"ran", ran,
 		"cached", cached,
 		"skipped", skipped,
+		"notask", notask,
 		"failed", failed,
 		"cacheHitPct", cacheHitPercent(cached, ran+cached+failed),
 		"durationMs", elapsed.Milliseconds(),
@@ -160,6 +163,8 @@ func selectByName(all []project.Project, want []string) []project.Project {
 // statusOf names the outcome of a project's task for display.
 func statusOf(r task.ProjectResult) string {
 	switch {
+	case r.NoTask:
+		return "n/a"
 	case r.Skipped:
 		return "skipped"
 	case r.Err != nil:
