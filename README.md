@@ -256,7 +256,9 @@ Each project and task has a cache key computed from the hash of the project's fi
 the resolved command, and the cache keys of its dependencies. A change anywhere
 upstream changes the key, which keeps the cache transitively correct. A cache hit
 replays the stored exit code and output and skips execution; a miss runs the task
-and stores a successful result. The cache lives under `.utilitas/cache/`. The
+and stores a successful result. Each entry is written atomically, to a temporary
+file that is renamed into place, so an interrupted write leaves the previous entry
+intact instead of a half-written file. The cache lives under `.utilitas/cache/`. The
 reasoning is recorded in [ADR 0002](docs/adr/0002-transitive-cache-key-and-affected-model.md).
 
 ### Versioning

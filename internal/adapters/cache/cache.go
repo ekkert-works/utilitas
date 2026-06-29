@@ -33,7 +33,10 @@ func (s *Store) Get(key string) (task.Result, bool) {
 	return result, true
 }
 
-// Put writes the result for key, creating the cache directory if needed.
+// Put writes the result for key, creating the cache directory if needed. The
+// write is atomic: it goes to a temporary file that is renamed into place, so a
+// reader never sees a half-written entry and an interrupted write leaves the
+// previous entry intact.
 func (s *Store) Put(key string, result task.Result) error {
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return err
@@ -43,7 +46,32 @@ func (s *Store) Put(key string, result task.Result) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(s.path(key), data, 0o644)
+	return writeAtomic(s.dir, s.path(key), data)
+}
+
+// writeAtomic writes data to a temporary file in dir and renames it onto path.
+// The temporary file shares dir so the rename stays on one filesystem. It is
+// removed if any step before the rename fails.
+func writeAtomic(dir, path string, data []byte) error {
+	tmp, err := os.CreateTemp(dir, "tmp-*")
+	if err != nil {
+		return err
+	}
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return nil
 }
 
 func (s *Store) path(key string) string {
