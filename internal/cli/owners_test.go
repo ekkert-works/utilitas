@@ -10,6 +10,16 @@ import (
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
+func TestOwnersLogsSummary(t *testing.T) {
+	var logs, out bytes.Buffer
+	if err := cli.RunOwners(infoLogger(&logs), ownersWorkspace(), "services/api/main.go", &out, false); err != nil {
+		t.Fatalf("RunOwners: %v", err)
+	}
+	if !strings.Contains(logs.String(), "resolved owners") || !strings.Contains(logs.String(), "owners=") {
+		t.Errorf("missing the owners summary log\n%s", logs.String())
+	}
+}
+
 func ownersWorkspace() fstest.MapFS {
 	return fstest.MapFS{
 		"CODEOWNERS": &fstest.MapFile{Data: []byte("*\t@org/default\n*.go\t@org/go-team\n")},
@@ -18,7 +28,7 @@ func ownersWorkspace() fstest.MapFS {
 
 func TestOwnersTextPrintsResolvedOwners(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunOwners(ownersWorkspace(), "services/api/main.go", &out, false); err != nil {
+	if err := cli.RunOwners(nil,ownersWorkspace(), "services/api/main.go", &out, false); err != nil {
 		t.Fatalf("RunOwners: %v", err)
 	}
 
@@ -33,7 +43,7 @@ func TestOwnersResolvesFromGithubFallback(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunOwners(fsys, "services/api/main.go", &out, false); err != nil {
+	if err := cli.RunOwners(nil,fsys, "services/api/main.go", &out, false); err != nil {
 		t.Fatalf("RunOwners: %v", err)
 	}
 
@@ -49,7 +59,7 @@ func TestOwnersRootTakesPrecedenceOverGithub(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunOwners(fsys, "README.md", &out, false); err != nil {
+	if err := cli.RunOwners(nil,fsys, "README.md", &out, false); err != nil {
 		t.Fatalf("RunOwners: %v", err)
 	}
 
@@ -60,7 +70,7 @@ func TestOwnersRootTakesPrecedenceOverGithub(t *testing.T) {
 
 func TestOwnersJSONEmitsOwners(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunOwners(ownersWorkspace(), "README.md", &out, true); err != nil {
+	if err := cli.RunOwners(nil,ownersWorkspace(), "README.md", &out, true); err != nil {
 		t.Fatalf("RunOwners: %v", err)
 	}
 

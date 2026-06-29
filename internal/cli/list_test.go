@@ -3,12 +3,17 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
+
+func infoLogger(buf *bytes.Buffer) *slog.Logger {
+	return slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+}
 
 func workspace() fstest.MapFS {
 	return fstest.MapFS{
@@ -19,7 +24,7 @@ func workspace() fstest.MapFS {
 
 func TestListTextListsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(workspace(), &out, false); err != nil {
+	if err := cli.RunList(nil,workspace(), &out, false); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 
@@ -31,9 +36,19 @@ func TestListTextListsProjects(t *testing.T) {
 	}
 }
 
+func TestListLogsSummary(t *testing.T) {
+	var logs, out bytes.Buffer
+	if err := cli.RunList(infoLogger(&logs), workspace(), &out, false); err != nil {
+		t.Fatalf("RunList: %v", err)
+	}
+	if !strings.Contains(logs.String(), "listed projects") || !strings.Contains(logs.String(), "count=2") {
+		t.Errorf("missing the list summary log\n%s", logs.String())
+	}
+}
+
 func TestListJSONEmitsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(workspace(), &out, true); err != nil {
+	if err := cli.RunList(nil,workspace(), &out, true); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 

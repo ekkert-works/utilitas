@@ -11,6 +11,16 @@ import (
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
+func TestGraphLogsSummary(t *testing.T) {
+	var logs, out bytes.Buffer
+	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+	if !strings.Contains(logs.String(), "built dependency graph") || !strings.Contains(logs.String(), "nodes=") {
+		t.Errorf("missing the graph summary log\n%s", logs.String())
+	}
+}
+
 func graphWorkspace() fstest.MapFS {
 	return fstest.MapFS{
 		"api/go.mod": &fstest.MapFile{Data: []byte("module github.com/org/api\n\nrequire github.com/org/db v0.0.0\n")},
@@ -20,7 +30,7 @@ func graphWorkspace() fstest.MapFS {
 
 func TestGraphDOTEmitsEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(graphWorkspace(), &out, false); err != nil {
+	if err := cli.RunGraph(nil,graphWorkspace(), &out, false); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -35,7 +45,7 @@ func TestGraphDOTEmitsEdges(t *testing.T) {
 
 func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(graphWorkspace(), &out, true); err != nil {
+	if err := cli.RunGraph(nil,graphWorkspace(), &out, true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"text/tabwriter"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -14,7 +16,10 @@ import (
 
 // RunVersion discovers projects and writes the version plan implied by the
 // given commits to out.
-func RunVersion(fsys fs.FS, commits []version.Commit, out io.Writer, asJSON bool) error {
+func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON bool) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -27,6 +32,7 @@ func RunVersion(fsys fs.FS, commits []version.Commit, out io.Writer, asJSON bool
 	if err != nil {
 		return err
 	}
+	logger.Info("planned version changes", "entries", len(entries), "durationMs", time.Since(start).Milliseconds())
 
 	if asJSON {
 		return writeVersionJSON(out, entries)

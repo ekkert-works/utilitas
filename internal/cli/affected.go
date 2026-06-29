@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/graph"
@@ -13,7 +15,10 @@ import (
 
 // RunAffected discovers projects, builds their graph, and writes the projects
 // reached by the given changed files to out.
-func RunAffected(fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) error {
+func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -24,6 +29,7 @@ func RunAffected(fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) 
 	}
 
 	names := affected.Affected(projects, g, changedFiles)
+	logger.Info("computed affected projects", "affected", len(names), "changed", len(changedFiles), "durationMs", time.Since(start).Milliseconds())
 	if asJSON {
 		return writeNamesJSON(out, names)
 	}

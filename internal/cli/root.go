@@ -18,7 +18,10 @@ import (
 
 // NewRootCommand builds the utilitas CLI.
 func NewRootCommand() *cobra.Command {
-	var root string
+	var (
+		root     string
+		logLevel string
+	)
 
 	rootCmd := &cobra.Command{
 		Use:          "utilitas",
@@ -26,13 +29,14 @@ func NewRootCommand() *cobra.Command {
 		SilenceUsage: true,
 	}
 	rootCmd.PersistentFlags().StringVar(&root, "root", ".", "workspace root directory")
+	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "warn", "telemetry log level on stderr: debug, info, warn, error")
 
 	var listJSON bool
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List discovered projects",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunList(os.DirFS(root), cmd.OutOrStdout(), listJSON)
+			return RunList(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), listJSON)
 		},
 	}
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
@@ -42,7 +46,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "graph",
 		Short: "Print the dependency graph as Graphviz DOT",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunGraph(os.DirFS(root), cmd.OutOrStdout(), graphJSON)
+			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), graphJSON)
 		},
 	}
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
@@ -64,7 +68,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return RunAffected(os.DirFS(root), changed, cmd.OutOrStdout(), affectedJSON)
+			return RunAffected(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), changed, cmd.OutOrStdout(), affectedJSON)
 		},
 	}
 	affectedCmd.Flags().BoolVar(&affectedJSON, "json", false, "emit JSON")
@@ -72,12 +76,11 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		runJSON     bool
-		runBase     string
-		runSince    string
-		runJobs     int
-		runTimeout  time.Duration
-		runLogLevel string
+		runJSON    bool
+		runBase    string
+		runSince   string
+		runJobs    int
+		runTimeout time.Duration
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -93,7 +96,7 @@ func NewRootCommand() *cobra.Command {
 				return err
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
-			logger := newLogger(cmd.ErrOrStderr(), runLogLevel)
+			logger := newLogger(cmd.ErrOrStderr(), logLevel)
 			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON)
 		},
 	}
@@ -102,7 +105,6 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
-	runCmd.Flags().StringVar(&runLogLevel, "log-level", "warn", "log level for run telemetry on stderr: debug, info, warn, error")
 
 	var (
 		versionJSON  bool
@@ -125,7 +127,7 @@ func NewRootCommand() *cobra.Command {
 			for i, c := range gitCommits {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
-			return RunVersion(os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON)
+			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON)
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
@@ -138,7 +140,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "Resolve the owners of a path from CODEOWNERS",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return RunOwners(os.DirFS(root), args[0], cmd.OutOrStdout(), ownersJSON)
+			return RunOwners(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), args[0], cmd.OutOrStdout(), ownersJSON)
 		},
 	}
 	ownersCmd.Flags().BoolVar(&ownersJSON, "json", false, "emit JSON")

@@ -5,14 +5,19 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 )
 
 // RunGraph discovers projects, builds their dependency graph, and writes it to out.
-func RunGraph(fsys fs.FS, out io.Writer, asJSON bool) error {
+func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -21,6 +26,7 @@ func RunGraph(fsys fs.FS, out io.Writer, asJSON bool) error {
 	if err != nil {
 		return err
 	}
+	logger.Info("built dependency graph", "nodes", len(g.Nodes()), "durationMs", time.Since(start).Milliseconds())
 
 	if asJSON {
 		return writeGraphJSON(out, g)

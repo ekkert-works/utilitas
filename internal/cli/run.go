@@ -21,9 +21,7 @@ import (
 // cache and runner, and writes a per-project status summary to out. It logs
 // per-project and run-summary telemetry to logger; a nil logger disables it.
 func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool) error {
-	if logger == nil {
-		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
-	}
+	logger = loggerOrDiscard(logger)
 
 	projects, err := project.Discover(fsys)
 	if err != nil {

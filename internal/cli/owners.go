@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/owners"
 )
@@ -16,13 +18,17 @@ var codeownersLocations = []string{"CODEOWNERS", ".github/CODEOWNERS", "docs/COD
 
 // RunOwners resolves the owners of targetPath from the workspace's CODEOWNERS
 // file and writes them to out.
-func RunOwners(fsys fs.FS, targetPath string, out io.Writer, asJSON bool) error {
+func RunOwners(logger *slog.Logger, fsys fs.FS, targetPath string, out io.Writer, asJSON bool) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	content, err := readCodeowners(fsys)
 	if err != nil {
 		return err
 	}
 
 	resolved, _ := owners.Resolve(owners.Parse(content), targetPath)
+	logger.Info("resolved owners", "path", targetPath, "owners", len(resolved), "durationMs", time.Since(start).Milliseconds())
 	if asJSON {
 		return writeOwnersJSON(out, targetPath, resolved)
 	}

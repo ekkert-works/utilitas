@@ -6,17 +6,23 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"text/tabwriter"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
 
 // RunList discovers the projects in the workspace and writes them to out.
-func RunList(fsys fs.FS, out io.Writer, asJSON bool) error {
+func RunList(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
 	}
+	logger.Info("listed projects", "count", len(projects), "durationMs", time.Since(start).Milliseconds())
 
 	if asJSON {
 		return writeProjectsJSON(out, projects)

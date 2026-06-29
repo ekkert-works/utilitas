@@ -136,18 +136,21 @@ child processes they started, then reports the partial result.
 default, `0`, disables the timeout).
 `--base` and `--since` work as they do for `affected`.
 
-`--log-level` (default `warn`) controls structured run telemetry on stderr,
-separate from the table on stdout. At `info` the run emits one structured line per
-project as it finishes (status, whether it was cached, exit code, and duration)
-and a final summary line with the totals and the run's wall-clock time:
+`--log-level` (default `warn`) is a global flag that controls structured telemetry
+on stderr, separate from the data on stdout. At `info` every command emits a
+one-line summary of what it did and how long it took. `run` emits more: a line as
+each task starts, a line as each finishes (status, whether it was cached, exit
+code, and duration), and a final summary with the totals, cache hit-rate, and the
+run's wall-clock time:
 
 ```sh
 utilitas run build --log-level info
 ```
 
 ```
+level=INFO msg="task started" task=build project=example.com/api
 level=INFO msg="task finished" task=build project=example.com/db status=cached cached=true exitCode=0 durationMs=4
-level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 failed=0 durationMs=11
+level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 failed=0 cacheHitPct=100 durationMs=11
 ```
 
 ### version
