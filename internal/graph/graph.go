@@ -15,6 +15,8 @@ type Graph struct {
 	nodes []string
 	// edges maps a project name to the names it depends on, in discovery order.
 	edges map[string][]string
+	// reverse maps a project name to the names that depend on it, in discovery order.
+	reverse map[string][]string
 }
 
 // manifestKey identifies a project within its ecosystem. Inferred dependencies
@@ -42,18 +44,29 @@ func Build(projects []project.Project) (*Graph, error) {
 	}
 
 	g := &Graph{
-		nodes: make([]string, 0, len(projects)),
-		edges: make(map[string][]string, len(projects)),
+		nodes:   make([]string, 0, len(projects)),
+		edges:   make(map[string][]string, len(projects)),
+		reverse: make(map[string][]string, len(projects)),
 	}
 	for _, p := range projects {
 		g.nodes = append(g.nodes, p.Name)
 		g.edges[p.Name] = resolveDeps(p, byManifest)
 	}
+	g.buildReverse()
 
 	if err := g.detectCycle(); err != nil {
 		return nil, err
 	}
 	return g, nil
+}
+
+// buildReverse fills the reverse adjacency from the forward edges, in node order.
+func (g *Graph) buildReverse() {
+	for _, node := range g.nodes {
+		for _, dep := range g.edges[node] {
+			g.reverse[dep] = append(g.reverse[dep], node)
+		}
+	}
 }
 
 // node colors for cycle detection.
@@ -156,6 +169,11 @@ func resolveDeps(p project.Project, byManifest map[manifestKey]project.Project) 
 // Dependencies returns the names of the projects the named project depends on.
 func (g *Graph) Dependencies(name string) []string {
 	return g.edges[name]
+}
+
+// Dependents returns the names of the projects that directly depend on name.
+func (g *Graph) Dependents(name string) []string {
+	return g.reverse[name]
 }
 
 // Nodes returns the project names in discovery order.

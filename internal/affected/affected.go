@@ -5,8 +5,33 @@ import (
 	"path"
 	"strings"
 
+	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 )
+
+// Affected returns the names of all projects a change reaches: those that own a
+// changed file, plus every project that transitively depends on one of them.
+func Affected(projects []project.Project, g *graph.Graph, changedFiles []string) []string {
+	reached := make(map[string]bool)
+	var queue []string
+	for _, name := range DirectlyAffected(projects, changedFiles) {
+		reached[name] = true
+		queue = append(queue, name)
+	}
+
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		for _, dependent := range g.Dependents(name) {
+			if reached[dependent] {
+				continue
+			}
+			reached[dependent] = true
+			queue = append(queue, dependent)
+		}
+	}
+	return namesInOrder(projects, reached)
+}
 
 // OwningProject returns the project whose root most nearly encloses the file.
 // When projects are nested, the deepest enclosing project wins.

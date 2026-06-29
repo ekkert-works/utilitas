@@ -2,8 +2,10 @@ package affected_test
 
 import (
 	"testing"
+	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/affected"
+	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 )
 
@@ -42,6 +44,30 @@ func TestProjectWithChangedFilesIsAffected(t *testing.T) {
 	want := []string{"api", "web"}
 	if !equalStrings(got, want) {
 		t.Errorf("DirectlyAffected = %v, want %v", got, want)
+	}
+}
+
+func TestAffectedPropagatesToDependents(t *testing.T) {
+	// web depends on api, api depends on db.
+	fsys := fstest.MapFS{
+		"db/go.mod":  &fstest.MapFile{Data: []byte("module example.com/db\n")},
+		"api/go.mod": &fstest.MapFile{Data: []byte("module example.com/api\n\nrequire example.com/db v0.0.0\n")},
+		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+	}
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	// A change in db reaches api (depends on db) and web (depends on api).
+	got := affected.Affected(projects, g, []string{"db/schema.sql"})
+	want := []string{"example.com/api", "example.com/db", "example.com/web"}
+	if !equalStrings(got, want) {
+		t.Errorf("Affected = %v, want %v", got, want)
 	}
 }
 
