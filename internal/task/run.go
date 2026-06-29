@@ -25,6 +25,9 @@ type ProjectResult struct {
 	Cached bool
 	// Skipped is true when the project did not run because a dependency failed.
 	Skipped bool
+	// NoTask is true when the project does not define the requested task, so
+	// there was nothing to run. It is not a failure.
+	NoTask bool
 	// Duration is the wall-clock time the task took this run, near zero for a
 	// cached replay or a skipped project.
 	Duration time.Duration
@@ -148,6 +151,10 @@ func outcomeOf(r ProjectResult) outcome {
 // runOne replays a cached result when available, otherwise runs the task and
 // stores a successful result.
 func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResult {
+	if _, ok := ResolveCommand(p, req.Task); !ok {
+		return ProjectResult{Project: p, NoTask: true}
+	}
+
 	key := req.Keys[p.Name]
 	if req.Cache != nil {
 		if cached, ok := req.Cache.Get(key); ok {

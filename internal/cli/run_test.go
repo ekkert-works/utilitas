@@ -62,6 +62,19 @@ func (c *memCache) Put(key string, result task.Result) error {
 	return nil
 }
 
+func TestRunSkipsProjectsThatDoNotDefineTheTask(t *testing.T) {
+	runner := &okRunner{}
+	var out bytes.Buffer
+	// No project in the workspace defines a "lint" task.
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, runner, newMemCache(), "lint", 4, 0, &out, false)
+	if err != nil {
+		t.Fatalf("RunRun returned %v; want nil when no project defines the task", err)
+	}
+	if runner.calls != 0 {
+		t.Errorf("runner ran %d times; want 0 because no project defines a lint task\n%s", runner.calls, out.String())
+	}
+}
+
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
 	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, false)
