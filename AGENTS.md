@@ -52,9 +52,11 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
 
 - The filesystem is a port: domain functions take an `fs.FS`. `root.go` passes `os.DirFS(root)`;
   tests pass `fstest.MapFS`.
-- Command execution is the `task.Runner` port (`Run(workdir, command) (Result, error)`),
+- Command execution is the `task.Runner` port (`Run(ctx, workdir, command) (Result, error)`),
   implemented by `shell.Runner`. A command that runs and exits non-zero is a `Result` with a
   non-zero `ExitCode`, not a Go error; an error means the command could not be executed at all.
+  Cancelling the context stops the command and its child processes; the CLI derives that
+  context from `signal.NotifyContext` so an interrupt cancels an in-flight run.
 - Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
 - Git is called only from `root.go` through the `git` adapter, which turns commits and changed
   files into plain data before any domain function sees them.

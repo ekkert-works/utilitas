@@ -90,7 +90,7 @@ func NewRootCommand() *cobra.Command {
 				return err
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
-			return RunRun(os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, cmd.OutOrStdout(), runJSON)
+			return RunRun(cmd.Context(), os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, cmd.OutOrStdout(), runJSON)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")

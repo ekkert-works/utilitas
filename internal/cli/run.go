@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,7 +17,7 @@ import (
 
 // RunRun runs taskName across the projects affected by changedFiles, using the
 // cache and runner, and writes a per-project status summary to out.
-func RunRun(fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, out io.Writer, asJSON bool) error {
+func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, out io.Writer, asJSON bool) error {
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -31,7 +32,7 @@ func RunRun(fsys fs.FS, changedFiles []string, runner task.Runner, store task.Ca
 	}
 
 	toRun := selectByName(projects, affected.Affected(projects, g, changedFiles))
-	results := task.Run(task.RunRequest{
+	results := task.Run(ctx, task.RunRequest{
 		Runner:   runner,
 		Graph:    g,
 		Projects: toRun,

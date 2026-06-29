@@ -1,6 +1,7 @@
 package task
 
 import (
+	"context"
 	"sync"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -51,7 +52,7 @@ type RunRequest struct {
 // their dependents. Independent projects run concurrently, bounded by Limit.
 // When a cache is configured, a project whose key is present is replayed from
 // the cache instead of run. Results are returned in the input order.
-func Run(req RunRequest) []ProjectResult {
+func Run(ctx context.Context, req RunRequest) []ProjectResult {
 	limit := max(req.Limit, 1)
 
 	done := make(map[string]chan struct{}, len(req.Projects))
@@ -78,7 +79,7 @@ func Run(req RunRequest) []ProjectResult {
 			}
 
 			slots <- struct{}{}
-			result := runOne(req, p)
+			result := runOne(ctx, req, p)
 			<-slots
 
 			results[i] = result
@@ -122,7 +123,7 @@ func outcomeOf(r ProjectResult) outcome {
 
 // runOne replays a cached result when available, otherwise runs the task and
 // stores a successful result.
-func runOne(req RunRequest, p project.Project) ProjectResult {
+func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResult {
 	key := req.Keys[p.Name]
 	if req.Cache != nil {
 		if cached, ok := req.Cache.Get(key); ok {
@@ -130,7 +131,7 @@ func runOne(req RunRequest, p project.Project) ProjectResult {
 		}
 	}
 
-	res, err := RunProjectTask(req.Runner, p, req.Task)
+	res, err := RunProjectTask(ctx, req.Runner, p, req.Task)
 	if req.Cache != nil && err == nil && res.ExitCode == 0 {
 		// A failed cache write does not fail the task; the result still stands.
 		_ = req.Cache.Put(key, res)

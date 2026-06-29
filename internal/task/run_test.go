@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"context"
 	"reflect"
 	"sync"
 	"testing"
@@ -15,7 +16,7 @@ type recordingRunner struct {
 	order []string
 }
 
-func (r *recordingRunner) Run(workdir, _ string) (task.Result, error) {
+func (r *recordingRunner) Run(_ context.Context, workdir, _ string) (task.Result, error) {
 	r.mu.Lock()
 	r.order = append(r.order, workdir)
 	r.mu.Unlock()
@@ -35,7 +36,7 @@ func TestRunsInTopologicalOrder(t *testing.T) {
 	}
 
 	runner := &recordingRunner{}
-	results := task.Run(task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 4})
+	results := task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 4})
 
 	if len(results) != 3 {
 		t.Fatalf("got %d results, want 3", len(results))

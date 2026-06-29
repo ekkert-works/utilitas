@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/project"
@@ -42,7 +43,7 @@ type fakeRunner struct {
 	result     task.Result
 }
 
-func (f *fakeRunner) Run(workdir, command string) (task.Result, error) {
+func (f *fakeRunner) Run(_ context.Context, workdir, command string) (task.Result, error) {
 	f.gotWorkdir = workdir
 	f.gotCommand = command
 	return f.result, nil
@@ -52,7 +53,7 @@ func TestRunProjectTaskResolvesCommandAndRunsInRoot(t *testing.T) {
 	runner := &fakeRunner{result: task.Result{ExitCode: 0, Output: "ok"}}
 	p := project.Project{Name: "api", Root: "services/api", Language: project.Go}
 
-	res, err := task.RunProjectTask(runner, p, "test")
+	res, err := task.RunProjectTask(context.Background(), runner, p, "test")
 	if err != nil {
 		t.Fatalf("RunProjectTask: %v", err)
 	}
@@ -71,7 +72,7 @@ func TestRunProjectTaskErrorsOnUnknownTask(t *testing.T) {
 	runner := &fakeRunner{}
 	p := project.Project{Name: "api", Language: project.Go}
 
-	if _, err := task.RunProjectTask(runner, p, "deploy"); err == nil {
+	if _, err := task.RunProjectTask(context.Background(), runner, p, "deploy"); err == nil {
 		t.Error("expected an error for an unknown task")
 	}
 }

@@ -1,14 +1,19 @@
 package shell_test
 
 import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 )
 
 func TestRunCapturesOutputAndZeroExit(t *testing.T) {
-	res, err := shell.Runner{}.Run(t.TempDir(), "echo hello")
+	res, err := shell.Runner{}.Run(context.Background(), t.TempDir(), "echo hello")
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -21,11 +26,55 @@ func TestRunCapturesOutputAndZeroExit(t *testing.T) {
 }
 
 func TestRunCapturesNonZeroExit(t *testing.T) {
-	res, err := shell.Runner{}.Run(t.TempDir(), "exit 3")
+	res, err := shell.Runner{}.Run(context.Background(), t.TempDir(), "exit 3")
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if res.ExitCode != 3 {
 		t.Errorf("exit code = %d, want 3", res.ExitCode)
 	}
+}
+
+func TestRunStopsWhenContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := shell.Runner{}.Run(ctx, t.TempDir(), "echo should-not-run")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
+
+func TestRunCancelTerminatesRunningCommand(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	done := make(chan struct{})
+	go func() {
+		// sh forks sleep as a child, so cancellation must kill the whole
+		// process group, not just sh, or the orphaned sleep holds the pipe open.
+		shell.Runner{}.Run(ctx, dir, "touch started; sleep 30")
+		close(done)
+	}()
+
+	awaitFile(t, filepath.Join(dir, "started"))
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the running command was canceled")
+	}
+}
+
+func awaitFile(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("command did not start in time")
 }

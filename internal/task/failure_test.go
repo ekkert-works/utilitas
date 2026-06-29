@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -15,7 +16,7 @@ type failingRunner struct {
 	ran         map[string]bool
 }
 
-func (r *failingRunner) Run(workdir, _ string) (task.Result, error) {
+func (r *failingRunner) Run(_ context.Context, workdir, _ string) (task.Result, error) {
 	r.mu.Lock()
 	r.ran[workdir] = true
 	r.mu.Unlock()
@@ -46,7 +47,7 @@ func TestFailedTaskSkipsDependents(t *testing.T) {
 	}
 
 	runner := &failingRunner{failWorkdir: "api", ran: map[string]bool{}}
-	results := task.Run(task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2})
+	results := task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2})
 
 	byName := indexResults(results)
 	if byName["api"].Result.ExitCode != 1 {

@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,7 +19,7 @@ type okRunner struct {
 	calls int
 }
 
-func (r *okRunner) Run(_, _ string) (task.Result, error) {
+func (r *okRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
 	r.mu.Lock()
 	r.calls++
 	r.mu.Unlock()
@@ -27,13 +28,13 @@ func (r *okRunner) Run(_, _ string) (task.Result, error) {
 
 type failingRunner struct{}
 
-func (failingRunner) Run(_, _ string) (task.Result, error) {
+func (failingRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
 	return task.Result{ExitCode: 1, Output: "boom"}, nil
 }
 
 type erroringRunner struct{}
 
-func (erroringRunner) Run(_, _ string) (task.Result, error) {
+func (erroringRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
 	return task.Result{}, errors.New("no such tool")
 }
 
@@ -62,7 +63,7 @@ func (c *memCache) Put(key string, result task.Result) error {
 
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, false)
+	err := cli.RunRun(context.Background(), affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -80,7 +81,7 @@ func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 
 func TestRunJSONReportsStatus(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, true)
+	err := cli.RunRun(context.Background(), affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, true)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -104,7 +105,7 @@ func TestRunJSONReportsStatus(t *testing.T) {
 
 func TestRunFailsWhenATaskFails(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
+	err := cli.RunRun(context.Background(), affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
 	if err == nil {
 		t.Fatal("RunRun returned nil; want an error when a task fails")
 	}
@@ -115,7 +116,7 @@ func TestRunFailsWhenATaskFails(t *testing.T) {
 
 func TestRunPrintsOutputForFailedTask(t *testing.T) {
 	var out bytes.Buffer
-	_ = cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
+	_ = cli.RunRun(context.Background(), affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
 	if !strings.Contains(out.String(), "boom") {
 		t.Errorf("summary should include the failed task's output\n%s", out.String())
 	}
@@ -123,7 +124,7 @@ func TestRunPrintsOutputForFailedTask(t *testing.T) {
 
 func TestRunPrintsErrorWhenCommandCannotRun(t *testing.T) {
 	var out bytes.Buffer
-	_ = cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, &out, false)
+	_ = cli.RunRun(context.Background(), affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, &out, false)
 	if !strings.Contains(out.String(), "no such tool") {
 		t.Errorf("summary should include the execution error\n%s", out.String())
 	}
@@ -135,13 +136,13 @@ func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
 	fsys := affectedWorkspace()
 	changed := []string{"db/schema.sql"}
 
-	if err := cli.RunRun(fsys, changed, runner, cache, "build", 4, io.Discard, false); err != nil {
+	if err := cli.RunRun(context.Background(), fsys, changed, runner, cache, "build", 4, io.Discard, false); err != nil {
 		t.Fatalf("first RunRun: %v", err)
 	}
 	afterFirst := runner.calls
 
 	var out bytes.Buffer
-	if err := cli.RunRun(fsys, changed, runner, cache, "build", 4, &out, false); err != nil {
+	if err := cli.RunRun(context.Background(), fsys, changed, runner, cache, "build", 4, &out, false); err != nil {
 		t.Fatalf("second RunRun: %v", err)
 	}
 

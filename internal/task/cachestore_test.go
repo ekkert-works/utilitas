@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -27,7 +28,7 @@ type countingRunner struct {
 	calls int
 }
 
-func (r *countingRunner) Run(_, _ string) (task.Result, error) {
+func (r *countingRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
 	r.calls++
 	return task.Result{ExitCode: 0, Output: "ran"}, nil
 }
@@ -50,7 +51,7 @@ func TestCacheHitSkipsExecutionAndReplaysOutput(t *testing.T) {
 		puts:    map[string]task.Result{},
 	}
 
-	results := task.Run(task.RunRequest{
+	results := task.Run(context.Background(), task.RunRequest{
 		Runner:   runner,
 		Graph:    g,
 		Projects: projects,
@@ -73,7 +74,7 @@ func TestCacheMissRunsAndStores(t *testing.T) {
 	runner := &countingRunner{}
 	cache := &fakeCache{entries: map[string]task.Result{}, puts: map[string]task.Result{}}
 
-	results := task.Run(task.RunRequest{
+	results := task.Run(context.Background(), task.RunRequest{
 		Runner:   runner,
 		Graph:    g,
 		Projects: projects,

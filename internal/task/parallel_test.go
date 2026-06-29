@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ type barrierRunner struct {
 	max     int
 }
 
-func (r *barrierRunner) Run(workdir, _ string) (task.Result, error) {
+func (r *barrierRunner) Run(_ context.Context, workdir, _ string) (task.Result, error) {
 	r.mu.Lock()
 	r.current++
 	if r.current > r.max {
@@ -50,7 +51,7 @@ func TestIndependentProjectsRunInParallel(t *testing.T) {
 	runner := &barrierRunner{started: make(chan string, 2), release: make(chan struct{})}
 	done := make(chan struct{})
 	go func() {
-		task.Run(task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2})
+		task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2})
 		close(done)
 	}()
 

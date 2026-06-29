@@ -128,6 +128,8 @@ run), or `error` (the command could not be executed). The output of each failed
 task is printed below the table so a failure can be diagnosed without re-running
 it. The command exits non-zero when any project is `failed`, `skipped`, or
 `error`, so it can gate a CI pipeline.
+On an interrupt (Ctrl-C or `SIGTERM`), the run stops the in-flight tasks and the
+child processes they started, then reports the partial result.
 `--jobs` sets the maximum number of concurrent tasks (default: the number of CPUs).
 `--base` and `--since` work as they do for `affected`.
 
