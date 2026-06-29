@@ -4,162 +4,26 @@ A monorepo management tool for an arbitrary collection of projects in various
 programming languages. The focus is speed and correctness, and tracking the true
 ownership of each project.
 
-`utilitas` discovers the projects in a repository, models the dependencies between
-them, works out which projects a change affects, runs tasks across them with caching
-and parallelism, computes versions from conventional commits, and resolves ownership
-from a CODEOWNERS file.
+This document describes the design for a proof of concept and the ordered list of
+behaviors it will deliver.
 
-This is a proof of concept. See the [Limitations](#limitations) section for the
-boundaries of what it currently does.
+## What it does
 
-## Build
+`utilitas` is a Go CLI that manages a collection of projects living in one
+repository. It discovers the projects, models the dependencies between them,
+works out which projects a change affects, runs tasks across them with caching and
+parallelism, computes versions from conventional commits, and resolves ownership.
 
-```sh
-go build -o utilitas ./cmd/utilitas
-```
+## Design
 
-This produces a `utilitas` binary. The examples below assume it is on your PATH.
+The tool follows hexagonal (ports and adapters) architecture. The domain is
+framework-free and pure: the project model, the dependency graph, affected-project
+computation, version-bump computation, cache-key computation, and ownership
+matching are all pure functions over data. Adapters sit at the edges: the
+filesystem, git, the command runner, the cache store, and the CLI. Ports connect
+them, and architecture tests enforce the boundaries.
 
-Every command accepts a `--root` flag (default `.`) that points at the workspace
-root, and data commands accept `--json` for machine-readable output.
-
-## Commands
-
-### onboarding
-
-Sets up the workspace for utilitas and shows example commands. Run this first.
-It is automatic and idempotent: it reports prerequisites (git availability and
-the detected base branch), then applies a few safe setup steps, never overwriting
-existing files.
-
-```sh
-utilitas onboarding            # apply the setup
-utilitas onboarding --dry-run  # preview the steps without writing
-```
-
-The setup steps are:
-
-- add `.utilitas/` to `.gitignore` so the task cache is not committed,
-- create a starter `CODEOWNERS` when none exists,
-- scaffold a `utilitas.yaml` (name, starting version, default tasks) into each
-  discovered project that lacks one.
-
-```
-Setup:
-  create  ignore the .utilitas/ cache directory (.gitignore)
-  create  create a starter CODEOWNERS (CODEOWNERS)
-  create  scaffold utilitas.yaml for example.com/api (api/utilitas.yaml)
-
-Try:
-  utilitas list
-  utilitas run test
-  ...
-```
-
-Re-running it reports each already-satisfied step as `skip`.
-
-### list
-
-Lists the discovered projects.
-
-```sh
-utilitas list
-```
-
-```
-NAME             LANGUAGE  ROOT
-example.com/api  go        services/api
-example.com/db   go        services/db
-@org/web         node      web
-```
-
-### graph
-
-Prints the dependency graph as Graphviz DOT. Pipe it to `dot` to render an image.
-
-```sh
-utilitas graph
-utilitas graph | dot -Tsvg -o graph.svg
-```
-
-```
-digraph utilitas {
-  "example.com/api" -> "example.com/db";
-  "example.com/db";
-  "@org/web";
-}
-```
-
-With `--json` it emits `{ "nodes": [...], "edges": [{"from": ..., "to": ...}] }`.
-
-### affected
-
-Lists the projects affected by the changes on the current branch: those whose own
-files changed, plus every project that transitively depends on them.
-
-```sh
-utilitas affected
-utilitas affected --base develop
-utilitas affected --since HEAD~3
-```
-
-The comparison base is the merge-base with `--base` (default `main`). `--since`
-overrides the base with an explicit git ref.
-
-### run
-
-Runs a task across the affected projects, in dependency-first order, with caching
-and parallelism.
-
-```sh
-utilitas run test
-utilitas run build --jobs 4
-```
-
-```
-PROJECT          STATUS  EXIT
-example.com/api  ok      0
-example.com/db   ok      0
-```
-
-A project's status is `ok` (ran successfully), `cached` (replayed from the cache),
-`failed` (ran and exited non-zero), `skipped` (a dependency failed, so it did not
-run), or `error` (the command could not be executed). `--jobs` sets the maximum
-number of concurrent tasks (default: the number of CPUs). `--base` and `--since`
-work as they do for `affected`.
-
-### version
-
-Prints the planned version changes computed from conventional commits in the range.
-A `feat` is a minor bump, a `fix` is a patch, a `!` before the colon is a major, and
-a bump cascades to dependents.
-
-```sh
-utilitas version
-```
-
-```
-PROJECT          BUMP   CURRENT  NEXT
-example.com/api  patch  2.1.0    2.1.1
-example.com/db   patch  1.4.0    1.4.1
-```
-
-Projects with no effective bump are omitted. `--base` and `--since` select the
-commit range.
-
-### owners
-
-Resolves the owners of a path from the workspace's CODEOWNERS file.
-
-```sh
-utilitas owners services/api/main.go
-```
-
-```
-services/api/main.go	@org/backend
-```
-
-## Project configuration
+### Discovery
 
 Projects are auto-detected by convention from native manifests:
 
@@ -167,106 +31,138 @@ Projects are auto-detected by convention from native manifests:
 - Node.js: `package.json`
 - Python: `pyproject.toml`
 
-A directory containing one of these is a project. Its name and dependencies come
-from the manifest. An optional `utilitas.yaml` in the project directory overrides
-the name and adds fields:
+An optional per-project `utilitas.yaml` overrides the discovered name and augments
+the project with extra fields (tasks, explicit dependencies, version).
 
-```yaml
-# services/api/utilitas.yaml
-name: api                       # overrides the manifest-derived name
-version: 2.1.0                  # published version, bumped by `utilitas version`
-depends_on:                     # explicit dependencies by project name
-  - example.com/db
-  - worker                      # can cross language boundaries
-tasks:                          # override the per-language default commands
-  build: go build -tags prod ./...
-  test: go test -race ./...
-```
+### Dependency graph
 
-All fields are optional. A project with no `utilitas.yaml` is still discovered and
-uses its manifest identity and the default tasks for its language.
-
-### Dependencies
-
-Dependencies are inferred from native manifests within a single ecosystem: a
+Dependencies are inferred from native manifests within a single ecosystem (a
 `go.mod` require that resolves to another in-repo Go module, a `package.json`
-dependency whose name matches an in-repo Node project, and the equivalent for
-Python. Dependencies outside the repository are ignored.
+dependency whose name matches an in-repo Node project, and so on). Explicit
+`depends_on` entries in `utilitas.yaml` augment and override the inferred edges.
+Cross-language edges are expressed only through `depends_on`, because a Go module
+cannot infer a Python dependency. A dependency cycle is reported as an error.
 
-Edges that cross language boundaries cannot be inferred and are declared with
-`depends_on`. A `depends_on` entry that names a project that does not exist is an
-error, and a dependency cycle is reported as an error.
-
-### Tasks
-
-Each language has default task commands, which a project's `tasks` map overrides:
-
-| Language | `build`          | `test`          |
-| -------- | ---------------- | --------------- |
-| Go       | `go build ./...` | `go test ./...` |
-| Node.js  | `npm run build`  | `npm test`      |
-| Python   | `python -m build`| `pytest`        |
-
-## Ownership
-
-Ownership is read from a `CODEOWNERS` file, searched for at `CODEOWNERS`,
-`.github/CODEOWNERS`, then `docs/CODEOWNERS`. Each non-comment line is a path
-pattern followed by one or more owners. The last matching line wins, following
-GitHub CODEOWNERS semantics.
-
-```
-# CODEOWNERS
-*        @org/platform
-/web/    @org/frontend
-*.go     @org/backend
-```
-
-The supported pattern forms are `*` (everything), `*.ext` (by extension), a
-trailing-slash directory prefix such as `/web/`, and an anchored path or path
-prefix.
-
-## How it works
-
-The tool follows hexagonal (ports and adapters) architecture. The domain is
-framework-free and pure: the project model, the dependency graph, affected-project
-computation, version-bump computation, cache-key computation, and ownership matching
-are all pure functions over data. Adapters sit at the edges: the filesystem (through
-the `io/fs` port), git, the command runner, and the cache store. The CLI is the
-inbound adapter. An architecture test fails the build if any domain package imports
-an adapter or a framework.
+The graph is visualized as Graphviz DOT, which can be piped to `dot` for SVG or
+PNG output.
 
 ### Affected detection
 
-Changed files come from `git diff` between the merge-base of the base ref and HEAD
-and the working tree, so committed branch changes and uncommitted edits both count.
-Each changed file is mapped to its nearest enclosing project. A project is affected
-when its own files changed or when a project it transitively depends on is affected.
+A project is affected when its own files changed, or when a transitive upstream
+dependency is affected. The default comparison base is the merge-base with the
+base branch. A `--since <ref>` flag overrides the base.
+
+### Tasks
+
+Each language has default task commands (for example `go build` and `go test` for
+Go), which a project's config can override. Tasks run in topological order over
+the dependency graph, and independent projects run in parallel under a bounded
+concurrency limit. A task that fails causes its dependents to be skipped, and the
+failure is reported.
 
 ### Caching
 
-Each project and task has a cache key computed from the hash of the project's files,
-the resolved command, and the cache keys of its dependencies. A change anywhere
-upstream changes the key, which keeps the cache transitively correct. A cache hit
-replays the stored exit code and output and skips execution; a miss runs the task
-and stores a successful result. The cache lives under `.utilitas/cache/`. The
-reasoning is recorded in [ADR 0002](docs/adr/0002-transitive-cache-key-and-affected-model.md).
+Each project and task has a cache key computed from the hash of the project's
+files, the task command, and the cache keys of its upstream dependencies. The
+cache stores the exit code and captured output. On a cache hit the task is skipped
+and its output is replayed. A change to an upstream project invalidates the cache
+keys of its dependents, which keeps the cache transitively correct.
 
 ### Versioning
 
-The repository uses a single-version policy: in-repo dependencies are referenced by
-name and always build against the current source, so there is no internal version
-pinning. A version number exists for publishing a project to consumers outside the
-repository, and it is stored in the project's `utilitas.yaml`. The reasoning is
-recorded in [ADR 0001](docs/adr/0001-single-version-policy-for-in-repo-dependencies.md).
+The repository uses a single-version policy: in-repo dependencies are referenced
+by name and always build against the current source, so there is no internal
+version pinning to manage. A version number exists for publishing a project to
+consumers outside the repository, and it is stored as a `version` field in each
+project's config.
 
-## Limitations
+Versions are computed from conventional commits. Each affected project's bump
+level is derived from the commits that touch it (feat gives minor, fix gives
+patch, a breaking change gives major). A dependent mirrors the highest upstream
+bump level applied to it.
 
-This is a proof of concept. Known boundaries:
+### Ownership
 
-- The command runner uses `sh -c`, so it is POSIX-only and does not run on Windows.
-- A project rooted at the repository root hashes nested projects' files into its
-  cache key, so its key is broader than strictly necessary.
-- Python dependency matching is exact and does not apply PEP 503 name normalization.
-- Cache writes are best-effort: a failed write does not fail the task, and there is
-  no cache eviction.
-- Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
+Ownership is resolved from a root `CODEOWNERS` file using path globs with
+last-match-wins semantics, matching GitHub CODEOWNERS behavior.
+
+### Output
+
+Data commands print human-readable text by default and machine-readable JSON with
+`--json`.
+
+## Defaults
+
+These are reversible choices for the proof of concept:
+
+- Per-project config file: `utilitas.yaml`.
+- Dependencies: `cobra` for the CLI, `gopkg.in/yaml.v3` for config parsing. Git
+  runs by shelling out to the `git` binary. Conventional-commit parsing is
+  hand-rolled.
+- Cache location: `.utilitas/cache/`.
+
+## Planned behaviors
+
+The proof of concept is built test-first, one behavior per cycle, ordered by
+capability. Each capability ends with a CLI command, so the tool is usable after
+every group.
+
+### A. Discovery
+
+1. Discovers a Go project from a directory containing `go.mod` (name from module
+   path, language Go, root path).
+2. Walks a tree and discovers multiple projects across Go, Node, and Python
+   manifests.
+3. A directory with no manifest and no config is not treated as a project.
+4. An optional `utilitas.yaml` overrides the discovered name and adds fields.
+5. `utilitas list` prints discovered projects; `--json` emits JSON.
+
+### B. Dependency graph
+
+6. Infers Go edges from `go.mod` requires that resolve to in-repo projects.
+7. Infers Node and Python edges from manifest dependencies matching in-repo
+   project names.
+8. Explicit `depends_on` augments and overrides inferred edges.
+9. A dependency cycle is detected and returned as an error.
+10. `utilitas graph` emits Graphviz DOT; `--json` emits nodes and edges.
+
+### C. Affected detection
+
+11. Maps a changed file to its owning project (nearest enclosing project root).
+12. A project with changed files is affected.
+13. Affected propagates to transitive dependents through the graph.
+14. The git adapter computes changed files from merge-base(base, HEAD) to the
+    working tree; `--since` overrides the base.
+15. `utilitas affected` prints affected projects; `--json` emits JSON.
+
+### D. Task running, parallelism, caching
+
+16. Resolves a task command: language default, overridden by config.
+17. Runs a single project's task via the command runner, capturing exit code and
+    output.
+18. Runs a task across affected projects in topological order.
+19. Independent projects' tasks run in parallel under a bounded concurrency limit.
+20. Computes a project and task cache key from file hashes, command, and upstream
+    cache keys.
+21. A cache hit skips execution and replays stored output.
+22. A change to an upstream project invalidates a downstream project's cache key.
+23. A failed task skips its dependents and is reported.
+24. `utilitas run <task>` runs across affected projects with caching and
+    parallelism, prints a summary, and supports `--json`.
+
+### E. Versioning
+
+25. Parses a conventional commit subject into a bump level (feat to minor, fix to
+    patch, breaking to major, otherwise none).
+26. Computes a project's bump from its attributed commits in the range (highest
+    precedence wins).
+27. Increments a semver version by a bump level.
+28. Cascade: a dependent mirrors the highest upstream bump level applied to it.
+29. `utilitas version` prints the version plan (project: current to next) and
+    supports `--json`.
+
+### F. Ownership
+
+30. Parses a `CODEOWNERS` file into ordered (glob, owners) rules.
+31. Resolves owners for a path with last-match-wins semantics.
+32. `utilitas owners <path>` prints the resolved owners and supports `--json`.

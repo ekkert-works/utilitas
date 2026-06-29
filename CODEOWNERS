@@ -1,7 +1,0 @@
-# CODEOWNERS - map path globs to owners. The last matching rule wins.
-# Examples:
-#   *        @your-org/team
-#   /web/    @your-org/frontend
-#   *.go     @your-org/backend
-*       @arnoschutijzer
-
