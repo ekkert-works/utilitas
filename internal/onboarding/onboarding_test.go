@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/onboarding"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 func actionFor(t *testing.T, actions []onboarding.Action, path string) onboarding.Action {
@@ -85,5 +86,27 @@ func TestPlanSkipsCodeownersWhenPresent(t *testing.T) {
 
 	if actionFor(t, actions, "CODEOWNERS").Pending {
 		t.Error("CODEOWNERS action should be skipped when one already exists")
+	}
+}
+
+func TestPlanScaffoldsConfigForProjectsWithoutOne(t *testing.T) {
+	fsys := fstest.MapFS{
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("name: web\n")},
+	}
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+		{Name: "web", Root: "web", Language: project.Node},
+	}
+
+	actions, err := onboarding.Plan(fsys, projects)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+
+	if !actionFor(t, actions, "api/utilitas.yaml").Pending {
+		t.Error("api lacks utilitas.yaml, so its scaffold should be pending")
+	}
+	if actionFor(t, actions, "web/utilitas.yaml").Pending {
+		t.Error("web already has utilitas.yaml, so its scaffold should be skipped")
 	}
 }

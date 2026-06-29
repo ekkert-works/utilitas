@@ -4,6 +4,7 @@ package onboarding
 import (
 	"errors"
 	"io/fs"
+	"path"
 	"strings"
 
 	"github.com/ekkert/utilitas/internal/project"
@@ -40,7 +41,30 @@ func Plan(fsys fs.FS, projects []project.Project) ([]Action, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Action{gitignore, codeownersAction(fsys)}, nil
+
+	actions := []Action{gitignore, codeownersAction(fsys)}
+	for _, p := range projects {
+		actions = append(actions, scaffoldAction(fsys, p))
+	}
+	return actions, nil
+}
+
+// scaffoldAction writes a starter utilitas.yaml for a project that lacks one.
+func scaffoldAction(fsys fs.FS, p project.Project) Action {
+	configPath := path.Join(p.Root, "utilitas.yaml")
+	if _, err := fs.Stat(fsys, configPath); err == nil {
+		return Action{Description: p.Name + " already has utilitas.yaml", Path: configPath}
+	}
+	return Action{
+		Description: "scaffold utilitas.yaml for " + p.Name,
+		Path:        configPath,
+		Content:     scaffoldContent(p),
+		Pending:     true,
+	}
+}
+
+func scaffoldContent(p project.Project) string {
+	return "name: " + p.Name + "\n"
 }
 
 // codeownersAction creates a starter CODEOWNERS unless ownership is already configured.
