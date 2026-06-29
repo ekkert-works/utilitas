@@ -14,6 +14,17 @@ const (
 	Major
 )
 
+// HighestBump returns the largest bump among the commit subjects.
+func HighestBump(subjects []string) Bump {
+	highest := None
+	for _, subject := range subjects {
+		if bump := ParseBump(subject); bump > highest {
+			highest = bump
+		}
+	}
+	return highest
+}
+
 // ParseBump reads the bump level from a conventional commit subject: feat gives
 // a minor bump, fix gives a patch, a "!" before the colon gives a major, and
 // anything else gives none.
