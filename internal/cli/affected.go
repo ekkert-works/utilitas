@@ -1,0 +1,52 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+
+	"github.com/ekkert/utilitas/internal/affected"
+	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
+)
+
+// RunAffected discovers projects, builds their graph, and writes the projects
+// reached by the given changed files to out.
+func RunAffected(fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) error {
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		return err
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		return err
+	}
+
+	names := affected.Affected(projects, g, changedFiles)
+	if asJSON {
+		return writeNamesJSON(out, names)
+	}
+	return writeNamesText(out, names)
+}
+
+func writeNamesText(out io.Writer, names []string) error {
+	for _, name := range names {
+		if _, err := fmt.Fprintln(out, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeNamesJSON(out io.Writer, names []string) error {
+	if names == nil {
+		names = []string{}
+	}
+	encoded, err := json.MarshalIndent(names, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, string(encoded))
+	return err
+}
