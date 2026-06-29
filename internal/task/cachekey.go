@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"io"
 	"io/fs"
+	"runtime"
+	"sync"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -19,6 +21,11 @@ const fieldSeparator = "\x00"
 // keys of its dependencies. A change anywhere upstream changes the key, which
 // keeps the cache transitively correct.
 func CacheKeys(fsys fs.FS, g *graph.Graph, projects []project.Project, taskName string) (map[string]string, error) {
+	fileHashes, err := hashAllFiles(fsys, projects)
+	if err != nil {
+		return nil, err
+	}
+
 	byName := make(map[string]project.Project, len(projects))
 	for _, p := range projects {
 		byName[p.Name] = p
@@ -31,31 +38,53 @@ func CacheKeys(fsys fs.FS, g *graph.Graph, projects []project.Project, taskName 
 		if !ok {
 			continue
 		}
-
-		key, err := projectKey(fsys, g, p, taskName, keys)
-		if err != nil {
-			return nil, err
-		}
-		keys[name] = key
+		keys[name] = assembleKey(g, p, taskName, fileHashes[p.Name], keys)
 	}
 	return keys, nil
 }
 
-// projectKey folds a project's command, file hash, and dependency keys into one hash.
-func projectKey(fsys fs.FS, g *graph.Graph, p project.Project, taskName string, keys map[string]string) (string, error) {
-	files, err := hashFiles(fsys, p.Root)
-	if err != nil {
-		return "", err
+// hashAllFiles hashes each project's files concurrently. A file hash depends only
+// on the project's own files, not on the dependency graph, so the hashes can be
+// computed in parallel before the keys are assembled. Concurrency is bounded by
+// the number of CPUs.
+func hashAllFiles(fsys fs.FS, projects []project.Project) (map[string]string, error) {
+	hashes := make([]string, len(projects))
+	errs := make([]error, len(projects))
+
+	slots := make(chan struct{}, runtime.NumCPU())
+	var wg sync.WaitGroup
+	for i, p := range projects {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			hashes[i], errs[i] = hashFiles(fsys, p.Root)
+		})
 	}
+	wg.Wait()
+
+	byName := make(map[string]string, len(projects))
+	for i, p := range projects {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		byName[p.Name] = hashes[i]
+	}
+	return byName, nil
+}
+
+// assembleKey folds a project's command, its precomputed file hash, and the keys
+// of its dependencies into one hash. The dependency keys must already be present
+// in keys, which topological order guarantees.
+func assembleKey(g *graph.Graph, p project.Project, taskName, fileHash string, keys map[string]string) string {
 	command, _ := ResolveCommand(p, taskName)
 
 	h := sha256.New()
 	writeField(h, command)
-	writeField(h, files)
+	writeField(h, fileHash)
 	for _, dep := range g.Dependencies(p.Name) {
 		writeField(h, keys[dep])
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // hashFiles hashes every non-ignored file under root, including each file's
