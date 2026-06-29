@@ -11,12 +11,20 @@ type Graph struct {
 	edges map[string][]string
 }
 
+// manifestKey identifies a project within its ecosystem. Inferred dependencies
+// resolve only within the same language, so a Node package and a Python
+// distribution that share a name do not link to each other.
+type manifestKey struct {
+	language project.Language
+	name     string
+}
+
 // Build resolves the dependency edges between the given projects. Inferred
 // manifest dependencies that point outside the workspace are dropped.
 func Build(projects []project.Project) (*Graph, error) {
-	byManifest := make(map[string]project.Project, len(projects))
+	byManifest := make(map[manifestKey]project.Project, len(projects))
 	for _, p := range projects {
-		byManifest[p.ManifestName] = p
+		byManifest[manifestKey{p.Language, p.ManifestName}] = p
 	}
 
 	g := &Graph{
@@ -31,11 +39,11 @@ func Build(projects []project.Project) (*Graph, error) {
 }
 
 // inRepoDeps resolves a project's inferred manifest dependencies to the names of
-// the in-repo projects they refer to.
-func inRepoDeps(p project.Project, byManifest map[string]project.Project) []string {
+// the in-repo projects they refer to, within the same ecosystem.
+func inRepoDeps(p project.Project, byManifest map[manifestKey]project.Project) []string {
 	var deps []string
 	for _, manifestName := range p.ManifestDeps {
-		target, ok := byManifest[manifestName]
+		target, ok := byManifest[manifestKey{p.Language, manifestName}]
 		if !ok {
 			continue
 		}

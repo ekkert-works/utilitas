@@ -5,6 +5,9 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"sort"
+	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"golang.org/x/mod/modfile"
@@ -161,27 +164,64 @@ func parseGoManifest(content []byte) (manifestInfo, bool, error) {
 	return manifestInfo{name: parsed.Module.Mod.Path, deps: deps}, true, nil
 }
 
-// parsePackageJSON extracts the name field from package.json content.
+// parsePackageJSON extracts the name and dependency names from package.json content.
 func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
-		Name string `json:"name"`
+		Name         string            `json:"name"`
+		Dependencies map[string]string `json:"dependencies"`
 	}
 	if err := json.Unmarshal(content, &manifest); err != nil {
 		return manifestInfo{}, false, err
 	}
-	return manifestInfo{name: manifest.Name}, manifest.Name != "", nil
+
+	deps := make([]string, 0, len(manifest.Dependencies))
+	for name := range manifest.Dependencies {
+		deps = append(deps, name)
+	}
+	sort.Strings(deps)
+	return manifestInfo{name: manifest.Name, deps: emptyToNil(deps)}, manifest.Name != "", nil
 }
 
-// parsePyproject extracts the [project] name from pyproject.toml content.
+// parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
 func parsePyproject(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
 		Project struct {
-			Name string `toml:"name"`
+			Name         string   `toml:"name"`
+			Dependencies []string `toml:"dependencies"`
 		} `toml:"project"`
 	}
 	if err := toml.Unmarshal(content, &manifest); err != nil {
 		return manifestInfo{}, false, err
 	}
+
+	var deps []string
+	for _, requirement := range manifest.Project.Dependencies {
+		if name := distributionName(requirement); name != "" {
+			deps = append(deps, name)
+		}
+	}
 	name := manifest.Project.Name
-	return manifestInfo{name: name}, name != "", nil
+	return manifestInfo{name: name, deps: deps}, name != "", nil
+}
+
+// distributionName extracts the distribution name from a PEP 508 requirement
+// string, dropping any version specifier, extras, or environment marker.
+func distributionName(requirement string) string {
+	requirement = strings.TrimSpace(requirement)
+	end := strings.IndexFunc(requirement, func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '.' || r == '-' || r == '_')
+	})
+	if end == -1 {
+		return requirement
+	}
+	return requirement[:end]
+}
+
+// emptyToNil normalizes an empty slice to nil so projects without dependencies
+// compare equal to a zero-valued slice.
+func emptyToNil(s []string) []string {
+	if len(s) == 0 {
+		return nil
+	}
+	return s
 }

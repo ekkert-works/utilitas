@@ -32,3 +32,30 @@ func TestInfersGoEdgesFromGoModRequires(t *testing.T) {
 		t.Errorf("Dependencies(api) = %#v, want %#v", deps, want)
 	}
 }
+
+func TestInfersNodeAndPythonEdges(t *testing.T) {
+	fsys := fstest.MapFS{
+		"web/package.json":      &fstest.MapFile{Data: []byte(`{"name":"@org/web","dependencies":{"@org/ui":"1.0.0","react":"^18"}}`)},
+		"ui/package.json":       &fstest.MapFile{Data: []byte(`{"name":"@org/ui"}`)},
+		"svc/pyproject.toml":    &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\ndependencies = [\"shared>=1.0\", \"requests\"]\n")},
+		"shared/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"shared\"\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	// Node: react (external) is dropped, @org/ui (in-repo) remains.
+	if got, want := g.Dependencies("@org/web"), []string{"@org/ui"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Dependencies(@org/web) = %#v, want %#v", got, want)
+	}
+	// Python: requests (external) is dropped, shared (in-repo) remains.
+	if got, want := g.Dependencies("svc"), []string{"shared"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Dependencies(svc) = %#v, want %#v", got, want)
+	}
+}
