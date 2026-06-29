@@ -11,3 +11,4 @@
 # Go test/coverage artifacts
 *.test
 *.out
+.utilitas/
