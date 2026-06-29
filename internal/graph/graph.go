@@ -1,7 +1,11 @@
 // Package graph models the dependency graph between projects.
 package graph
 
-import "github.com/ekkert/utilitas/internal/project"
+import (
+	"sort"
+
+	"github.com/ekkert/utilitas/internal/project"
+)
 
 // Graph is a directed dependency graph over project names. An edge from A to B
 // means A depends on B.
@@ -27,28 +31,46 @@ func Build(projects []project.Project) (*Graph, error) {
 		byManifest[manifestKey{p.Language, p.ManifestName}] = p
 	}
 
+	knownNames := make(map[string]bool, len(projects))
+	for _, p := range projects {
+		knownNames[p.Name] = true
+	}
+
 	g := &Graph{
 		nodes: make([]string, 0, len(projects)),
 		edges: make(map[string][]string, len(projects)),
 	}
 	for _, p := range projects {
 		g.nodes = append(g.nodes, p.Name)
-		g.edges[p.Name] = inRepoDeps(p, byManifest)
+		g.edges[p.Name] = resolveDeps(p, byManifest, knownNames)
 	}
 	return g, nil
 }
 
-// inRepoDeps resolves a project's inferred manifest dependencies to the names of
-// the in-repo projects they refer to, within the same ecosystem.
-func inRepoDeps(p project.Project, byManifest map[manifestKey]project.Project) []string {
-	var deps []string
+// resolveDeps merges a project's inferred manifest dependencies (resolved within
+// its ecosystem) with its explicit depends_on (resolved by project name) into a
+// deduplicated, sorted list of project names.
+func resolveDeps(p project.Project, byManifest map[manifestKey]project.Project, knownNames map[string]bool) []string {
+	set := make(map[string]bool)
 	for _, manifestName := range p.ManifestDeps {
-		target, ok := byManifest[manifestKey{p.Language, manifestName}]
-		if !ok {
-			continue
+		if target, ok := byManifest[manifestKey{p.Language, manifestName}]; ok {
+			set[target.Name] = true
 		}
-		deps = append(deps, target.Name)
 	}
+	for _, name := range p.DependsOn {
+		if knownNames[name] {
+			set[name] = true
+		}
+	}
+
+	if len(set) == 0 {
+		return nil
+	}
+	deps := make([]string, 0, len(set))
+	for name := range set {
+		deps = append(deps, name)
+	}
+	sort.Strings(deps)
 	return deps
 }
 
