@@ -161,3 +161,17 @@ func TestColorDisabledForNonTerminalWriter(t *testing.T) {
 		}
 	}
 }
+
+func TestColorDisabledWhenNoColorSet(t *testing.T) {
+	// A character device would otherwise enable color, so this proves NO_COLOR
+	// overrides the terminal check rather than just hitting the non-terminal path.
+	device, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatalf("open %s: %v", os.DevNull, err)
+	}
+	defer device.Close()
+
+	if colorEnabled(device, "1") {
+		t.Error("colorEnabled = true with NO_COLOR set, want false")
+	}
+}
