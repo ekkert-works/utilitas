@@ -124,10 +124,12 @@ example.com/db   ok      0
 
 A project's status is `ok` (ran successfully), `cached` (replayed from the cache),
 `failed` (ran and exited non-zero), `skipped` (a dependency failed, so it did not
-run), or `error` (the command could not be executed). The output of each failed
+run), `n/a` (the project does not define this task, so there was nothing to run),
+or `error` (the command could not be executed). The output of each failed
 task is printed below the table so a failure can be diagnosed without re-running
 it. The command exits non-zero when any project is `failed`, `skipped`, or
-`error`, so it can gate a CI pipeline.
+`error`, so it can gate a CI pipeline. An `n/a` project is not a failure: a task
+that no project defines runs nothing and exits zero.
 On an interrupt (Ctrl-C or `SIGTERM`), the run stops the in-flight tasks and the
 child processes they started, then reports the partial result.
 `--jobs` sets the maximum number of concurrent tasks (default: the number of CPUs).
@@ -150,7 +152,7 @@ utilitas run build --log-level info
 ```
 level=INFO msg="task started" task=build project=example.com/api
 level=INFO msg="task finished" task=build project=example.com/db status=cached cached=true exitCode=0 durationMs=4
-level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 failed=0 cacheHitPct=100 durationMs=11
+level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 notask=0 failed=0 cacheHitPct=100 durationMs=11
 ```
 
 ### version
@@ -204,7 +206,7 @@ version: 2.1.0                  # published version, bumped by `utilitas version
 depends_on:                     # explicit dependencies by project name
   - example.com/db
   - worker                      # can cross language boundaries
-tasks:                          # override the per-language default commands
+tasks:                          # the project's complete task set (replaces the defaults)
   build: go build -tags prod ./...
   test: go test -race ./...
 ```
@@ -225,13 +227,23 @@ error, and a dependency cycle is reported as an error.
 
 ### Tasks
 
-Each language has default task commands, which a project's `tasks` map overrides:
+Each language has default task commands:
 
 | Language | `build`          | `test`          |
 | -------- | ---------------- | --------------- |
 | Go       | `go build ./...` | `go test ./...` |
 | Node.js  | `npm run build`  | `npm test`      |
 | Python   | `python -m build`| `pytest`        |
+
+A project's `tasks` map is its complete task set: when present, it replaces the
+language defaults rather than merging with them. A project that lists some tasks
+has no other tasks, so a default like Node's `npm test` does not apply to it unless
+the map declares `test`. A project that declares an empty map (`tasks: {}`) defines
+no tasks at all.
+
+`run <task>` skips a project that does not define the task, reporting it as `n/a`
+rather than failing the run. This lets a task run across a workspace where only some
+projects define it: those that do run, the rest are `n/a`.
 
 ## Ownership
 
