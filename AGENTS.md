@@ -1,0 +1,93 @@
+# AGENTS.md
+
+This file provides guidance to AI agents when working with code in this repository.
+
+## What this is
+
+`utilitas` is a monorepo management tool written in Go. It discovers projects across
+languages (Go, Node.js, Python), models the dependency graph between them, computes which
+projects a change affects, runs tasks across them with caching and parallelism, computes
+versions from conventional commits, and resolves ownership from CODEOWNERS. The README
+documents the user-facing commands; this file covers building, testing, and the internal
+architecture.
+
+## Commands
+
+```sh
+go build -o utilitas ./cmd/utilitas   # build the binary
+go build ./...                        # compile everything
+go test ./...                         # run all tests
+go vet ./...                          # static checks
+go test ./internal/task/              # test a single package
+go test ./internal/task/ -run TestRun # run tests matching a name
+go test -race ./...                   # run with the race detector
+```
+
+There is no Makefile or task runner config; the `go` toolchain is the build interface. Go
+version is pinned in `go.mod` (currently 1.26.4).
+
+## Architecture
+
+The codebase follows hexagonal (ports and adapters) architecture. The boundary is enforced
+by a test, not by convention alone.
+
+### Layout
+
+- `cmd/utilitas/main.go` is the entry point. It calls `cli.NewRootCommand().Execute()`.
+- `internal/cli/` is the inbound adapter. `root.go` wires the cobra commands and is the only
+  place that constructs concrete adapters and reads the real filesystem. Each command's `RunE`
+  delegates to a `RunX` handler (for example `RunRun`, `RunVersion`) defined in its own file.
+- `internal/adapters/` holds the outbound adapters: `git` (shells out to `git`), `shell`
+  (the command `Runner`), and `cache` (the on-disk `CacheStore`).
+- Every other package under `internal/` is domain: `project`, `graph`, `affected`, `version`,
+  `task`, `owners`, `onboarding`. These are pure and framework-free.
+- `internal/architecture/boundary_test.go` walks the domain packages and fails the build if
+  any of them imports an adapter, the CLI, or cobra/pflag. When adding a package under
+  `internal/`, it is treated as domain unless its top directory is listed in `adapterPackages`
+  in that test.
+
+### How the layers connect
+
+Domain code never touches the real filesystem, git, or the shell directly. Instead:
+
+- The filesystem is a port: domain functions take an `fs.FS`. `root.go` passes `os.DirFS(root)`;
+  tests pass `fstest.MapFS`.
+- Command execution is the `task.Runner` port (`Run(workdir, command) (Result, error)`),
+  implemented by `shell.Runner`. A command that runs and exits non-zero is a `Result` with a
+  non-zero `ExitCode`, not a Go error; an error means the command could not be executed at all.
+- Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
+- Git is called only from `root.go` through the `git` adapter, which turns commits and changed
+  files into plain data before any domain function sees them.
+
+When adding a command, follow the existing shape: wire it in `root.go`, construct adapters
+there, and put the logic in a `RunX` handler that accepts `fs.FS` and the relevant ports so it
+stays testable without real I/O.
+
+## Domain model and correctness constraints
+
+- A project is any directory containing a recognized manifest (`go.mod`, `package.json`,
+  `pyproject.toml`). Identity and same-ecosystem dependencies come from the manifest. An
+  optional `utilitas.yaml` overrides the name and adds `version`, `depends_on` (the only way
+  to express cross-language edges), and per-task command overrides. `Project.ManifestName` is
+  the ecosystem identity used for dependency resolution and is kept stable even when `Name` is
+  overridden.
+- Affected detection: a project is affected when its own files changed or when a project it
+  transitively depends on is affected. Changed files come from the git diff between the
+  merge-base of the base ref and HEAD plus the working tree.
+- Cache keys are transitive: a project's key hashes its files, its resolved command, and the
+  keys of its dependencies, so any upstream change invalidates downstream keys. This is what
+  keeps the cache correct across the graph. See `docs/adr/0002`.
+- Versions follow a single-version policy: in-repo dependencies are referenced by name and
+  always build against current source, so there is no internal version pinning. A `version` in
+  `utilitas.yaml` exists only for publishing outside the repo. See `docs/adr/0001`.
+
+When a change touches affected detection, cache-key computation, or version cascade, treat
+correctness as the priority over speed and cover the transitive behavior in tests.
+
+## Conventions
+
+- Architecture decisions are recorded as ADRs in `docs/adr/`, numbered and in MADR format.
+  Add one when making a decision a future reader would need the reasoning for.
+- Commit messages follow conventional commits (`feat:`, `fix:`, `test:`, `docs:`, with
+  scopes like `feat(cli):`). The `version` command parses these, so the format is load-bearing.
+- The command runner uses `sh -c`, so the tool is POSIX-only.
