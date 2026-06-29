@@ -126,3 +126,17 @@ func TestSummaryKeepsColumnsAlignedWhenColored(t *testing.T) {
 		t.Errorf("coloring changed the layout\nplain:\n%q\ncolored, escapes stripped:\n%q", plain.String(), got)
 	}
 }
+
+func TestJSONSummaryHasNoEscapesEvenWhenColored(t *testing.T) {
+	var buf bytes.Buffer
+	results := []task.ProjectResult{cachedResult("api"), failedResult("web")}
+
+	// JSON is machine-facing, so color must never leak into it.
+	if err := writeSummary(&buf, results, true, true); err != nil {
+		t.Fatalf("writeSummary: %v", err)
+	}
+
+	if strings.Contains(buf.String(), "\x1b") {
+		t.Errorf("JSON summary should never contain ANSI escapes\n%q", buf.String())
+	}
+}
