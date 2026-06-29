@@ -40,7 +40,7 @@ func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	}
 
 	want := []project.Project{
-		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0", ManifestName: "github.com/org/repo/services/api"},
+		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0", ManifestName: "github.com/org/repo/services/api", Configured: true},
 	}
 	if !reflect.DeepEqual(projects, want) {
 		t.Errorf("Discover() = %#v, want %#v", projects, want)

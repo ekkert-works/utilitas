@@ -31,4 +31,7 @@ type Project struct {
 	// Tasks maps a task name to the command that runs it, from config. It
 	// overrides the per-language default command for that task.
 	Tasks map[string]string
+	// Configured is true when the project declares a utilitas.yaml. It is the
+	// opt-in signal: a configured-only run manages only these projects.
+	Configured bool
 }

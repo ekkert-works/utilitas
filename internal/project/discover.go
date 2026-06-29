@@ -176,11 +176,13 @@ func detectDir(fsys fs.FS, dirPath string) (Project, bool, error) {
 		return Project{}, false, nil
 	}
 
-	cfg, err := readConfig(fsys, dirPath)
+	cfg, present, err := readConfig(fsys, dirPath)
 	if err != nil {
 		return Project{}, false, err
 	}
-	return cfg.applyTo(base), true, nil
+	proj := cfg.applyTo(base)
+	proj.Configured = present
+	return proj, true, nil
 }
 
 // manifestInfo is what a manifest parser extracts: the project's ecosystem
@@ -254,20 +256,21 @@ func (c config) applyTo(base Project) Project {
 	return base
 }
 
-// readConfig reads the optional utilitas.yaml in dirPath; an absent file yields a zero config.
-func readConfig(fsys fs.FS, dirPath string) (config, error) {
+// readConfig reads the optional utilitas.yaml in dirPath, reporting whether the
+// file was present; an absent file yields a zero config and present=false.
+func readConfig(fsys fs.FS, dirPath string) (config, bool, error) {
 	content, err := fs.ReadFile(fsys, path.Join(dirPath, configFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return config{}, nil
+		return config{}, false, nil
 	}
 	if err != nil {
-		return config{}, err
+		return config{}, false, err
 	}
 	var cfg config
 	if err := yaml.Unmarshal(content, &cfg); err != nil {
-		return config{}, err
+		return config{}, false, err
 	}
-	return cfg, nil
+	return cfg, true, nil
 }
 
 // parseGoManifest extracts the module path and required module paths from go.mod content.
