@@ -17,16 +17,26 @@ func NewRootCommand() *cobra.Command {
 	}
 	rootCmd.PersistentFlags().StringVar(&root, "root", ".", "workspace root directory")
 
-	var asJSON bool
+	var listJSON bool
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List discovered projects",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunList(os.DirFS(root), cmd.OutOrStdout(), asJSON)
+			return RunList(os.DirFS(root), cmd.OutOrStdout(), listJSON)
 		},
 	}
-	listCmd.Flags().BoolVar(&asJSON, "json", false, "emit JSON")
+	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
 
-	rootCmd.AddCommand(listCmd)
+	var graphJSON bool
+	graphCmd := &cobra.Command{
+		Use:   "graph",
+		Short: "Print the dependency graph as Graphviz DOT",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunGraph(os.DirFS(root), cmd.OutOrStdout(), graphJSON)
+		},
+	}
+	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
+
+	rootCmd.AddCommand(listCmd, graphCmd)
 	return rootCmd
 }
