@@ -28,3 +28,15 @@ func TestParseBumpFromConventionalCommit(t *testing.T) {
 		}
 	}
 }
+
+func TestHighestBumpWins(t *testing.T) {
+	if got := version.HighestBump([]string{"fix: a", "feat: b", "chore: c"}); got != version.Minor {
+		t.Errorf("HighestBump(patch,minor,none) = %v, want Minor", got)
+	}
+	if got := version.HighestBump([]string{"fix: a", "feat!: b"}); got != version.Major {
+		t.Errorf("HighestBump(patch,major) = %v, want Major", got)
+	}
+	if got := version.HighestBump(nil); got != version.None {
+		t.Errorf("HighestBump(none) = %v, want None", got)
+	}
+}
