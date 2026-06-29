@@ -27,6 +27,13 @@ func TestGitignoreMatching(t *testing.T) {
 		{"anchored glob does not cross a slash", "build/*\n", "build/a/b", true, false},
 
 		{"leading doublestar matches at any depth", "**/coverage/\n", "web/test/coverage", true, true},
+
+		{"trailing doublestar matches contents", "build/**\n", "build/output", true, true},
+		{"trailing doublestar matches deep contents", "build/**\n", "build/a/b", true, true},
+		{"trailing doublestar keeps the directory itself", "build/**\n", "build", true, false},
+		{"trailing doublestar is anchored to the root", "build/**\n", "x/build/y", true, false},
+		{"any-depth trailing doublestar matches nested contents", "**/cache/**\n", "a/cache/b", true, true},
+		{"any-depth trailing doublestar keeps the directory itself", "**/cache/**\n", "a/cache", true, false},
 	}
 
 	for _, tc := range cases {

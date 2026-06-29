@@ -72,10 +72,10 @@ stays testable without real I/O.
   optional `utilitas.yaml` overrides the name and adds `version`, `depends_on` (the only way
   to express cross-language edges), and per-task command overrides. `Project.ManifestName` is
   the ecosystem identity used for dependency resolution and is kept stable even when `Name` is
-  overridden. Discovery skips paths matched by the workspace-root `.gitignore` (see
-  `internal/project/ignore.go`); the matcher covers component names, directory-only and
-  anchored patterns, a leading `**/`, and per-segment globs, but not negation, a trailing
-  `/**`, or nested `.gitignore` files.
+  overridden. Discovery skips paths matched by `.gitignore` files, root and nested, each
+  governing its own subtree (see `internal/project/ignore.go`); the matcher covers component
+  names, directory-only and anchored patterns, leading `**/` and trailing `/**`, and
+  per-segment globs, but not negation (`!`).
 - Affected detection: a project is affected when its own files changed or when a project it
   transitively depends on is affected. Changed files come from the git diff between the
   merge-base of the base ref and HEAD plus the working tree.

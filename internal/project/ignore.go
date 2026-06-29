@@ -20,10 +20,13 @@ type pattern struct {
 	// segments is the pattern split on "/", each segment a shell glob.
 	segments []string
 	// anchored matches against the whole path from the workspace root; an
-	// unanchored pattern matches a trailing run of path segments at any depth.
+	// unanchored pattern matches a run of path segments at any depth.
 	anchored bool
 	// dirOnly matches directories only (the line ended with a slash).
 	dirOnly bool
+	// prefix is set for a trailing "/**": the segments match a prefix of the
+	// path and everything below it, but not the prefix directory itself.
+	prefix bool
 }
 
 // parseGitignore reads the patterns from .gitignore content.
@@ -47,14 +50,20 @@ func parsePattern(line string) (pattern, bool) {
 	dirOnly := strings.HasSuffix(line, "/")
 	body := strings.TrimSuffix(line, "/")
 
-	leadingSlash := strings.HasPrefix(body, "/")
-	body = strings.TrimPrefix(body, "/")
-
 	anyDepth := strings.HasPrefix(body, "**/")
+	anchored := !anyDepth && strings.Contains(body, "/")
+	prefix := strings.HasSuffix(body, "/**")
+
+	body = strings.TrimSuffix(body, "/**")
+	body = strings.TrimPrefix(body, "/")
 	body = strings.TrimPrefix(body, "**/")
 
-	anchored := leadingSlash || (!anyDepth && strings.Contains(body, "/"))
-	return pattern{segments: strings.Split(body, "/"), anchored: anchored, dirOnly: dirOnly}, true
+	return pattern{
+		segments: strings.Split(body, "/"),
+		anchored: anchored,
+		dirOnly:  dirOnly,
+		prefix:   prefix,
+	}, true
 }
 
 // ignores reports whether the path, relative to the workspace root, is ignored.
@@ -73,13 +82,55 @@ func (p pattern) matches(pathSegments []string, isDir bool) bool {
 		return false
 	}
 	if p.anchored {
-		return segmentsMatch(p.segments, pathSegments)
+		return p.matchesFrom(pathSegments, 0)
 	}
-	if len(p.segments) > len(pathSegments) {
+	for start := 0; start+len(p.segments) <= len(pathSegments); start++ {
+		if p.matchesFrom(pathSegments, start) {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesFrom reports whether the pattern's segments align with the path
+// starting at start. Without a trailing "/**" the pattern must consume the rest
+// of the path; with one it must leave at least one segment underneath.
+func (p pattern) matchesFrom(pathSegments []string, start int) bool {
+	end := start + len(p.segments)
+	if end > len(pathSegments) {
 		return false
 	}
-	tail := pathSegments[len(pathSegments)-len(p.segments):]
-	return segmentsMatch(p.segments, tail)
+	if !segmentsMatch(p.segments, pathSegments[start:end]) {
+		return false
+	}
+	if p.prefix {
+		return end < len(pathSegments)
+	}
+	return end == len(pathSegments)
+}
+
+// ignoreScope pairs a .gitignore matcher with the directory it governs. Its
+// patterns apply to paths under that directory, matched relative to it.
+type ignoreScope struct {
+	dir     string
+	matcher gitignore
+}
+
+// governs reports whether the scope's directory contains the path.
+func (s ignoreScope) governs(relPath string) bool {
+	if s.dir == "." {
+		return true
+	}
+	return relPath == s.dir || strings.HasPrefix(relPath, s.dir+"/")
+}
+
+// ignores reports whether the path is ignored by this scope, matched relative to
+// the scope's directory.
+func (s ignoreScope) ignores(relPath string, isDir bool) bool {
+	if s.dir == "." {
+		return s.matcher.ignores(relPath, isDir)
+	}
+	return s.matcher.ignores(strings.TrimPrefix(relPath, s.dir+"/"), isDir)
 }
 
 // segmentsMatch reports whether each pattern segment globs onto the path segment

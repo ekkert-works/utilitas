@@ -18,38 +18,39 @@ import (
 const configFile = "utilitas.yaml"
 
 // Discover walks the workspace and returns the projects it finds. Paths matched
-// by the workspace .gitignore are skipped, so directories like node_modules are
-// not descended into.
+// by a .gitignore are skipped, so directories like node_modules are not descended
+// into. Each directory's .gitignore governs the subtree below it, with patterns
+// matched relative to that directory.
 func Discover(fsys fs.FS) ([]Project, error) {
-	ignore, err := readGitignore(fsys)
-	if err != nil {
-		return nil, err
-	}
-
 	projects := []Project{}
-	err = fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
+	var scopes []ignoreScope
+
+	err := fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
-		}
-		if dirPath != "." && ignore.ignores(dirPath, entry.IsDir()) {
-			if entry.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
 		}
 		if !entry.IsDir() {
 			return nil
 		}
 
+		scopes = governing(scopes, dirPath)
+		if dirPath != "." && ignoredBy(scopes, dirPath) {
+			return fs.SkipDir
+		}
+
+		withChild, loadErr := withGitignore(scopes, fsys, dirPath)
+		if loadErr != nil {
+			return loadErr
+		}
+		scopes = withChild
+
 		proj, ok, err := detectDir(fsys, dirPath)
 		if err != nil {
 			return err
 		}
-		if !ok {
-			return nil
+		if ok {
+			projects = append(projects, proj)
 		}
-
-		projects = append(projects, proj)
 		return nil
 	})
 	if err != nil {
@@ -58,16 +59,39 @@ func Discover(fsys fs.FS) ([]Project, error) {
 	return projects, nil
 }
 
-// readGitignore loads the workspace .gitignore, or an empty matcher when absent.
-func readGitignore(fsys fs.FS) (gitignore, error) {
-	content, err := fs.ReadFile(fsys, ".gitignore")
+// governing keeps the scopes whose directory contains dirPath. Because the walk
+// descends depth-first, this drops the scopes of sibling subtrees already left.
+func governing(scopes []ignoreScope, dirPath string) []ignoreScope {
+	var kept []ignoreScope
+	for _, scope := range scopes {
+		if scope.governs(dirPath) {
+			kept = append(kept, scope)
+		}
+	}
+	return kept
+}
+
+// ignoredBy reports whether any active scope ignores the directory.
+func ignoredBy(scopes []ignoreScope, dirPath string) bool {
+	for _, scope := range scopes {
+		if scope.ignores(dirPath, true) {
+			return true
+		}
+	}
+	return false
+}
+
+// withGitignore appends the .gitignore of dirPath, when present, as a new scope
+// governing that directory's subtree.
+func withGitignore(scopes []ignoreScope, fsys fs.FS, dirPath string) ([]ignoreScope, error) {
+	content, err := fs.ReadFile(fsys, path.Join(dirPath, ".gitignore"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return gitignore{}, nil
+		return scopes, nil
 	}
 	if err != nil {
-		return gitignore{}, err
+		return scopes, err
 	}
-	return parseGitignore(content), nil
+	return append(scopes, ignoreScope{dir: dirPath, matcher: parseGitignore(content)}), nil
 }
 
 // detectDir builds the project rooted at dirPath, merging its optional config,

@@ -82,6 +82,52 @@ func TestDiscoverSkipsGitignoredDirectories(t *testing.T) {
 	}
 }
 
+func TestDiscoverHonorsNestedGitignore(t *testing.T) {
+	fsys := fstest.MapFS{
+		"web/.gitignore":              &fstest.MapFile{Data: []byte("vendor/\n")},
+		"web/package.json":            &fstest.MapFile{Data: []byte(`{"name": "web"}`)},
+		"web/vendor/dep/package.json": &fstest.MapFile{Data: []byte(`{"name": "vendor-dep"}`)},
+		"vendor/pkg/package.json":     &fstest.MapFile{Data: []byte(`{"name": "root-vendor"}`)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	// web/.gitignore prunes web/vendor only; the root vendor is untouched.
+	want := []project.Project{
+		{Name: "root-vendor", Language: project.Node, Root: "vendor/pkg", ManifestName: "root-vendor"},
+		{Name: "web", Language: project.Node, Root: "web", ManifestName: "web"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
+func TestNestedGitignorePatternsAreRelativeToTheirDirectory(t *testing.T) {
+	fsys := fstest.MapFS{
+		"app/.gitignore":             &fstest.MapFile{Data: []byte("/build\n")},
+		"app/package.json":           &fstest.MapFile{Data: []byte(`{"name": "app"}`)},
+		"app/build/package.json":     &fstest.MapFile{Data: []byte(`{"name": "app-build"}`)},
+		"app/sub/build/package.json": &fstest.MapFile{Data: []byte(`{"name": "sub-build"}`)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	// /build is anchored to app, so app/build is pruned but app/sub/build is not.
+	want := []project.Project{
+		{Name: "app", Language: project.Node, Root: "app", ManifestName: "app"},
+		{Name: "sub-build", Language: project.Node, Root: "app/sub/build", ManifestName: "sub-build"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
