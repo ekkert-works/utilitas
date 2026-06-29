@@ -176,6 +176,30 @@ func (g *Graph) Dependents(name string) []string {
 	return g.reverse[name]
 }
 
+// TopologicalOrder returns the project names ordered so every dependency comes
+// before the projects that depend on it. The graph is acyclic by construction.
+func (g *Graph) TopologicalOrder() []string {
+	visited := make(map[string]bool, len(g.nodes))
+	order := make([]string, 0, len(g.nodes))
+
+	var visit func(name string)
+	visit = func(name string) {
+		if visited[name] {
+			return
+		}
+		visited[name] = true
+		for _, dep := range g.edges[name] {
+			visit(dep)
+		}
+		order = append(order, name)
+	}
+
+	for _, node := range g.nodes {
+		visit(node)
+	}
+	return order
+}
+
 // Nodes returns the project names in discovery order.
 func (g *Graph) Nodes() []string {
 	return g.nodes
