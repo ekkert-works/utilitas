@@ -25,6 +25,9 @@ type ProjectResult struct {
 	Cached bool
 	// Skipped is true when the project did not run because a dependency failed.
 	Skipped bool
+	// Duration is the wall-clock time the task took this run, near zero for a
+	// cached replay or a skipped project.
+	Duration time.Duration
 }
 
 // outcome records how a project's task ended, so dependents can decide whether to run.
@@ -48,6 +51,9 @@ type RunRequest struct {
 	// Cache and Keys are optional. When Cache is nil, every project runs.
 	Cache CacheStore
 	Keys  map[string]string
+	// Report, when set, is called with each project's result as it finishes. It
+	// may be called concurrently from several goroutines.
+	Report func(ProjectResult)
 }
 
 // Run executes the task on each project in req.Projects. A project starts only
@@ -77,16 +83,20 @@ func Run(ctx context.Context, req RunRequest) []ProjectResult {
 			if dependencyBroke(req.Graph, p, &mu, outcomes, done) {
 				results[i] = ProjectResult{Project: p, Skipped: true}
 				record(&mu, outcomes, p.Name, skipped)
+				report(req, results[i])
 				close(done[p.Name])
 				return
 			}
 
 			slots <- struct{}{}
+			start := time.Now()
 			result := runOne(ctx, req, p)
+			result.Duration = time.Since(start)
 			<-slots
 
 			results[i] = result
 			record(&mu, outcomes, p.Name, outcomeOf(result))
+			report(req, results[i])
 			close(done[p.Name])
 		})
 	}
@@ -115,6 +125,13 @@ func record(mu *sync.Mutex, outcomes map[string]outcome, name string, o outcome)
 	mu.Lock()
 	outcomes[name] = o
 	mu.Unlock()
+}
+
+// report hands a finished project's result to the optional observer.
+func report(req RunRequest, result ProjectResult) {
+	if req.Report != nil {
+		req.Report(result)
+	}
 }
 
 func outcomeOf(r ProjectResult) outcome {
