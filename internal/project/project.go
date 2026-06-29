@@ -28,4 +28,7 @@ type Project struct {
 	// DependsOn lists project Names this project explicitly depends on, from its
 	// config. It can express edges no manifest can, such as cross-language ones.
 	DependsOn []string
+	// Tasks maps a task name to the command that runs it, from config. It
+	// overrides the per-language default command for that task.
+	Tasks map[string]string
 }
