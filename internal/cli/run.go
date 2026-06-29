@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -17,8 +18,13 @@ import (
 )
 
 // RunRun runs taskName across the projects affected by changedFiles, using the
-// cache and runner, and writes a per-project status summary to out.
-func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool) error {
+// cache and runner, and writes a per-project status summary to out. It logs
+// per-project and run-summary telemetry to logger; a nil logger disables it.
+func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool) error {
+	if logger == nil {
+		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -33,6 +39,7 @@ func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.
 	}
 
 	toRun := selectByName(projects, affected.Affected(projects, g, changedFiles))
+	start := time.Now()
 	results := task.Run(ctx, task.RunRequest{
 		Runner:   runner,
 		Graph:    g,
@@ -42,12 +49,52 @@ func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.
 		Timeout:  timeout,
 		Cache:    store,
 		Keys:     keys,
+		Report:   func(r task.ProjectResult) { logProject(logger, taskName, r) },
 	})
+	logRunSummary(logger, taskName, results, time.Since(start))
 
 	if err := writeSummary(out, results, asJSON); err != nil {
 		return err
 	}
 	return runOutcome(results)
+}
+
+// logProject records one project's outcome as it finishes.
+func logProject(logger *slog.Logger, taskName string, r task.ProjectResult) {
+	logger.Info("task finished",
+		"task", taskName,
+		"project", r.Project.Name,
+		"status", statusOf(r),
+		"cached", r.Cached,
+		"exitCode", r.Result.ExitCode,
+		"durationMs", r.Duration.Milliseconds(),
+	)
+}
+
+// logRunSummary records the totals once the whole run has finished.
+func logRunSummary(logger *slog.Logger, taskName string, results []task.ProjectResult, elapsed time.Duration) {
+	var ran, cached, skipped, failed int
+	for _, r := range results {
+		switch {
+		case r.Skipped:
+			skipped++
+		case !succeeded(r):
+			failed++
+		case r.Cached:
+			cached++
+		default:
+			ran++
+		}
+	}
+	logger.Info("run finished",
+		"task", taskName,
+		"total", len(results),
+		"ran", ran,
+		"cached", cached,
+		"skipped", skipped,
+		"failed", failed,
+		"durationMs", elapsed.Milliseconds(),
+	)
 }
 
 func writeSummary(out io.Writer, results []task.ProjectResult, asJSON bool) error {

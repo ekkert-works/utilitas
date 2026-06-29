@@ -72,11 +72,12 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		runJSON    bool
-		runBase    string
-		runSince   string
-		runJobs    int
-		runTimeout time.Duration
+		runJSON     bool
+		runBase     string
+		runSince    string
+		runJobs     int
+		runTimeout  time.Duration
+		runLogLevel string
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -92,7 +93,8 @@ func NewRootCommand() *cobra.Command {
 				return err
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
-			return RunRun(cmd.Context(), os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON)
+			logger := newLogger(cmd.ErrOrStderr(), runLogLevel)
+			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
@@ -100,6 +102,7 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
+	runCmd.Flags().StringVar(&runLogLevel, "log-level", "warn", "log level for run telemetry on stderr: debug, info, warn, error")
 
 	var (
 		versionJSON  bool

@@ -60,6 +60,10 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
 - Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
 - Git is called only from `root.go` through the `git` adapter, which turns commits and changed
   files into plain data before any domain function sees them.
+- Telemetry stays at the edge: `task.Run` measures each project's duration and reports
+  completions through an optional `Report func(ProjectResult)` callback, and `RunRun` is the
+  only place that logs, via `slog` to stderr (level set by `--log-level`). The domain never
+  imports `slog`; it returns values and the CLI records them.
 
 When adding a command, follow the existing shape: wire it in `root.go`, construct adapters
 there, and put the logic in a `RunX` handler that accepts `fs.FS` and the relevant ports so it

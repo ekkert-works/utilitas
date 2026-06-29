@@ -136,6 +136,20 @@ child processes they started, then reports the partial result.
 default, `0`, disables the timeout).
 `--base` and `--since` work as they do for `affected`.
 
+`--log-level` (default `warn`) controls structured run telemetry on stderr,
+separate from the table on stdout. At `info` the run emits one structured line per
+project as it finishes (status, whether it was cached, exit code, and duration)
+and a final summary line with the totals and the run's wall-clock time:
+
+```sh
+utilitas run build --log-level info
+```
+
+```
+level=INFO msg="task finished" task=build project=example.com/db status=cached cached=true exitCode=0 durationMs=4
+level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 failed=0 durationMs=11
+```
+
 ### version
 
 Prints the planned version changes computed from conventional commits in the range.
