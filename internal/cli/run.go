@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -63,8 +64,8 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 	})
 	logRunSummary(logger, taskName, results, time.Since(start))
 
-	// Color is wired off until colorEnabled lands; see PLAN.md.
-	if err := writeSummary(out, results, asJSON, false); err != nil {
+	color := colorEnabled(out, os.Getenv("NO_COLOR"))
+	if err := writeSummary(out, results, asJSON, color); err != nil {
 		return err
 	}
 	return runOutcome(results)
