@@ -1,6 +1,7 @@
 package shell_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -11,6 +12,20 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 )
+
+func TestRunStreamedWritesToOutWhileCapturing(t *testing.T) {
+	var live bytes.Buffer
+	res, err := shell.Runner{}.RunStreamed(context.Background(), t.TempDir(), "echo streamed", &live)
+	if err != nil {
+		t.Fatalf("RunStreamed: %v", err)
+	}
+	if !strings.Contains(live.String(), "streamed") {
+		t.Errorf("live writer = %q, want it to receive the output as produced", live.String())
+	}
+	if !strings.Contains(res.Output, "streamed") {
+		t.Errorf("captured output = %q, want it to also contain the output", res.Output)
+	}
+}
 
 func TestRunCapturesOutputAndZeroExit(t *testing.T) {
 	res, err := shell.Runner{}.Run(context.Background(), t.TempDir(), "echo hello")

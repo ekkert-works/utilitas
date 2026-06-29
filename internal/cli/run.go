@@ -41,6 +41,12 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		return err
 	}
 
+	// Stream task output live in text mode; JSON output stays machine-clean.
+	var stream func(project.Project) io.Writer
+	if !asJSON {
+		stream = prefixStreams(out)
+	}
+
 	toRun := selectByName(projects, affected.Affected(projects, g, changedFiles))
 	start := time.Now()
 	results := task.Run(ctx, task.RunRequest{
@@ -54,6 +60,7 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		Keys:     keys,
 		Start:    func(p project.Project) { logStart(logger, taskName, p) },
 		Report:   func(r task.ProjectResult) { logProject(logger, taskName, r) },
+		Stream:   stream,
 	})
 	logRunSummary(logger, taskName, results, time.Since(start))
 

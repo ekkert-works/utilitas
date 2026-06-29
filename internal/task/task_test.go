@@ -73,7 +73,7 @@ func TestRunProjectTaskResolvesCommandAndRunsInRoot(t *testing.T) {
 	runner := &fakeRunner{result: task.Result{ExitCode: 0, Output: "ok"}}
 	p := project.Project{Name: "api", Root: "services/api", Language: project.Go}
 
-	res, err := task.RunProjectTask(context.Background(), runner, p, "test")
+	res, err := task.RunProjectTask(context.Background(), runner, p, "test", nil)
 	if err != nil {
 		t.Fatalf("RunProjectTask: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestRunProjectTaskErrorsOnUnknownTask(t *testing.T) {
 	runner := &fakeRunner{}
 	p := project.Project{Name: "api", Language: project.Go}
 
-	if _, err := task.RunProjectTask(context.Background(), runner, p, "deploy"); err == nil {
+	if _, err := task.RunProjectTask(context.Background(), runner, p, "deploy", nil); err == nil {
 		t.Error("expected an error for an unknown task")
 	}
 }

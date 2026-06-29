@@ -34,6 +34,17 @@ func (failingRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
 	return task.Result{ExitCode: 1, Output: "boom"}, nil
 }
 
+type streamingRunner struct{}
+
+func (streamingRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
+	return task.Result{ExitCode: 0, Output: "hello from task\n"}, nil
+}
+
+func (streamingRunner) RunStreamed(_ context.Context, _, _ string, out io.Writer) (task.Result, error) {
+	io.WriteString(out, "hello from task\n")
+	return task.Result{ExitCode: 0, Output: "hello from task\n"}, nil
+}
+
 type erroringRunner struct{}
 
 func (erroringRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
@@ -157,6 +168,21 @@ func TestRunConfiguredOnlyManagesProjectsWithAConfig(t *testing.T) {
 	}
 	if strings.Contains(text, "example.com/b") {
 		t.Errorf("unconfigured project b should not be managed when configuredOnly is set\n%s", text)
+	}
+}
+
+func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":  &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go": &fstest.MapFile{Data: []byte("package main\n")},
+	}
+	var out bytes.Buffer
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+	if !strings.Contains(out.String(), "example.com/a | hello from task") {
+		t.Errorf("want task output streamed live, prefixed with the project name\n%s", out.String())
 	}
 }
 

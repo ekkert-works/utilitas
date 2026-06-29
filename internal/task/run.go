@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"io"
 	"sync"
 	"time"
 
@@ -61,6 +62,10 @@ type RunRequest struct {
 	// for tasks that execute, not for cache replays or skips, and may be called
 	// concurrently from several goroutines.
 	Start func(project.Project)
+	// Stream, when set, returns the writer a project's task output is streamed to
+	// live, in addition to being captured. It is called once per executed task and
+	// must return a writer safe to use while other tasks stream concurrently.
+	Stream func(project.Project) io.Writer
 }
 
 // Run executes the task on each project in req.Projects. A project starts only
@@ -172,7 +177,17 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 		defer cancel()
 	}
 
-	res, err := RunProjectTask(ctx, req.Runner, p, req.Task)
+	var out io.Writer
+	if req.Stream != nil {
+		out = req.Stream(p)
+	}
+
+	res, err := RunProjectTask(ctx, req.Runner, p, req.Task, out)
+
+	if flusher, ok := out.(interface{ Flush() error }); ok {
+		_ = flusher.Flush()
+	}
+
 	if req.Cache != nil && err == nil && res.ExitCode == 0 {
 		// A failed cache write does not fail the task; the result still stands.
 		_ = req.Cache.Put(key, res)
