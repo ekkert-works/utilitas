@@ -83,6 +83,25 @@ func TestCacheKeyIgnoresFilesUnderAGitignoredDirectory(t *testing.T) {
 	}
 }
 
+func TestCacheKeyIgnoresTheGitDirectory(t *testing.T) {
+	// .git is not listed in .gitignore but git ignores it implicitly; its
+	// contents must not affect the cache key.
+	without := keysFor(t, fstest.MapFS{
+		"go.mod":  &fstest.MapFile{Data: []byte("module example.com/root\n")},
+		"main.go": &fstest.MapFile{Data: []byte("package main\n")},
+	})
+	with := keysFor(t, fstest.MapFS{
+		"go.mod":             &fstest.MapFile{Data: []byte("module example.com/root\n")},
+		"main.go":            &fstest.MapFile{Data: []byte("package main\n")},
+		".git/HEAD":          &fstest.MapFile{Data: []byte("ref: refs/heads/main\n")},
+		".git/objects/blob1": &fstest.MapFile{Data: []byte("noise\n")},
+	})
+
+	if without["example.com/root"] != with["example.com/root"] {
+		t.Error("cache key changed when .git contents were added; the .git directory must be excluded")
+	}
+}
+
 func TestCacheKeyHonorsAnAncestorGitignore(t *testing.T) {
 	// node_modules is ignored by the workspace-root .gitignore; a nested copy
 	// under a subproject must not affect that subproject's key.

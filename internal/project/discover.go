@@ -115,6 +115,11 @@ func WalkFiles(fsys fs.FS, root string, fn func(filePath string) error) error {
 		}
 
 		isDir := entry.IsDir()
+		if isDir && entry.Name() == ".git" {
+			// Git ignores its own directory implicitly; it is never in .gitignore.
+			return fs.SkipDir
+		}
+
 		scopes = governing(scopes, filePath)
 		if filePath != root && ignoredBy(scopes, filePath, isDir) {
 			if isDir {
