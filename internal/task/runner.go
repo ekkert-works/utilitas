@@ -1,5 +1,11 @@
 package task
 
+import (
+	"fmt"
+
+	"github.com/ekkert/utilitas/internal/project"
+)
+
 // Result is the outcome of running a task command.
 type Result struct {
 	ExitCode int
@@ -12,4 +18,14 @@ type Result struct {
 // error; an error means the command could not be executed at all.
 type Runner interface {
 	Run(workdir, command string) (Result, error)
+}
+
+// RunProjectTask resolves the named task for the project and runs it in the
+// project's root via the runner. It errors when the project has no such task.
+func RunProjectTask(runner Runner, p project.Project, taskName string) (Result, error) {
+	command, ok := ResolveCommand(p, taskName)
+	if !ok {
+		return Result{}, fmt.Errorf("project %q has no task %q", p.Name, taskName)
+	}
+	return runner.Run(p.Root, command)
 }
