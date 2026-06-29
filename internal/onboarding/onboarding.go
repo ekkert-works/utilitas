@@ -30,6 +30,12 @@ const codeownersTemplate = `# CODEOWNERS - map path globs to owners. The last ma
 #   *.go     @your-org/backend
 `
 
+// Prerequisites is the environment state reported during onboarding.
+type Prerequisites struct {
+	GitInstalled bool
+	BaseBranch   string
+}
+
 // Action is one planned setup step. A pending action needs Content written to
 // Path; a skipped action records that the step was already satisfied.
 type Action struct {
