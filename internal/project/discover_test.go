@@ -28,6 +28,21 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 	}
 }
 
+func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
+	fsys := fstest.MapFS{
+		"docs/readme.md":   &fstest.MapFile{Data: []byte("# docs\n")},
+		"scripts/build.sh": &fstest.MapFile{Data: []byte("echo build\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+	if len(projects) != 0 {
+		t.Errorf("Discover() = %#v, want no projects", projects)
+	}
+}
+
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
