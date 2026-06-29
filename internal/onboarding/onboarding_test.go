@@ -111,6 +111,29 @@ func TestPlanScaffoldsConfigForProjectsWithoutOne(t *testing.T) {
 	}
 }
 
+func TestExamplesReferenceADiscoveredProject(t *testing.T) {
+	projects := []project.Project{{Name: "api", Root: "services/api", Language: project.Go}}
+
+	joined := strings.Join(onboarding.Examples(projects), "\n")
+	if !strings.Contains(joined, "services/api") {
+		t.Errorf("examples should reference a discovered project:\n%s", joined)
+	}
+	if !strings.Contains(joined, "utilitas run test") {
+		t.Errorf("examples should include the common commands:\n%s", joined)
+	}
+}
+
+func TestExamplesFallBackToGenericWhenNoProjects(t *testing.T) {
+	examples := onboarding.Examples(nil)
+
+	if len(examples) == 0 {
+		t.Fatal("expected example commands even with no projects")
+	}
+	if !strings.Contains(strings.Join(examples, "\n"), "utilitas list") {
+		t.Error("generic examples should still include the common commands")
+	}
+}
+
 func TestScaffoldContentHasNameVersionAndTasks(t *testing.T) {
 	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go}}
 

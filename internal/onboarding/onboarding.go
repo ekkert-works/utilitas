@@ -53,6 +53,23 @@ func Plan(fsys fs.FS, projects []project.Project) ([]Action, error) {
 	return actions, nil
 }
 
+// Examples returns example commands to show after setup. When a project is
+// known, the ownership example points at it; otherwise a generic form is used.
+func Examples(projects []project.Project) []string {
+	examples := []string{
+		"utilitas list",
+		"utilitas graph",
+		"utilitas affected",
+		"utilitas run test",
+		"utilitas version",
+	}
+
+	if len(projects) == 0 {
+		return append(examples, "utilitas owners <path>")
+	}
+	return append(examples, "utilitas owners "+path.Join(projects[0].Root, "<file>"))
+}
+
 // scaffoldAction writes a starter utilitas.yaml for a project that lacks one.
 func scaffoldAction(fsys fs.FS, p project.Project) Action {
 	configPath := path.Join(p.Root, "utilitas.yaml")
