@@ -34,7 +34,7 @@ func Discover(fsys fs.FS) ([]Project, error) {
 		}
 
 		scopes = governing(scopes, dirPath)
-		if dirPath != "." && ignoredBy(scopes, dirPath) {
+		if dirPath != "." && ignoredBy(scopes, dirPath, true) {
 			return fs.SkipDir
 		}
 
@@ -71,13 +71,13 @@ func governing(scopes []ignoreScope, dirPath string) []ignoreScope {
 	return kept
 }
 
-// ignoredBy reports whether the active scopes ignore the directory. Scopes are
+// ignoredBy reports whether the active scopes ignore the path. Scopes are
 // ordered shallowest first, so a deeper .gitignore overrides a shallower one and
 // a negation can re-include what a parent ignored.
-func ignoredBy(scopes []ignoreScope, dirPath string) bool {
+func ignoredBy(scopes []ignoreScope, relPath string, isDir bool) bool {
 	ignored := false
 	for _, scope := range scopes {
-		switch scope.verdictFor(dirPath, true) {
+		switch scope.verdictFor(relPath, isDir) {
 		case verdictIgnore:
 			ignored = true
 		case verdictInclude:
@@ -98,6 +98,39 @@ func withGitignore(scopes []ignoreScope, fsys fs.FS, dirPath string) ([]ignoreSc
 		return scopes, err
 	}
 	return append(scopes, ignoreScope{dir: dirPath, matcher: parseGitignore(content)}), nil
+}
+
+// WalkFiles calls fn for each file under root that no governing .gitignore
+// excludes, in the deterministic lexical order of fs.WalkDir. A directory that
+// is ignored is not descended into. The patterns come from the .gitignore files
+// nested under root, matched relative to the directory that declares them.
+func WalkFiles(fsys fs.FS, root string, fn func(filePath string) error) error {
+	var scopes []ignoreScope
+	return fs.WalkDir(fsys, root, func(filePath string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		isDir := entry.IsDir()
+		scopes = governing(scopes, filePath)
+		if filePath != root && ignoredBy(scopes, filePath, isDir) {
+			if isDir {
+				return fs.SkipDir
+			}
+			return nil
+		}
+
+		if !isDir {
+			return fn(filePath)
+		}
+
+		withChild, loadErr := withGitignore(scopes, fsys, filePath)
+		if loadErr != nil {
+			return loadErr
+		}
+		scopes = withChild
+		return nil
+	})
 }
 
 // detectDir builds the project rooted at dirPath, merging its optional config,

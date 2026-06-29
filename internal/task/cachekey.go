@@ -58,18 +58,12 @@ func projectKey(fsys fs.FS, g *graph.Graph, p project.Project, taskName string, 
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// hashFiles hashes every file under root, including each file's path, in the
-// deterministic lexical order that WalkDir visits.
+// hashFiles hashes every non-ignored file under root, including each file's
+// path, in the deterministic lexical order that WalkFiles visits. Files a
+// .gitignore excludes, such as node_modules, are not part of the key.
 func hashFiles(fsys fs.FS, root string) (string, error) {
 	h := sha256.New()
-	err := fs.WalkDir(fsys, root, func(filePath string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
-			return nil
-		}
-
+	err := project.WalkFiles(fsys, root, func(filePath string) error {
 		content, err := fs.ReadFile(fsys, filePath)
 		if err != nil {
 			return err

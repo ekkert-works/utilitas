@@ -62,6 +62,27 @@ func TestUpstreamChangeInvalidatesDownstreamKey(t *testing.T) {
 	}
 }
 
+func TestCacheKeyIgnoresFilesUnderAGitignoredDirectory(t *testing.T) {
+	// A file under a directory the project's own .gitignore excludes must not
+	// affect the cache key.
+	without := keysFor(t, fstest.MapFS{
+		"api/go.mod":     &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/main.go":    &fstest.MapFile{Data: []byte("package main\n")},
+		"api/.gitignore": &fstest.MapFile{Data: []byte("node_modules\n")},
+	})
+	with := keysFor(t, fstest.MapFS{
+		"api/go.mod":                     &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/main.go":                    &fstest.MapFile{Data: []byte("package main\n")},
+		"api/.gitignore":                 &fstest.MapFile{Data: []byte("node_modules\n")},
+		"api/node_modules/dep/index.js":  &fstest.MapFile{Data: []byte("module.exports = 1\n")},
+		"api/node_modules/dep/extra.txt": &fstest.MapFile{Data: []byte("noise\n")},
+	})
+
+	if without["example.com/api"] != with["example.com/api"] {
+		t.Error("cache key changed when a gitignored file was added; ignored files must not affect the key")
+	}
+}
+
 func TestCacheKeyChangesWhenFileChanges(t *testing.T) {
 	before := keysFor(t, fstest.MapFS{
 		"api/go.mod":  &fstest.MapFile{Data: []byte("module example.com/api\n")},
