@@ -37,6 +37,15 @@ func TestUnknownTaskIsNotResolved(t *testing.T) {
 	}
 }
 
+func TestProjectWithoutTasksUsesLanguageDefaults(t *testing.T) {
+	p := project.Project{Language: project.Node}
+
+	cmd, ok := task.ResolveCommand(p, "test")
+	if !ok || cmd != "npm test" {
+		t.Errorf("ResolveCommand(node, test) = (%q, %v), want (%q, true)", cmd, ok, "npm test")
+	}
+}
+
 func TestExplicitTasksMapReplacesLanguageDefaults(t *testing.T) {
 	p := project.Project{
 		Language: project.Node,
