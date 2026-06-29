@@ -3,12 +3,19 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
 )
+
+var ansiPattern = regexp.MustCompile("\x1b\\[[0-9]+m")
+
+func stripANSI(s string) string {
+	return ansiPattern.ReplaceAllString(s, "")
+}
 
 const (
 	red    = "\x1b[31m"
@@ -99,5 +106,23 @@ func TestSummaryEmitsNoEscapesWhenColorDisabled(t *testing.T) {
 
 	if strings.Contains(buf.String(), "\x1b") {
 		t.Errorf("color disabled should emit no ANSI escapes\n%q", buf.String())
+	}
+}
+
+func TestSummaryKeepsColumnsAlignedWhenColored(t *testing.T) {
+	// Statuses of differing visible widths, so the EXIT column only lines up if
+	// padding is computed on the plain word rather than the colored byte length.
+	results := []task.ProjectResult{okResult("api"), skippedResult("web-service"), failedResult("db")}
+
+	var plain, colored bytes.Buffer
+	if err := writeRunText(&plain, results, false); err != nil {
+		t.Fatalf("writeRunText (plain): %v", err)
+	}
+	if err := writeRunText(&colored, results, true); err != nil {
+		t.Fatalf("writeRunText (colored): %v", err)
+	}
+
+	if got := stripANSI(colored.String()); got != plain.String() {
+		t.Errorf("coloring changed the layout\nplain:\n%q\ncolored, escapes stripped:\n%q", plain.String(), got)
 	}
 }
