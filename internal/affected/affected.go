@@ -29,6 +29,29 @@ func OwningProject(projects []project.Project, file string) (project.Project, bo
 	return owner, found
 }
 
+// DirectlyAffected returns the names of projects that own at least one of the
+// changed files, in discovery order.
+func DirectlyAffected(projects []project.Project, changedFiles []string) []string {
+	hit := make(map[string]bool)
+	for _, file := range changedFiles {
+		if owner, ok := OwningProject(projects, file); ok {
+			hit[owner.Name] = true
+		}
+	}
+	return namesInOrder(projects, hit)
+}
+
+// namesInOrder returns the names of the projects in the set, in discovery order.
+func namesInOrder(projects []project.Project, set map[string]bool) []string {
+	var names []string
+	for _, p := range projects {
+		if set[p.Name] {
+			names = append(names, p.Name)
+		}
+	}
+	return names
+}
+
 // encloses reports whether root is the file itself or an ancestor directory of it.
 func encloses(root, file string) bool {
 	if root == "." {
