@@ -76,11 +76,12 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		runJSON    bool
-		runBase    string
-		runSince   string
-		runJobs    int
-		runTimeout time.Duration
+		runJSON       bool
+		runBase       string
+		runSince      string
+		runJobs       int
+		runTimeout    time.Duration
+		runConfigured bool
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -97,10 +98,11 @@ func NewRootCommand() *cobra.Command {
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
 			logger := newLogger(cmd.ErrOrStderr(), logLevel)
-			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON)
+			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON, runConfigured)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
+	runCmd.Flags().BoolVar(&runConfigured, "configured", false, "manage only projects that have a utilitas.yaml")
 	runCmd.Flags().StringVar(&runBase, "base", "main", "base branch to compare against")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")

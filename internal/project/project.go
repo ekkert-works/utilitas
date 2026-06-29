@@ -35,3 +35,15 @@ type Project struct {
 	// opt-in signal: a configured-only run manages only these projects.
 	Configured bool
 }
+
+// OnlyConfigured returns the projects that declare a utilitas.yaml, the set a
+// configured-only run manages.
+func OnlyConfigured(projects []Project) []Project {
+	configured := make([]Project, 0, len(projects))
+	for _, p := range projects {
+		if p.Configured {
+			configured = append(configured, p)
+		}
+	}
+	return configured
+}

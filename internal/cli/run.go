@@ -20,12 +20,17 @@ import (
 // RunRun runs taskName across the projects affected by changedFiles, using the
 // cache and runner, and writes a per-project status summary to out. It logs
 // per-project and run-summary telemetry to logger; a nil logger disables it.
-func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool) error {
+// When configuredOnly is set, only projects that declare a utilitas.yaml are
+// managed; the rest are neither hashed nor run.
+func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool, configuredOnly bool) error {
 	logger = loggerOrDiscard(logger)
 
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
+	}
+	if configuredOnly {
+		projects = project.OnlyConfigured(projects)
 	}
 	g, err := graph.Build(projects)
 	if err != nil {

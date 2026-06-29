@@ -67,7 +67,7 @@ func TestRunSkipsProjectsThatDoNotDefineTheTask(t *testing.T) {
 	runner := &okRunner{}
 	var out bytes.Buffer
 	// No project in the workspace defines a "lint" task.
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, runner, newMemCache(), "lint", 4, 0, &out, false)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, runner, newMemCache(), "lint", 4, 0, &out, false, false)
 	if err != nil {
 		t.Fatalf("RunRun returned %v; want nil when no project defines the task", err)
 	}
@@ -84,7 +84,7 @@ func TestRunSkipsAProjectWhoseTasksMapIsEmpty(t *testing.T) {
 	}
 	var out bytes.Buffer
 	// "test" is a Node default, but an empty tasks map declares no tasks at all.
-	err := cli.RunRun(context.Background(), nil, fsys, []string{"web/index.js"}, runner, newMemCache(), "test", 4, 0, &out, false)
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"web/index.js"}, runner, newMemCache(), "test", 4, 0, &out, false, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestRunJSONLabelsNoTaskSkipAsNotApplicable(t *testing.T) {
 	var out bytes.Buffer
 	// No project defines "lint", so each is a no-task skip, distinct from the
 	// "skipped" used when a dependency failed.
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, &out, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, &out, true, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestRunSummaryCountsNoTaskProjectsSeparately(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, io.Discard, false)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, io.Discard, false, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -137,9 +137,32 @@ func TestRunSummaryCountsNoTaskProjectsSeparately(t *testing.T) {
 	}
 }
 
+func TestRunConfiguredOnlyManagesProjectsWithAConfig(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks:\n  build: echo a\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+	}
+	var out bytes.Buffer
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go", "b/main.go"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, false, true)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	text := out.String()
+	if !strings.Contains(text, "example.com/a") {
+		t.Errorf("configured project a should be managed\n%s", text)
+	}
+	if strings.Contains(text, "example.com/b") {
+		t.Errorf("unconfigured project b should not be managed when configuredOnly is set\n%s", text)
+	}
+}
+
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, false)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -157,7 +180,7 @@ func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 
 func TestRunJSONReportsStatus(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, &out, true, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -181,7 +204,7 @@ func TestRunJSONReportsStatus(t *testing.T) {
 
 func TestRunFailsWhenATaskFails(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, &out, false)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
 	if err == nil {
 		t.Fatal("RunRun returned nil; want an error when a task fails")
 	}
@@ -192,7 +215,7 @@ func TestRunFailsWhenATaskFails(t *testing.T) {
 
 func TestRunPrintsOutputForFailedTask(t *testing.T) {
 	var out bytes.Buffer
-	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, &out, false)
+	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
 	if !strings.Contains(out.String(), "boom") {
 		t.Errorf("summary should include the failed task's output\n%s", out.String())
 	}
@@ -200,7 +223,7 @@ func TestRunPrintsOutputForFailedTask(t *testing.T) {
 
 func TestRunPrintsErrorWhenCommandCannotRun(t *testing.T) {
 	var out bytes.Buffer
-	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, 0, &out, false)
+	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
 	if !strings.Contains(out.String(), "no such tool") {
 		t.Errorf("summary should include the execution error\n%s", out.String())
 	}
@@ -210,7 +233,7 @@ func TestRunLogsPerProjectAndSummary(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, io.Discard, false)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, io.Discard, false, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -233,7 +256,7 @@ func TestRunLogsTaskStart(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, io.Discard, false)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, io.Discard, false, false)
 	if err != nil {
 		t.Fatalf("RunRun: %v", err)
 	}
@@ -250,14 +273,14 @@ func TestRunSummaryReportsCacheHitRate(t *testing.T) {
 	runner := &okRunner{}
 
 	// First run populates the cache for every affected project.
-	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false); err != nil {
+	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false, false); err != nil {
 		t.Fatalf("first run: %v", err)
 	}
 
 	// Second run replays them all, so the hit rate is 100%.
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	if err := cli.RunRun(context.Background(), logger, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false); err != nil {
+	if err := cli.RunRun(context.Background(), logger, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false, false); err != nil {
 		t.Fatalf("second run: %v", err)
 	}
 
@@ -272,13 +295,13 @@ func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
 	fsys := affectedWorkspace()
 	changed := []string{"db/schema.sql"}
 
-	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false); err != nil {
+	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false, false); err != nil {
 		t.Fatalf("first RunRun: %v", err)
 	}
 	afterFirst := runner.calls
 
 	var out bytes.Buffer
-	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, &out, false); err != nil {
+	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, &out, false, false); err != nil {
 		t.Fatalf("second RunRun: %v", err)
 	}
 
