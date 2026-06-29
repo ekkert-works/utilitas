@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"sync"
@@ -28,6 +29,12 @@ type failingRunner struct{}
 
 func (failingRunner) Run(_, _ string) (task.Result, error) {
 	return task.Result{ExitCode: 1, Output: "boom"}, nil
+}
+
+type erroringRunner struct{}
+
+func (erroringRunner) Run(_, _ string) (task.Result, error) {
+	return task.Result{}, errors.New("no such tool")
 }
 
 type memCache struct {
@@ -103,6 +110,22 @@ func TestRunFailsWhenATaskFails(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "failed") {
 		t.Errorf("summary should still report the failed task\n%s", out.String())
+	}
+}
+
+func TestRunPrintsOutputForFailedTask(t *testing.T) {
+	var out bytes.Buffer
+	_ = cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
+	if !strings.Contains(out.String(), "boom") {
+		t.Errorf("summary should include the failed task's output\n%s", out.String())
+	}
+}
+
+func TestRunPrintsErrorWhenCommandCannotRun(t *testing.T) {
+	var out bytes.Buffer
+	_ = cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, &out, false)
+	if !strings.Contains(out.String(), "no such tool") {
+		t.Errorf("summary should include the execution error\n%s", out.String())
 	}
 }
 
