@@ -5,10 +5,14 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/task"
 )
+
+const scaffoldVersion = "0.1.0"
 
 const (
 	cacheDir      = ".utilitas/"
@@ -64,7 +68,26 @@ func scaffoldAction(fsys fs.FS, p project.Project) Action {
 }
 
 func scaffoldContent(p project.Project) string {
-	return "name: " + p.Name + "\n"
+	var b strings.Builder
+	b.WriteString("name: " + p.Name + "\n")
+	b.WriteString("version: " + scaffoldVersion + "\n")
+
+	tasks := task.DefaultCommands(p.Language)
+	if len(tasks) == 0 {
+		return b.String()
+	}
+
+	names := make([]string, 0, len(tasks))
+	for name := range tasks {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	b.WriteString("tasks:\n")
+	for _, name := range names {
+		b.WriteString("  " + name + ": " + tasks[name] + "\n")
+	}
+	return b.String()
 }
 
 // codeownersAction creates a starter CODEOWNERS unless ownership is already configured.

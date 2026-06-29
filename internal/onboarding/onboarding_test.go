@@ -110,3 +110,19 @@ func TestPlanScaffoldsConfigForProjectsWithoutOne(t *testing.T) {
 		t.Error("web already has utilitas.yaml, so its scaffold should be skipped")
 	}
 }
+
+func TestScaffoldContentHasNameVersionAndTasks(t *testing.T) {
+	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go}}
+
+	actions, err := onboarding.Plan(fstest.MapFS{}, projects)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+
+	content := actionFor(t, actions, "api/utilitas.yaml").Content
+	for _, want := range []string{"name: api", "version: 0.1.0", "tasks:", "go build ./...", "go test ./..."} {
+		if !strings.Contains(content, want) {
+			t.Errorf("scaffold should contain %q:\n%s", want, content)
+		}
+	}
+}
