@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -42,6 +43,8 @@ type RunRequest struct {
 	Projects []project.Project
 	Task     string
 	Limit    int
+	// Timeout bounds how long each project's task may run. Zero means no limit.
+	Timeout time.Duration
 	// Cache and Keys are optional. When Cache is nil, every project runs.
 	Cache CacheStore
 	Keys  map[string]string
@@ -129,6 +132,12 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 		if cached, ok := req.Cache.Get(key); ok {
 			return ProjectResult{Project: p, Result: cached, Cached: true}
 		}
+	}
+
+	if req.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, req.Timeout)
+		defer cancel()
 	}
 
 	res, err := RunProjectTask(ctx, req.Runner, p, req.Task)

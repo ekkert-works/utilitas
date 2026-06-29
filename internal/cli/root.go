@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -71,10 +72,11 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		runJSON  bool
-		runBase  string
-		runSince string
-		runJobs  int
+		runJSON    bool
+		runBase    string
+		runSince   string
+		runJobs    int
+		runTimeout time.Duration
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -90,13 +92,14 @@ func NewRootCommand() *cobra.Command {
 				return err
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
-			return RunRun(cmd.Context(), os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, cmd.OutOrStdout(), runJSON)
+			return RunRun(cmd.Context(), os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
 	runCmd.Flags().StringVar(&runBase, "base", "main", "base branch to compare against")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
+	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
 
 	var (
 		versionJSON  bool

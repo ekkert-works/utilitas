@@ -131,6 +131,9 @@ it. The command exits non-zero when any project is `failed`, `skipped`, or
 On an interrupt (Ctrl-C or `SIGTERM`), the run stops the in-flight tasks and the
 child processes they started, then reports the partial result.
 `--jobs` sets the maximum number of concurrent tasks (default: the number of CPUs).
+`--timeout` bounds how long each task may run, for example `--timeout 30s` or
+`--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
+default, `0`, disables the timeout).
 `--base` and `--since` work as they do for `affected`.
 
 ### version

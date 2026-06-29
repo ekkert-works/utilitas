@@ -53,7 +53,9 @@ func TestRunCancelTerminatesRunningCommand(t *testing.T) {
 	go func() {
 		// sh forks sleep as a child, so cancellation must kill the whole
 		// process group, not just sh, or the orphaned sleep holds the pipe open.
-		shell.Runner{}.Run(ctx, dir, "touch started; sleep 30")
+		// sleep is started before the marker so it is already running, and in the
+		// group, by the time the test cancels.
+		shell.Runner{}.Run(ctx, dir, "sleep 30 & touch started; wait")
 		close(done)
 	}()
 
@@ -62,7 +64,7 @@ func TestRunCancelTerminatesRunningCommand(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(3 * time.Second):
 		t.Fatal("Run did not return after the running command was canceled")
 	}
 }

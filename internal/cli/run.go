@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/graph"
@@ -17,7 +18,7 @@ import (
 
 // RunRun runs taskName across the projects affected by changedFiles, using the
 // cache and runner, and writes a per-project status summary to out.
-func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, out io.Writer, asJSON bool) error {
+func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON bool) error {
 	projects, err := project.Discover(fsys)
 	if err != nil {
 		return err
@@ -38,6 +39,7 @@ func RunRun(ctx context.Context, fsys fs.FS, changedFiles []string, runner task.
 		Projects: toRun,
 		Task:     taskName,
 		Limit:    limit,
+		Timeout:  timeout,
 		Cache:    store,
 		Keys:     keys,
 	})
