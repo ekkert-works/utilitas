@@ -33,6 +33,32 @@ func TestInfersGoEdgesFromGoModRequires(t *testing.T) {
 	}
 }
 
+func TestExplicitDependsOnAugmentsInferredEdges(t *testing.T) {
+	fsys := fstest.MapFS{
+		"api/go.mod":            &fstest.MapFile{Data: []byte("module github.com/org/api\n\nrequire github.com/org/db v0.0.0\n")},
+		"api/utilitas.yaml":     &fstest.MapFile{Data: []byte("depends_on:\n  - worker\n  - github.com/org/db\n")},
+		"db/go.mod":             &fstest.MapFile{Data: []byte("module github.com/org/db\n")},
+		"worker/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"worker\"\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	// worker is added (cross-language, not inferable); the explicit github.com/org/db
+	// duplicates the inferred edge and is merged. Result is deterministic (sorted).
+	got := g.Dependencies("github.com/org/api")
+	want := []string{"github.com/org/db", "worker"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Dependencies(api) = %#v, want %#v", got, want)
+	}
+}
+
 func TestInfersNodeAndPythonEdges(t *testing.T) {
 	fsys := fstest.MapFS{
 		"web/package.json":      &fstest.MapFile{Data: []byte(`{"name":"@org/web","dependencies":{"@org/ui":"1.0.0","react":"^18"}}`)},

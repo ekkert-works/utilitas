@@ -25,4 +25,7 @@ type Project struct {
 	// ManifestDeps are the ManifestNames this project requires, inferred from its
 	// native manifest within the same ecosystem.
 	ManifestDeps []string
+	// DependsOn lists project Names this project explicitly depends on, from its
+	// config. It can express edges no manifest can, such as cross-language ones.
+	DependsOn []string
 }

@@ -116,8 +116,9 @@ func detectManifest(fsys fs.FS, dirPath string) (Project, bool, error) {
 
 // config is the optional per-project utilitas.yaml.
 type config struct {
-	Name    string `yaml:"name"`
-	Version string `yaml:"version"`
+	Name      string   `yaml:"name"`
+	Version   string   `yaml:"version"`
+	DependsOn []string `yaml:"depends_on"`
 }
 
 // applyTo merges the config onto a base project: a non-empty name overrides the
@@ -128,6 +129,7 @@ func (c config) applyTo(base Project) Project {
 		base.Name = c.Name
 	}
 	base.Version = c.Version
+	base.DependsOn = c.DependsOn
 	return base
 }
 
