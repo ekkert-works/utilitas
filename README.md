@@ -280,8 +280,8 @@ This is a proof of concept. Known boundaries:
 - Python dependency matching is exact and does not apply PEP 503 name normalization.
 - Cache writes are best-effort: a failed write does not fail the task, and there is
   no cache eviction.
-- `.gitignore` handling covers the common case: a path component name, with an
-  optional trailing slash for directories only, read from the workspace-root
-  `.gitignore`. Anchored paths with embedded slashes, globs, negation, and nested
-  `.gitignore` files are not yet honored.
+- `.gitignore` handling reads the workspace-root file and supports component
+  names, a trailing slash for directories only, leading-slash and embedded-slash
+  anchoring, a leading `**/` for any depth, and globs within a segment. Negation
+  (`!`), a trailing `/**`, and nested `.gitignore` files are not yet honored.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
