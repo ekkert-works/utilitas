@@ -2,26 +2,31 @@ package project
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"path"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 )
+
+// configFile is the optional per-project config file name.
+const configFile = "utilitas.yaml"
 
 // Discover walks the workspace and returns the projects it finds.
 func Discover(fsys fs.FS) ([]Project, error) {
 	projects := []Project{}
 
-	err := fs.WalkDir(fsys, ".", func(filePath string, entry fs.DirEntry, walkErr error) error {
+	err := fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if entry.IsDir() {
+		if !entry.IsDir() {
 			return nil
 		}
 
-		detected, ok, err := detect(fsys, filePath, entry.Name())
+		proj, ok, err := detectDir(fsys, dirPath)
 		if err != nil {
 			return err
 		}
@@ -29,7 +34,7 @@ func Discover(fsys fs.FS) ([]Project, error) {
 			return nil
 		}
 
-		projects = append(projects, detected)
+		projects = append(projects, proj)
 		return nil
 	})
 	if err != nil {
@@ -38,38 +43,90 @@ func Discover(fsys fs.FS) ([]Project, error) {
 	return projects, nil
 }
 
+// detectDir builds the project rooted at dirPath, merging its optional config,
+// or reports that the directory is not a project.
+func detectDir(fsys fs.FS, dirPath string) (Project, bool, error) {
+	base, found, err := detectManifest(fsys, dirPath)
+	if err != nil {
+		return Project{}, false, err
+	}
+	if !found {
+		return Project{}, false, nil
+	}
+
+	cfg, err := readConfig(fsys, dirPath)
+	if err != nil {
+		return Project{}, false, err
+	}
+	return cfg.applyTo(base), true, nil
+}
+
 // manifestKind maps a manifest file to its language and a name parser.
 type manifestKind struct {
+	filename  string
 	language  Language
 	parseName func(content []byte) (string, bool, error)
 }
 
-var manifests = map[string]manifestKind{
-	"go.mod":         {Go, parseGoModuleName},
-	"package.json":   {Node, parsePackageJSONName},
-	"pyproject.toml": {Python, parsePyprojectName},
+// manifestKinds lists manifests in precedence order: the first present in a
+// directory determines the project's language.
+var manifestKinds = []manifestKind{
+	{"go.mod", Go, parseGoModuleName},
+	{"package.json", Node, parsePackageJSONName},
+	{"pyproject.toml", Python, parsePyprojectName},
 }
 
-// detect builds a project from a manifest file, or reports that the file is not a manifest.
-func detect(fsys fs.FS, filePath, fileName string) (Project, bool, error) {
-	kind, ok := manifests[fileName]
-	if !ok {
-		return Project{}, false, nil
+// detectManifest finds the first recognized manifest in dirPath and builds a base project from it.
+func detectManifest(fsys fs.FS, dirPath string) (Project, bool, error) {
+	for _, kind := range manifestKinds {
+		content, err := fs.ReadFile(fsys, path.Join(dirPath, kind.filename))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return Project{}, false, err
+		}
+		name, ok, err := kind.parseName(content)
+		if err != nil {
+			return Project{}, false, err
+		}
+		if !ok {
+			continue
+		}
+		return Project{Name: name, Language: kind.language, Root: dirPath}, true, nil
 	}
+	return Project{}, false, nil
+}
 
-	content, err := fs.ReadFile(fsys, filePath)
-	if err != nil {
-		return Project{}, false, err
-	}
-	name, ok, err := kind.parseName(content)
-	if err != nil {
-		return Project{}, false, err
-	}
-	if !ok {
-		return Project{}, false, nil
-	}
+// config is the optional per-project utilitas.yaml.
+type config struct {
+	Name    string `yaml:"name"`
+	Version string `yaml:"version"`
+}
 
-	return Project{Name: name, Language: kind.language, Root: path.Dir(filePath)}, true, nil
+// applyTo merges the config onto a base project: a non-empty name overrides, other fields are added.
+func (c config) applyTo(base Project) Project {
+	if c.Name != "" {
+		base.Name = c.Name
+	}
+	base.Version = c.Version
+	return base
+}
+
+// readConfig reads the optional utilitas.yaml in dirPath; an absent file yields a zero config.
+func readConfig(fsys fs.FS, dirPath string) (config, error) {
+	content, err := fs.ReadFile(fsys, path.Join(dirPath, configFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return config{}, nil
+	}
+	if err != nil {
+		return config{}, err
+	}
+	var cfg config
+	if err := yaml.Unmarshal(content, &cfg); err != nil {
+		return config{}, err
+	}
+	return cfg, nil
 }
 
 // parseGoModuleName returns the module path from go.mod content.
