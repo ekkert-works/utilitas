@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/ekkert/utilitas/internal/affected"
@@ -40,10 +41,39 @@ func RunRun(fsys fs.FS, changedFiles []string, runner task.Runner, store task.Ca
 		Keys:     keys,
 	})
 
+	if err := writeSummary(out, results, asJSON); err != nil {
+		return err
+	}
+	return runOutcome(results)
+}
+
+func writeSummary(out io.Writer, results []task.ProjectResult, asJSON bool) error {
 	if asJSON {
 		return writeRunJSON(out, results)
 	}
 	return writeRunText(out, results)
+}
+
+// runOutcome reports a failure when any project's task did not succeed, so the
+// command exits non-zero. The summary has already been written, so the error
+// only carries which projects failed.
+func runOutcome(results []task.ProjectResult) error {
+	var failures []string
+	for _, r := range results {
+		if !succeeded(r) {
+			failures = append(failures, r.Project.Name)
+		}
+	}
+	if len(failures) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d of %d projects failed: %s", len(failures), len(results), strings.Join(failures, ", "))
+}
+
+// succeeded reports whether a project's task passed. A cached result counts as
+// success; a skipped project does not, because a dependency of it failed.
+func succeeded(r task.ProjectResult) bool {
+	return r.Err == nil && !r.Skipped && r.Result.ExitCode == 0
 }
 
 // selectByName returns the projects whose names are in want, in discovery order.

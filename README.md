@@ -124,9 +124,10 @@ example.com/db   ok      0
 
 A project's status is `ok` (ran successfully), `cached` (replayed from the cache),
 `failed` (ran and exited non-zero), `skipped` (a dependency failed, so it did not
-run), or `error` (the command could not be executed). `--jobs` sets the maximum
-number of concurrent tasks (default: the number of CPUs). `--base` and `--since`
-work as they do for `affected`.
+run), or `error` (the command could not be executed). The command exits non-zero
+when any project is `failed`, `skipped`, or `error`, so it can gate a CI pipeline.
+`--jobs` sets the maximum number of concurrent tasks (default: the number of CPUs).
+`--base` and `--since` work as they do for `affected`.
 
 ### version
 

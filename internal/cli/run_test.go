@@ -24,6 +24,12 @@ func (r *okRunner) Run(_, _ string) (task.Result, error) {
 	return task.Result{ExitCode: 0, Output: "ok"}, nil
 }
 
+type failingRunner struct{}
+
+func (failingRunner) Run(_, _ string) (task.Result, error) {
+	return task.Result{ExitCode: 1, Output: "boom"}, nil
+}
+
 type memCache struct {
 	mu sync.Mutex
 	m  map[string]task.Result
@@ -86,6 +92,17 @@ func TestRunJSONReportsStatus(t *testing.T) {
 		if entry.Status != "ok" {
 			t.Errorf("entry %q status = %q, want ok", entry.Name, entry.Status)
 		}
+	}
+}
+
+func TestRunFailsWhenATaskFails(t *testing.T) {
+	var out bytes.Buffer
+	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, &out, false)
+	if err == nil {
+		t.Fatal("RunRun returned nil; want an error when a task fails")
+	}
+	if !strings.Contains(out.String(), "failed") {
+		t.Errorf("summary should still report the failed task\n%s", out.String())
 	}
 }
 
