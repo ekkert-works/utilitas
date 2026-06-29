@@ -34,6 +34,11 @@ func TestGitignoreMatching(t *testing.T) {
 		{"trailing doublestar is anchored to the root", "build/**\n", "x/build/y", true, false},
 		{"any-depth trailing doublestar matches nested contents", "**/cache/**\n", "a/cache/b", true, true},
 		{"any-depth trailing doublestar keeps the directory itself", "**/cache/**\n", "a/cache", true, false},
+
+		{"negation re-includes a matched name", "secret*\n!secret-public\n", "secret-public", true, false},
+		{"negation leaves other matches ignored", "secret*\n!secret-public\n", "secret-private", true, true},
+		{"the last matching pattern wins", "!build\nbuild\n", "build", true, true},
+		{"an escaped bang is a literal name", "\\!keep\n", "!keep", true, true},
 	}
 
 	for _, tc := range cases {

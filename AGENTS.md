@@ -74,8 +74,9 @@ stays testable without real I/O.
   the ecosystem identity used for dependency resolution and is kept stable even when `Name` is
   overridden. Discovery skips paths matched by `.gitignore` files, root and nested, each
   governing its own subtree (see `internal/project/ignore.go`); the matcher covers component
-  names, directory-only and anchored patterns, leading `**/` and trailing `/**`, and
-  per-segment globs, but not negation (`!`).
+  names, directory-only and anchored patterns, leading `**/` and trailing `/**`, per-segment
+  globs, and negation (`!`) with last-match-wins. A mid-pattern `**` matches a single segment
+  only.
 - Affected detection: a project is affected when its own files changed or when a project it
   transitively depends on is affected. Changed files come from the git diff between the
   merge-base of the base ref and HEAD plus the working tree.

@@ -283,5 +283,7 @@ This is a proof of concept. Known boundaries:
 - `.gitignore` handling reads the root and nested files, each governing its own
   subtree, and supports component names, a trailing slash for directories only,
   leading-slash and embedded-slash anchoring, a leading `**/` or trailing `/**`
-  for any depth, and globs within a segment. Negation (`!`) is not yet honored.
+  for any depth, globs within a segment, and negation (`!`) with last-match-wins.
+  A `**` in the middle of a pattern matches a single path segment rather than any
+  number of them.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.

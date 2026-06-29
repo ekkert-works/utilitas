@@ -71,14 +71,20 @@ func governing(scopes []ignoreScope, dirPath string) []ignoreScope {
 	return kept
 }
 
-// ignoredBy reports whether any active scope ignores the directory.
+// ignoredBy reports whether the active scopes ignore the directory. Scopes are
+// ordered shallowest first, so a deeper .gitignore overrides a shallower one and
+// a negation can re-include what a parent ignored.
 func ignoredBy(scopes []ignoreScope, dirPath string) bool {
+	ignored := false
 	for _, scope := range scopes {
-		if scope.ignores(dirPath, true) {
-			return true
+		switch scope.verdictFor(dirPath, true) {
+		case verdictIgnore:
+			ignored = true
+		case verdictInclude:
+			ignored = false
 		}
 	}
-	return false
+	return ignored
 }
 
 // withGitignore appends the .gitignore of dirPath, when present, as a new scope

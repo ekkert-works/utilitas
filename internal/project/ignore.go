@@ -27,6 +27,8 @@ type pattern struct {
 	// prefix is set for a trailing "/**": the segments match a prefix of the
 	// path and everything below it, but not the prefix directory itself.
 	prefix bool
+	// negate re-includes a path a previous pattern ignored (a leading "!").
+	negate bool
 }
 
 // parseGitignore reads the patterns from .gitignore content.
@@ -47,6 +49,11 @@ func parsePattern(line string) (pattern, bool) {
 		return pattern{}, false
 	}
 
+	negate := strings.HasPrefix(line, "!")
+	if negate {
+		line = line[1:]
+	}
+
 	dirOnly := strings.HasSuffix(line, "/")
 	body := strings.TrimSuffix(line, "/")
 
@@ -63,18 +70,41 @@ func parsePattern(line string) (pattern, bool) {
 		anchored: anchored,
 		dirOnly:  dirOnly,
 		prefix:   prefix,
+		negate:   negate,
 	}, true
+}
+
+// verdict is the decision of the last .gitignore pattern that matched a path.
+type verdict int
+
+const (
+	verdictNone    verdict = iota // no pattern matched
+	verdictIgnore                 // the last match was an ignore pattern
+	verdictInclude                // the last match was a negation ("!") pattern
+)
+
+// verdictFor returns the decision of the last matching pattern. Order matters:
+// a negation re-includes a path an earlier pattern ignored, and a later ignore
+// pattern overrides an earlier negation.
+func (ignore gitignore) verdictFor(relPath string, isDir bool) verdict {
+	result := verdictNone
+	pathSegments := strings.Split(relPath, "/")
+	for _, p := range ignore.patterns {
+		if !p.matches(pathSegments, isDir) {
+			continue
+		}
+		if p.negate {
+			result = verdictInclude
+		} else {
+			result = verdictIgnore
+		}
+	}
+	return result
 }
 
 // ignores reports whether the path, relative to the workspace root, is ignored.
 func (ignore gitignore) ignores(relPath string, isDir bool) bool {
-	pathSegments := strings.Split(relPath, "/")
-	for _, p := range ignore.patterns {
-		if p.matches(pathSegments, isDir) {
-			return true
-		}
-	}
-	return false
+	return ignore.verdictFor(relPath, isDir) == verdictIgnore
 }
 
 func (p pattern) matches(pathSegments []string, isDir bool) bool {
@@ -124,13 +154,13 @@ func (s ignoreScope) governs(relPath string) bool {
 	return relPath == s.dir || strings.HasPrefix(relPath, s.dir+"/")
 }
 
-// ignores reports whether the path is ignored by this scope, matched relative to
-// the scope's directory.
-func (s ignoreScope) ignores(relPath string, isDir bool) bool {
+// verdictFor returns this scope's decision for the path, matched relative to the
+// scope's directory.
+func (s ignoreScope) verdictFor(relPath string, isDir bool) verdict {
 	if s.dir == "." {
-		return s.matcher.ignores(relPath, isDir)
+		return s.matcher.verdictFor(relPath, isDir)
 	}
-	return s.matcher.ignores(strings.TrimPrefix(relPath, s.dir+"/"), isDir)
+	return s.matcher.verdictFor(strings.TrimPrefix(relPath, s.dir+"/"), isDir)
 }
 
 // segmentsMatch reports whether each pattern segment globs onto the path segment

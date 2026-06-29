@@ -128,6 +128,48 @@ func TestNestedGitignorePatternsAreRelativeToTheirDirectory(t *testing.T) {
 	}
 }
 
+func TestNegationReincludesASibling(t *testing.T) {
+	fsys := fstest.MapFS{
+		".gitignore":              &fstest.MapFile{Data: []byte("cache-*/\n!cache-keep/\n")},
+		"cache-drop/package.json": &fstest.MapFile{Data: []byte(`{"name": "drop"}`)},
+		"cache-keep/package.json": &fstest.MapFile{Data: []byte(`{"name": "keep"}`)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "keep", Language: project.Node, Root: "cache-keep", ManifestName: "keep"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
+func TestNestedGitignoreNegatesAParentRule(t *testing.T) {
+	fsys := fstest.MapFS{
+		".gitignore":              &fstest.MapFile{Data: []byte("vendor/\n")},
+		"app/.gitignore":          &fstest.MapFile{Data: []byte("!vendor/\n")},
+		"app/vendor/package.json": &fstest.MapFile{Data: []byte(`{"name": "app-vendor"}`)},
+		"lib/vendor/package.json": &fstest.MapFile{Data: []byte(`{"name": "lib-vendor"}`)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	// The root ignores vendor everywhere; app/.gitignore re-includes it under app.
+	want := []project.Project{
+		{Name: "app-vendor", Language: project.Node, Root: "app/vendor", ManifestName: "app-vendor"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
