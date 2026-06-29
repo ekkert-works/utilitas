@@ -33,6 +33,14 @@ func failedResult(name string) task.ProjectResult {
 	return task.ProjectResult{Project: project.Project{Name: name}, Result: task.Result{ExitCode: 1}}
 }
 
+func notApplicableResult(name string) task.ProjectResult {
+	return task.ProjectResult{Project: project.Project{Name: name}, NoTask: true}
+}
+
+func skippedResult(name string) task.ProjectResult {
+	return task.ProjectResult{Project: project.Project{Name: name}, Skipped: true}
+}
+
 func TestSummaryPaintsGreenStatusesGreen(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{cachedResult("api"), okResult("web")}
@@ -61,6 +69,22 @@ func TestSummaryPaintsRedStatusesRed(t *testing.T) {
 	for status := range map[string]bool{"error": true, "failed": true} {
 		if !strings.Contains(out, red+status+reset) {
 			t.Errorf("status %q should be wrapped in red\n%q", status, out)
+		}
+	}
+}
+
+func TestSummaryPaintsYellowStatusesYellow(t *testing.T) {
+	var buf bytes.Buffer
+	results := []task.ProjectResult{notApplicableResult("api"), skippedResult("web")}
+
+	if err := writeRunText(&buf, results, true); err != nil {
+		t.Fatalf("writeRunText: %v", err)
+	}
+
+	out := buf.String()
+	for status := range map[string]bool{"n/a": true, "skipped": true} {
+		if !strings.Contains(out, yellow+status+reset) {
+			t.Errorf("status %q should be wrapped in yellow\n%q", status, out)
 		}
 	}
 }
