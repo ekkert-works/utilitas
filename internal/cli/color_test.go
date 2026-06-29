@@ -88,3 +88,16 @@ func TestSummaryPaintsYellowStatusesYellow(t *testing.T) {
 		}
 	}
 }
+
+func TestSummaryEmitsNoEscapesWhenColorDisabled(t *testing.T) {
+	var buf bytes.Buffer
+	results := []task.ProjectResult{cachedResult("api"), failedResult("web"), skippedResult("db")}
+
+	if err := writeRunText(&buf, results, false); err != nil {
+		t.Fatalf("writeRunText: %v", err)
+	}
+
+	if strings.Contains(buf.String(), "\x1b") {
+		t.Errorf("color disabled should emit no ANSI escapes\n%q", buf.String())
+	}
+}
