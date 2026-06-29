@@ -4,6 +4,7 @@ package graph
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -48,7 +49,70 @@ func Build(projects []project.Project) (*Graph, error) {
 		g.nodes = append(g.nodes, p.Name)
 		g.edges[p.Name] = resolveDeps(p, byManifest)
 	}
+
+	if err := g.detectCycle(); err != nil {
+		return nil, err
+	}
 	return g, nil
+}
+
+// node colors for cycle detection.
+const (
+	unvisited = iota
+	visiting
+	done
+)
+
+// detectCycle reports the first dependency cycle found via depth-first search.
+func (g *Graph) detectCycle() error {
+	color := make(map[string]int, len(g.nodes))
+	var path []string
+
+	var visit func(name string) error
+	visit = func(name string) error {
+		color[name] = visiting
+		path = append(path, name)
+
+		for _, dep := range g.edges[name] {
+			switch color[dep] {
+			case visiting:
+				return fmt.Errorf("dependency cycle: %s", formatCycle(path, dep))
+			case unvisited:
+				if err := visit(dep); err != nil {
+					return err
+				}
+			}
+		}
+
+		path = path[:len(path)-1]
+		color[name] = done
+		return nil
+	}
+
+	for _, name := range g.nodes {
+		if color[name] == unvisited {
+			if err := visit(name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// formatCycle renders the cycle that closes when an edge points back to repeat.
+func formatCycle(path []string, repeat string) string {
+	start := 0
+	for i, name := range path {
+		if name == repeat {
+			start = i
+			break
+		}
+	}
+
+	cycle := make([]string, 0, len(path)-start+1)
+	cycle = append(cycle, path[start:]...)
+	cycle = append(cycle, repeat)
+	return strings.Join(cycle, " -> ")
 }
 
 // validateDependsOn rejects explicit dependencies on projects that do not exist,

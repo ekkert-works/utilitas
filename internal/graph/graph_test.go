@@ -79,6 +79,27 @@ func TestUnknownDependsOnIsError(t *testing.T) {
 	}
 }
 
+func TestCycleIsDetected(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	_, err = graph.Build(projects)
+	if err == nil {
+		t.Fatal("expected a cycle error, got nil")
+	}
+	if !strings.Contains(err.Error(), "cycle") {
+		t.Errorf("error %q should mention the cycle", err)
+	}
+}
+
 func TestInfersNodeAndPythonEdges(t *testing.T) {
 	fsys := fstest.MapFS{
 		"web/package.json":      &fstest.MapFile{Data: []byte(`{"name":"@org/web","dependencies":{"@org/ui":"1.0.0","react":"^18"}}`)},
