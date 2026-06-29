@@ -1,0 +1,114 @@
+package cli_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/ekkert/utilitas/internal/cli"
+	"github.com/ekkert/utilitas/internal/task"
+)
+
+type okRunner struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (r *okRunner) Run(_, _ string) (task.Result, error) {
+	r.mu.Lock()
+	r.calls++
+	r.mu.Unlock()
+	return task.Result{ExitCode: 0, Output: "ok"}, nil
+}
+
+type memCache struct {
+	mu sync.Mutex
+	m  map[string]task.Result
+}
+
+func newMemCache() *memCache {
+	return &memCache{m: map[string]task.Result{}}
+}
+
+func (c *memCache) Get(key string) (task.Result, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r, ok := c.m[key]
+	return r, ok
+}
+
+func (c *memCache) Put(key string, result task.Result) error {
+	c.mu.Lock()
+	c.m[key] = result
+	c.mu.Unlock()
+	return nil
+}
+
+func TestRunReportsStatusForAffectedProjects(t *testing.T) {
+	var out bytes.Buffer
+	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	text := out.String()
+	for _, name := range []string{"example.com/db", "example.com/api", "example.com/web"} {
+		if !strings.Contains(text, name) {
+			t.Errorf("summary missing %q\n%s", name, text)
+		}
+	}
+	if !strings.Contains(text, "ok") {
+		t.Errorf("summary missing ok status\n%s", text)
+	}
+}
+
+func TestRunJSONReportsStatus(t *testing.T) {
+	var out bytes.Buffer
+	err := cli.RunRun(affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, &out, true)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	var got []struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
+	}
+	if len(got) != 3 {
+		t.Fatalf("got %d entries, want 3", len(got))
+	}
+	for _, entry := range got {
+		if entry.Status != "ok" {
+			t.Errorf("entry %q status = %q, want ok", entry.Name, entry.Status)
+		}
+	}
+}
+
+func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
+	runner := &okRunner{}
+	cache := newMemCache()
+	fsys := affectedWorkspace()
+	changed := []string{"db/schema.sql"}
+
+	if err := cli.RunRun(fsys, changed, runner, cache, "build", 4, io.Discard, false); err != nil {
+		t.Fatalf("first RunRun: %v", err)
+	}
+	afterFirst := runner.calls
+
+	var out bytes.Buffer
+	if err := cli.RunRun(fsys, changed, runner, cache, "build", 4, &out, false); err != nil {
+		t.Fatalf("second RunRun: %v", err)
+	}
+
+	if runner.calls != afterFirst {
+		t.Errorf("runner ran again on the second run: %d then %d", afterFirst, runner.calls)
+	}
+	if !strings.Contains(out.String(), "cached") {
+		t.Errorf("second run should report cached\n%s", out.String())
+	}
+}

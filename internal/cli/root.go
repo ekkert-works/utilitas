@@ -2,10 +2,14 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 
 	"github.com/spf13/cobra"
 
+	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
+	"github.com/ekkert/utilitas/internal/adapters/shell"
 )
 
 // NewRootCommand builds the utilitas CLI.
@@ -63,6 +67,34 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&base, "base", "main", "base branch to compare against")
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd)
+	var (
+		runJSON  bool
+		runBase  string
+		runSince string
+		runJobs  int
+	)
+	runCmd := &cobra.Command{
+		Use:   "run <task>",
+		Short: "Run a task across affected projects with caching and parallelism",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ref := runBase
+			if runSince != "" {
+				ref = runSince
+			}
+			changed, err := git.ChangedFiles(root, ref)
+			if err != nil {
+				return err
+			}
+			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
+			return RunRun(os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, cmd.OutOrStdout(), runJSON)
+		},
+	}
+	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
+	runCmd.Flags().StringVar(&runBase, "base", "main", "base branch to compare against")
+	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
+	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd)
 	return rootCmd
 }
