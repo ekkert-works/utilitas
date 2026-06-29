@@ -1,7 +1,11 @@
 // Package task resolves and orchestrates the tasks defined for projects.
 package task
 
-import "github.com/ekkert/utilitas/internal/project"
+import (
+	"maps"
+
+	"github.com/ekkert/utilitas/internal/project"
+)
 
 // defaultCommands holds the built-in command for each task, per language. A
 // project's config can override any of these.
@@ -18,6 +22,13 @@ var defaultCommands = map[project.Language]map[string]string{
 		"build": "python -m build",
 		"test":  "pytest",
 	},
+}
+
+// DefaultCommands returns a copy of the built-in task commands for a language.
+func DefaultCommands(language project.Language) map[string]string {
+	out := make(map[string]string, len(defaultCommands[language]))
+	maps.Copy(out, defaultCommands[language])
+	return out
 }
 
 // ResolveCommand returns the command that runs the named task for the project.
