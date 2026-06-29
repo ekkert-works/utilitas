@@ -42,6 +42,26 @@ func TestCacheKeyIsDeterministicAndNonEmpty(t *testing.T) {
 	}
 }
 
+func TestUpstreamChangeInvalidatesDownstreamKey(t *testing.T) {
+	// web depends on api; only api's source changes between the two snapshots.
+	before := keysFor(t, fstest.MapFS{
+		"api/go.mod":  &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/main.go": &fstest.MapFile{Data: []byte("package main\n")},
+		"web/go.mod":  &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+		"web/main.go": &fstest.MapFile{Data: []byte("package web\n")},
+	})
+	after := keysFor(t, fstest.MapFS{
+		"api/go.mod":  &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/main.go": &fstest.MapFile{Data: []byte("package main // edited\n")},
+		"web/go.mod":  &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+		"web/main.go": &fstest.MapFile{Data: []byte("package web\n")},
+	})
+
+	if before["example.com/web"] == after["example.com/web"] {
+		t.Error("downstream cache key did not change when an upstream project changed")
+	}
+}
+
 func TestCacheKeyChangesWhenFileChanges(t *testing.T) {
 	before := keysFor(t, fstest.MapFS{
 		"api/go.mod":  &fstest.MapFile{Data: []byte("module example.com/api\n")},
