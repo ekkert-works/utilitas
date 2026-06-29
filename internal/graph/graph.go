@@ -2,6 +2,7 @@
 package graph
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/ekkert/utilitas/internal/project"
@@ -35,6 +36,9 @@ func Build(projects []project.Project) (*Graph, error) {
 	for _, p := range projects {
 		knownNames[p.Name] = true
 	}
+	if err := validateDependsOn(projects, knownNames); err != nil {
+		return nil, err
+	}
 
 	g := &Graph{
 		nodes: make([]string, 0, len(projects)),
@@ -42,15 +46,28 @@ func Build(projects []project.Project) (*Graph, error) {
 	}
 	for _, p := range projects {
 		g.nodes = append(g.nodes, p.Name)
-		g.edges[p.Name] = resolveDeps(p, byManifest, knownNames)
+		g.edges[p.Name] = resolveDeps(p, byManifest)
 	}
 	return g, nil
 }
 
+// validateDependsOn rejects explicit dependencies on projects that do not exist,
+// which catches typos in a project's config.
+func validateDependsOn(projects []project.Project, knownNames map[string]bool) error {
+	for _, p := range projects {
+		for _, name := range p.DependsOn {
+			if !knownNames[name] {
+				return fmt.Errorf("project %q depends_on unknown project %q", p.Name, name)
+			}
+		}
+	}
+	return nil
+}
+
 // resolveDeps merges a project's inferred manifest dependencies (resolved within
-// its ecosystem) with its explicit depends_on (resolved by project name) into a
-// deduplicated, sorted list of project names.
-func resolveDeps(p project.Project, byManifest map[manifestKey]project.Project, knownNames map[string]bool) []string {
+// its ecosystem) with its explicit depends_on into a deduplicated, sorted list
+// of project names.
+func resolveDeps(p project.Project, byManifest map[manifestKey]project.Project) []string {
 	set := make(map[string]bool)
 	for _, manifestName := range p.ManifestDeps {
 		if target, ok := byManifest[manifestKey{p.Language, manifestName}]; ok {
@@ -58,9 +75,7 @@ func resolveDeps(p project.Project, byManifest map[manifestKey]project.Project, 
 		}
 	}
 	for _, name := range p.DependsOn {
-		if knownNames[name] {
-			set[name] = true
-		}
+		set[name] = true
 	}
 
 	if len(set) == 0 {
