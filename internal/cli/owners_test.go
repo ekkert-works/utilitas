@@ -27,6 +27,21 @@ func TestOwnersTextPrintsResolvedOwners(t *testing.T) {
 	}
 }
 
+func TestOwnersResolvesFromGithubFallback(t *testing.T) {
+	fsys := fstest.MapFS{
+		".github/CODEOWNERS": &fstest.MapFile{Data: []byte("*\t@org/default\n*.go\t@org/go-team\n")},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunOwners(fsys, "services/api/main.go", &out, false); err != nil {
+		t.Fatalf("RunOwners: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "@org/go-team") {
+		t.Errorf("owners should resolve from .github/CODEOWNERS when no root file exists\n%s", out.String())
+	}
+}
+
 func TestOwnersJSONEmitsOwners(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunOwners(ownersWorkspace(), "README.md", &out, true); err != nil {
