@@ -42,6 +42,22 @@ func TestOwnersResolvesFromGithubFallback(t *testing.T) {
 	}
 }
 
+func TestOwnersRootTakesPrecedenceOverGithub(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS":         &fstest.MapFile{Data: []byte("*\t@org/root-team\n")},
+		".github/CODEOWNERS": &fstest.MapFile{Data: []byte("*\t@org/github-team\n")},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunOwners(fsys, "README.md", &out, false); err != nil {
+		t.Fatalf("RunOwners: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "@org/root-team") || strings.Contains(out.String(), "@org/github-team") {
+		t.Errorf("root CODEOWNERS should win over .github/CODEOWNERS when both exist\n%s", out.String())
+	}
+}
+
 func TestOwnersJSONEmitsOwners(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunOwners(ownersWorkspace(), "README.md", &out, true); err != nil {
