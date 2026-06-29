@@ -83,6 +83,26 @@ func TestCacheKeyIgnoresFilesUnderAGitignoredDirectory(t *testing.T) {
 	}
 }
 
+func TestCacheKeyHonorsAnAncestorGitignore(t *testing.T) {
+	// node_modules is ignored by the workspace-root .gitignore; a nested copy
+	// under a subproject must not affect that subproject's key.
+	without := keysFor(t, fstest.MapFS{
+		".gitignore":  &fstest.MapFile{Data: []byte("node_modules\n")},
+		"web/go.mod":  &fstest.MapFile{Data: []byte("module example.com/web\n")},
+		"web/main.go": &fstest.MapFile{Data: []byte("package web\n")},
+	})
+	with := keysFor(t, fstest.MapFS{
+		".gitignore":                    &fstest.MapFile{Data: []byte("node_modules\n")},
+		"web/go.mod":                    &fstest.MapFile{Data: []byte("module example.com/web\n")},
+		"web/main.go":                   &fstest.MapFile{Data: []byte("package web\n")},
+		"web/node_modules/dep/index.js": &fstest.MapFile{Data: []byte("module.exports = 1\n")},
+	})
+
+	if without["example.com/web"] != with["example.com/web"] {
+		t.Error("cache key changed when a file ignored by an ancestor .gitignore was added")
+	}
+}
+
 func TestCacheKeyChangesWhenFileChanges(t *testing.T) {
 	before := keysFor(t, fstest.MapFS{
 		"api/go.mod":  &fstest.MapFile{Data: []byte("module example.com/api\n")},

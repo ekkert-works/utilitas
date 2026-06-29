@@ -105,7 +105,10 @@ func withGitignore(scopes []ignoreScope, fsys fs.FS, dirPath string) ([]ignoreSc
 // is ignored is not descended into. The patterns come from the .gitignore files
 // nested under root, matched relative to the directory that declares them.
 func WalkFiles(fsys fs.FS, root string, fn func(filePath string) error) error {
-	var scopes []ignoreScope
+	scopes, err := ancestorScopes(fsys, root)
+	if err != nil {
+		return err
+	}
 	return fs.WalkDir(fsys, root, func(filePath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -131,6 +134,30 @@ func WalkFiles(fsys fs.FS, root string, fn func(filePath string) error) error {
 		scopes = withChild
 		return nil
 	})
+}
+
+// ancestorScopes loads the .gitignore files of root's ancestor directories, so a
+// walk rooted at root honors the ignore rules declared above it, such as a
+// workspace-root .gitignore that excludes node_modules everywhere.
+func ancestorScopes(fsys fs.FS, root string) ([]ignoreScope, error) {
+	var scopes []ignoreScope
+	if root == "." {
+		return scopes, nil
+	}
+
+	segments := strings.Split(root, "/")
+	for i := range segments {
+		dir := "."
+		if i > 0 {
+			dir = strings.Join(segments[:i], "/")
+		}
+		withAncestor, err := withGitignore(scopes, fsys, dir)
+		if err != nil {
+			return nil, err
+		}
+		scopes = withAncestor
+	}
+	return scopes, nil
 }
 
 // detectDir builds the project rooted at dirPath, merging its optional config,
