@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
@@ -24,6 +25,14 @@ func okResult(name string) task.ProjectResult {
 	return task.ProjectResult{Project: project.Project{Name: name}}
 }
 
+func erroredResult(name string) task.ProjectResult {
+	return task.ProjectResult{Project: project.Project{Name: name}, Err: errors.New("boom")}
+}
+
+func failedResult(name string) task.ProjectResult {
+	return task.ProjectResult{Project: project.Project{Name: name}, Result: task.Result{ExitCode: 1}}
+}
+
 func TestSummaryPaintsGreenStatusesGreen(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{cachedResult("api"), okResult("web")}
@@ -36,6 +45,22 @@ func TestSummaryPaintsGreenStatusesGreen(t *testing.T) {
 	for status := range map[string]bool{"cached": true, "ok": true} {
 		if !strings.Contains(out, green+status+reset) {
 			t.Errorf("status %q should be wrapped in green\n%q", status, out)
+		}
+	}
+}
+
+func TestSummaryPaintsRedStatusesRed(t *testing.T) {
+	var buf bytes.Buffer
+	results := []task.ProjectResult{erroredResult("api"), failedResult("web")}
+
+	if err := writeRunText(&buf, results, true); err != nil {
+		t.Fatalf("writeRunText: %v", err)
+	}
+
+	out := buf.String()
+	for status := range map[string]bool{"error": true, "failed": true} {
+		if !strings.Contains(out, red+status+reset) {
+			t.Errorf("status %q should be wrapped in red\n%q", status, out)
 		}
 	}
 }
