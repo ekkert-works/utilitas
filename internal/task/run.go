@@ -21,7 +21,18 @@ type ProjectResult struct {
 	Err     error
 	// Cached is true when the result was replayed from the cache rather than run.
 	Cached bool
+	// Skipped is true when the project did not run because a dependency failed.
+	Skipped bool
 }
+
+// outcome records how a project's task ended, so dependents can decide whether to run.
+type outcome int
+
+const (
+	succeeded outcome = iota
+	failed
+	skipped
+)
 
 // RunRequest describes a task run across a set of projects.
 type RunRequest struct {
@@ -50,22 +61,63 @@ func Run(req RunRequest) []ProjectResult {
 
 	slots := make(chan struct{}, limit)
 	results := make([]ProjectResult, len(req.Projects))
-	var wg sync.WaitGroup
 
+	var mu sync.Mutex
+	outcomes := make(map[string]outcome, len(req.Projects))
+
+	var wg sync.WaitGroup
 	for i, p := range req.Projects {
 		wg.Go(func() {
 			waitForDependencies(req.Graph, p, done)
 
+			if dependencyBroke(req.Graph, p, &mu, outcomes, done) {
+				results[i] = ProjectResult{Project: p, Skipped: true}
+				record(&mu, outcomes, p.Name, skipped)
+				close(done[p.Name])
+				return
+			}
+
 			slots <- struct{}{}
-			results[i] = runOne(req, p)
+			result := runOne(req, p)
 			<-slots
 
+			results[i] = result
+			record(&mu, outcomes, p.Name, outcomeOf(result))
 			close(done[p.Name])
 		})
 	}
 
 	wg.Wait()
 	return results
+}
+
+// dependencyBroke reports whether any in-set dependency of p failed or was
+// skipped. It is called after p's dependencies have finished.
+func dependencyBroke(g *graph.Graph, p project.Project, mu *sync.Mutex, outcomes map[string]outcome, done map[string]chan struct{}) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, dep := range g.Dependencies(p.Name) {
+		if _, inSet := done[dep]; !inSet {
+			continue
+		}
+		if outcomes[dep] != succeeded {
+			return true
+		}
+	}
+	return false
+}
+
+func record(mu *sync.Mutex, outcomes map[string]outcome, name string, o outcome) {
+	mu.Lock()
+	outcomes[name] = o
+	mu.Unlock()
+}
+
+func outcomeOf(r ProjectResult) outcome {
+	if r.Err != nil || r.Result.ExitCode != 0 {
+		return failed
+	}
+	return succeeded
 }
 
 // runOne replays a cached result when available, otherwise runs the task and
