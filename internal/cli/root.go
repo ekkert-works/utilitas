@@ -124,6 +124,17 @@ func NewRootCommand() *cobra.Command {
 	versionCmd.Flags().StringVar(&versionBase, "base", "main", "base branch to compare against")
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd)
+	var ownersJSON bool
+	ownersCmd := &cobra.Command{
+		Use:   "owners <path>",
+		Short: "Resolve the owners of a path from CODEOWNERS",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return RunOwners(os.DirFS(root), args[0], cmd.OutOrStdout(), ownersJSON)
+		},
+	}
+	ownersCmd.Flags().BoolVar(&ownersJSON, "json", false, "emit JSON")
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, ownersCmd)
 	return rootCmd
 }
