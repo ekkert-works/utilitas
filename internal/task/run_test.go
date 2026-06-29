@@ -2,6 +2,7 @@ package task_test
 
 import (
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -10,11 +11,14 @@ import (
 )
 
 type recordingRunner struct {
+	mu    sync.Mutex
 	order []string
 }
 
 func (r *recordingRunner) Run(workdir, _ string) (task.Result, error) {
+	r.mu.Lock()
 	r.order = append(r.order, workdir)
+	r.mu.Unlock()
 	return task.Result{ExitCode: 0}, nil
 }
 
@@ -31,7 +35,7 @@ func TestRunsInTopologicalOrder(t *testing.T) {
 	}
 
 	runner := &recordingRunner{}
-	results := task.Run(runner, g, projects, "build")
+	results := task.Run(runner, g, projects, "build", 4)
 
 	if len(results) != 3 {
 		t.Fatalf("got %d results, want 3", len(results))
