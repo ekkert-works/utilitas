@@ -27,3 +27,26 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 		t.Errorf("Discover() = %#v, want %#v", projects, want)
 	}
 }
+
+func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
+		"web/package.json":           &fstest.MapFile{Data: []byte(`{"name": "@org/web", "version": "1.0.0"}`)},
+		"jobs/worker/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"worker\"\nversion = \"0.1.0\"\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	// fs.WalkDir visits paths in lexical order: jobs, services, web.
+	want := []project.Project{
+		{Name: "worker", Language: project.Python, Root: "jobs/worker"},
+		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api"},
+		{Name: "@org/web", Language: project.Node, Root: "web"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}

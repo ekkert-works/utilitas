@@ -5,7 +5,9 @@ package project
 type Language string
 
 const (
-	Go Language = "go"
+	Go     Language = "go"
+	Node   Language = "node"
+	Python Language = "python"
 )
 
 // Project is a single project discovered in the workspace.
