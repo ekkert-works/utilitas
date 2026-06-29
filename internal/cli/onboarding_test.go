@@ -64,3 +64,28 @@ func TestOnboardingAppliesPlanAndPrintsExamples(t *testing.T) {
 		t.Errorf("report should mention the detected base branch:\n%s", text)
 	}
 }
+
+func TestOnboardingDryRunDoesNotModifyWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
+
+	var out bytes.Buffer
+	prereqs := onboarding.Prerequisites{GitInstalled: true, BaseBranch: "main"}
+	if err := cli.RunOnboard(dir, prereqs, true, &out); err != nil {
+		t.Fatalf("RunOnboard: %v", err)
+	}
+
+	for _, path := range []string{".gitignore", "CODEOWNERS", "api/utilitas.yaml"} {
+		if _, ok := readWorkspaceFile(t, dir, path); ok {
+			t.Errorf("dry-run must not write %s", path)
+		}
+	}
+
+	text := out.String()
+	if !strings.Contains(text, "plan") {
+		t.Errorf("dry-run should report planned actions:\n%s", text)
+	}
+	if !strings.Contains(text, "utilitas run test") {
+		t.Errorf("dry-run should still show examples:\n%s", text)
+	}
+}
