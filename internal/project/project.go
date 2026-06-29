@@ -16,4 +16,6 @@ type Project struct {
 	Language Language
 	// Root is the project's directory, relative to the workspace root.
 	Root string
+	// Version is the published version, set from the project's config.
+	Version string
 }

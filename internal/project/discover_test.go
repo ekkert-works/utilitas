@@ -28,6 +28,25 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 	}
 }
 
+func TestConfigOverridesNameAndAddsFields(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\nversion: 1.2.0\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
 	fsys := fstest.MapFS{
 		"docs/readme.md":   &fstest.MapFile{Data: []byte("# docs\n")},
