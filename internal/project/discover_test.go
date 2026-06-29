@@ -62,6 +62,26 @@ func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
 	}
 }
 
+func TestDiscoverSkipsGitignoredDirectories(t *testing.T) {
+	fsys := fstest.MapFS{
+		".gitignore":                        &fstest.MapFile{Data: []byte("node_modules/\n")},
+		"web/package.json":                  &fstest.MapFile{Data: []byte(`{"name": "@org/web"}`)},
+		"web/node_modules/dep/package.json": &fstest.MapFile{Data: []byte(`{"name": "dep"}`)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "@org/web", Language: project.Node, Root: "web", ManifestName: "@org/web"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},

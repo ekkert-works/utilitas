@@ -17,13 +17,25 @@ import (
 // configFile is the optional per-project config file name.
 const configFile = "utilitas.yaml"
 
-// Discover walks the workspace and returns the projects it finds.
+// Discover walks the workspace and returns the projects it finds. Paths matched
+// by the workspace .gitignore are skipped, so directories like node_modules are
+// not descended into.
 func Discover(fsys fs.FS) ([]Project, error) {
-	projects := []Project{}
+	ignore, err := readGitignore(fsys)
+	if err != nil {
+		return nil, err
+	}
 
-	err := fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
+	projects := []Project{}
+	err = fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
+		}
+		if dirPath != "." && ignore.ignores(dirPath, entry.IsDir()) {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if !entry.IsDir() {
 			return nil
@@ -44,6 +56,18 @@ func Discover(fsys fs.FS) ([]Project, error) {
 		return nil, err
 	}
 	return projects, nil
+}
+
+// readGitignore loads the workspace .gitignore, or an empty matcher when absent.
+func readGitignore(fsys fs.FS) (gitignore, error) {
+	content, err := fs.ReadFile(fsys, ".gitignore")
+	if errors.Is(err, fs.ErrNotExist) {
+		return gitignore{}, nil
+	}
+	if err != nil {
+		return gitignore{}, err
+	}
+	return parseGitignore(content), nil
 }
 
 // detectDir builds the project rooted at dirPath, merging its optional config,

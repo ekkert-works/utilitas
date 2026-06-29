@@ -176,8 +176,9 @@ Projects are auto-detected by convention from native manifests:
 - Python: `pyproject.toml`
 
 A directory containing one of these is a project. Its name and dependencies come
-from the manifest. An optional `utilitas.yaml` in the project directory overrides
-the name and adds fields:
+from the manifest. Discovery skips paths matched by the workspace `.gitignore`, so
+directories like `node_modules` are not searched. An optional `utilitas.yaml` in
+the project directory overrides the name and adds fields:
 
 ```yaml
 # services/api/utilitas.yaml
@@ -279,4 +280,8 @@ This is a proof of concept. Known boundaries:
 - Python dependency matching is exact and does not apply PEP 503 name normalization.
 - Cache writes are best-effort: a failed write does not fail the task, and there is
   no cache eviction.
+- `.gitignore` handling covers the common case: a path component name, with an
+  optional trailing slash for directories only, read from the workspace-root
+  `.gitignore`. Anchored paths with embedded slashes, globs, negation, and nested
+  `.gitignore` files are not yet honored.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
