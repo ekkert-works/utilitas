@@ -168,6 +168,29 @@ func TestRunLogsTaskStart(t *testing.T) {
 	}
 }
 
+func TestRunSummaryReportsCacheHitRate(t *testing.T) {
+	cache := newMemCache()
+	fsys := affectedWorkspace()
+	changed := []string{"db/schema.sql"}
+	runner := &okRunner{}
+
+	// First run populates the cache for every affected project.
+	if err := cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+
+	// Second run replays them all, so the hit rate is 100%.
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if err := cli.RunRun(context.Background(), logger, fsys, changed, runner, cache, "build", 4, 0, io.Discard, false); err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "cacheHitPct=100") {
+		t.Errorf("summary missing cacheHitPct=100\n%s", logs.String())
+	}
+}
+
 func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
 	runner := &okRunner{}
 	cache := newMemCache()

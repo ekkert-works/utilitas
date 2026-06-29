@@ -99,8 +99,19 @@ func logRunSummary(logger *slog.Logger, taskName string, results []task.ProjectR
 		"cached", cached,
 		"skipped", skipped,
 		"failed", failed,
+		"cacheHitPct", cacheHitPercent(cached, ran+cached+failed),
 		"durationMs", elapsed.Milliseconds(),
 	)
+}
+
+// cacheHitPercent is the share of cache-eligible projects served from the cache,
+// rounded to a whole percent. Skipped projects never consult the cache, so they
+// are excluded from the denominator.
+func cacheHitPercent(cached, eligible int) int {
+	if eligible == 0 {
+		return 0
+	}
+	return cached * 100 / eligible
 }
 
 func writeSummary(out io.Writer, results []task.ProjectResult, asJSON bool) error {
