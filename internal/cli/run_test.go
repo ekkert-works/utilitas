@@ -154,6 +154,20 @@ func TestRunLogsPerProjectAndSummary(t *testing.T) {
 	}
 }
 
+func TestRunLogsTaskStart(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, io.Discard, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "task started") {
+		t.Errorf("logs missing a task started event\n%s", logs.String())
+	}
+}
+
 func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
 	runner := &okRunner{}
 	cache := newMemCache()

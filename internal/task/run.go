@@ -54,6 +54,10 @@ type RunRequest struct {
 	// Report, when set, is called with each project's result as it finishes. It
 	// may be called concurrently from several goroutines.
 	Report func(ProjectResult)
+	// Start, when set, is called just before a project's task runs. It fires only
+	// for tasks that execute, not for cache replays or skips, and may be called
+	// concurrently from several goroutines.
+	Start func(project.Project)
 }
 
 // Run executes the task on each project in req.Projects. A project starts only
@@ -149,6 +153,10 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 		if cached, ok := req.Cache.Get(key); ok {
 			return ProjectResult{Project: p, Result: cached, Cached: true}
 		}
+	}
+
+	if req.Start != nil {
+		req.Start(p)
 	}
 
 	if req.Timeout > 0 {

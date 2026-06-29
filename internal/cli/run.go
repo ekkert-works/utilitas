@@ -49,6 +49,7 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		Timeout:  timeout,
 		Cache:    store,
 		Keys:     keys,
+		Start:    func(p project.Project) { logStart(logger, taskName, p) },
 		Report:   func(r task.ProjectResult) { logProject(logger, taskName, r) },
 	})
 	logRunSummary(logger, taskName, results, time.Since(start))
@@ -57,6 +58,11 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		return err
 	}
 	return runOutcome(results)
+}
+
+// logStart records that a project's task is about to run, for live progress.
+func logStart(logger *slog.Logger, taskName string, p project.Project) {
+	logger.Info("task started", "task", taskName, "project", p.Name)
 }
 
 // logProject records one project's outcome as it finishes.
