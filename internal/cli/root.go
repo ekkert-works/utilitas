@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
+	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -135,6 +137,21 @@ func NewRootCommand() *cobra.Command {
 	}
 	ownersCmd.Flags().BoolVar(&ownersJSON, "json", false, "emit JSON")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, ownersCmd)
+	var onboardingDryRun bool
+	onboardingCmd := &cobra.Command{
+		Use:   "onboarding",
+		Short: "Set up the workspace for utilitas and show example commands",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, gitErr := exec.LookPath("git")
+			prereqs := onboarding.Prerequisites{
+				GitInstalled: gitErr == nil,
+				BaseBranch:   git.DetectBaseBranch(root),
+			}
+			return RunOnboard(root, prereqs, onboardingDryRun, cmd.OutOrStdout())
+		},
+	}
+	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, ownersCmd, onboardingCmd)
 	return rootCmd
 }
