@@ -32,10 +32,15 @@ func DefaultCommands(language project.Language) map[string]string {
 }
 
 // ResolveCommand returns the command that runs the named task for the project.
-// A command in the project's config takes precedence over the language default.
+// A project that declares its own tasks is taken at its word: only those tasks
+// are defined for it. A project with no tasks of its own falls back to the
+// language defaults.
 func ResolveCommand(p project.Project, taskName string) (string, bool) {
-	if command, ok := p.Tasks[taskName]; ok {
-		return command, true
+	// An explicit tasks map is the project's complete task set; the language
+	// defaults apply only to a project that declares no tasks of its own.
+	if p.Tasks != nil {
+		command, ok := p.Tasks[taskName]
+		return command, ok
 	}
 	if command, ok := defaultCommands[p.Language][taskName]; ok {
 		return command, true

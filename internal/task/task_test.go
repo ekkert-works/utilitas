@@ -37,6 +37,17 @@ func TestUnknownTaskIsNotResolved(t *testing.T) {
 	}
 }
 
+func TestExplicitTasksMapReplacesLanguageDefaults(t *testing.T) {
+	p := project.Project{
+		Language: project.Node,
+		Tasks:    map[string]string{"lint": "npm run lint"},
+	}
+
+	if _, ok := task.ResolveCommand(p, "test"); ok {
+		t.Error("ResolveCommand fell back to the language default for a project with an explicit tasks map")
+	}
+}
+
 type fakeRunner struct {
 	gotWorkdir string
 	gotCommand string
