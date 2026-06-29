@@ -1,0 +1,14 @@
+# In-flight planning surface (deliver skill), not committed
+/PLAN.md
+
+# Build output
+/utilitas
+/bin/
+
+# Tool cache
+/.utilitas/
+
+# Go test/coverage artifacts
+*.test
+*.out
+.utilitas/

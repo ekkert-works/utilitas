@@ -1,0 +1,149 @@
+package task
+
+import (
+	"sync"
+
+	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
+)
+
+// CacheStore stores and retrieves task results by cache key. It is an outbound
+// port; an adapter provides the storage.
+type CacheStore interface {
+	Get(key string) (Result, bool)
+	Put(key string, result Result) error
+}
+
+// ProjectResult is the outcome of running a task for one project.
+type ProjectResult struct {
+	Project project.Project
+	Result  Result
+	Err     error
+	// Cached is true when the result was replayed from the cache rather than run.
+	Cached bool
+	// Skipped is true when the project did not run because a dependency failed.
+	Skipped bool
+}
+
+// outcome records how a project's task ended, so dependents can decide whether to run.
+type outcome int
+
+const (
+	succeeded outcome = iota
+	failed
+	skipped
+)
+
+// RunRequest describes a task run across a set of projects.
+type RunRequest struct {
+	Runner   Runner
+	Graph    *graph.Graph
+	Projects []project.Project
+	Task     string
+	Limit    int
+	// Cache and Keys are optional. When Cache is nil, every project runs.
+	Cache CacheStore
+	Keys  map[string]string
+}
+
+// Run executes the task on each project in req.Projects. A project starts only
+// after all of its in-set dependencies finish, so dependencies complete before
+// their dependents. Independent projects run concurrently, bounded by Limit.
+// When a cache is configured, a project whose key is present is replayed from
+// the cache instead of run. Results are returned in the input order.
+func Run(req RunRequest) []ProjectResult {
+	limit := max(req.Limit, 1)
+
+	done := make(map[string]chan struct{}, len(req.Projects))
+	for _, p := range req.Projects {
+		done[p.Name] = make(chan struct{})
+	}
+
+	slots := make(chan struct{}, limit)
+	results := make([]ProjectResult, len(req.Projects))
+
+	var mu sync.Mutex
+	outcomes := make(map[string]outcome, len(req.Projects))
+
+	var wg sync.WaitGroup
+	for i, p := range req.Projects {
+		wg.Go(func() {
+			waitForDependencies(req.Graph, p, done)
+
+			if dependencyBroke(req.Graph, p, &mu, outcomes, done) {
+				results[i] = ProjectResult{Project: p, Skipped: true}
+				record(&mu, outcomes, p.Name, skipped)
+				close(done[p.Name])
+				return
+			}
+
+			slots <- struct{}{}
+			result := runOne(req, p)
+			<-slots
+
+			results[i] = result
+			record(&mu, outcomes, p.Name, outcomeOf(result))
+			close(done[p.Name])
+		})
+	}
+
+	wg.Wait()
+	return results
+}
+
+// dependencyBroke reports whether any in-set dependency of p failed or was
+// skipped. It is called after p's dependencies have finished.
+func dependencyBroke(g *graph.Graph, p project.Project, mu *sync.Mutex, outcomes map[string]outcome, done map[string]chan struct{}) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	for _, dep := range g.Dependencies(p.Name) {
+		if _, inSet := done[dep]; !inSet {
+			continue
+		}
+		if outcomes[dep] != succeeded {
+			return true
+		}
+	}
+	return false
+}
+
+func record(mu *sync.Mutex, outcomes map[string]outcome, name string, o outcome) {
+	mu.Lock()
+	outcomes[name] = o
+	mu.Unlock()
+}
+
+func outcomeOf(r ProjectResult) outcome {
+	if r.Err != nil || r.Result.ExitCode != 0 {
+		return failed
+	}
+	return succeeded
+}
+
+// runOne replays a cached result when available, otherwise runs the task and
+// stores a successful result.
+func runOne(req RunRequest, p project.Project) ProjectResult {
+	key := req.Keys[p.Name]
+	if req.Cache != nil {
+		if cached, ok := req.Cache.Get(key); ok {
+			return ProjectResult{Project: p, Result: cached, Cached: true}
+		}
+	}
+
+	res, err := RunProjectTask(req.Runner, p, req.Task)
+	if req.Cache != nil && err == nil && res.ExitCode == 0 {
+		// A failed cache write does not fail the task; the result still stands.
+		_ = req.Cache.Put(key, res)
+	}
+	return ProjectResult{Project: p, Result: res, Err: err}
+}
+
+// waitForDependencies blocks until every dependency of p that is also in the
+// run set has finished. Dependencies outside the run set are not awaited.
+func waitForDependencies(g *graph.Graph, p project.Project, done map[string]chan struct{}) {
+	for _, dep := range g.Dependencies(p.Name) {
+		if ch, ok := done[dep]; ok {
+			<-ch
+		}
+	}
+}
