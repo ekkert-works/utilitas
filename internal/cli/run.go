@@ -202,9 +202,9 @@ func writeRunText(out io.Writer, results []task.ProjectResult) error {
 	return writeFailureDetails(out, results)
 }
 
-// writeFailureDetails prints the diagnostics of each project whose task failed,
-// so a reader sees why it failed without re-running it. Projects that passed or
-// were skipped have nothing to show.
+// writeFailureDetails prints the execution error of each project whose command
+// could not run, the one failure mode the live stream never shows. A command
+// that ran and exited non-zero already streamed its output, so it is not repeated.
 func writeFailureDetails(out io.Writer, results []task.ProjectResult) error {
 	for _, r := range results {
 		detail := failureDetail(r)
@@ -219,17 +219,14 @@ func writeFailureDetails(out io.Writer, results []task.ProjectResult) error {
 }
 
 // failureDetail returns the diagnostics for a failed task: the execution error
-// when the command could not run, otherwise the command's own output. It is
-// empty for a project that passed or was skipped.
+// when the command could not run. A command that ran and exited non-zero has
+// already shown its output through the live stream, so it is not repeated here.
+// It is empty for a project that passed, was skipped, or only failed on exit code.
 func failureDetail(r task.ProjectResult) string {
-	switch {
-	case r.Err != nil:
+	if r.Err != nil {
 		return r.Err.Error()
-	case r.Result.ExitCode != 0:
-		return strings.TrimRight(r.Result.Output, "\n")
-	default:
-		return ""
 	}
+	return ""
 }
 
 // runView is the JSON shape of a project's run outcome.

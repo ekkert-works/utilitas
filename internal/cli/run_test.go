@@ -45,6 +45,17 @@ func (streamingRunner) RunStreamed(_ context.Context, _, _ string, out io.Writer
 	return task.Result{ExitCode: 0, Output: "hello from task\n"}, nil
 }
 
+type streamingFailingRunner struct{}
+
+func (streamingFailingRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
+	return task.Result{ExitCode: 1, Output: "boom\n"}, nil
+}
+
+func (streamingFailingRunner) RunStreamed(_ context.Context, _, _ string, out io.Writer) (task.Result, error) {
+	io.WriteString(out, "boom\n")
+	return task.Result{ExitCode: 1, Output: "boom\n"}, nil
+}
+
 type erroringRunner struct{}
 
 func (erroringRunner) Run(_ context.Context, _, _ string) (task.Result, error) {
@@ -239,11 +250,17 @@ func TestRunFailsWhenATaskFails(t *testing.T) {
 	}
 }
 
-func TestRunPrintsOutputForFailedTask(t *testing.T) {
+func TestRunDoesNotRepeatStreamedOutputForFailedTask(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":  &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go": &fstest.MapFile{Data: []byte("package main\n")},
+	}
 	var out bytes.Buffer
-	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
-	if !strings.Contains(out.String(), "boom") {
-		t.Errorf("summary should include the failed task's output\n%s", out.String())
+	_ = cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingFailingRunner{}, newMemCache(), "build", 4, 0, &out, false, false)
+
+	// The output streams live once; it must not be re-printed in the summary.
+	if got := strings.Count(out.String(), "boom"); got != 1 {
+		t.Errorf("failed task output appears %d times, want 1 (streamed, not repeated)\n%s", got, out.String())
 	}
 }
 
