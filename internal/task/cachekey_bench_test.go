@@ -30,13 +30,13 @@ func BenchmarkHashFiles(b *testing.B) {
 // the cost a cache-hit run still pays today.
 func BenchmarkCacheKeys(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
-		projects := benchfixture.Projects(ns.Spec)
-		g, err := benchfixture.Graph(ns.Spec)
-		if err != nil {
-			b.Fatal(err)
-		}
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
+			projects := benchfixture.Projects(ns.Spec)
+			g, err := benchfixture.Graph(ns.Spec)
+			if err != nil {
+				b.Fatal(err)
+			}
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := CacheKeys(fsys, g, projects, "build"); err != nil {
