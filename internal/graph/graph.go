@@ -176,6 +176,40 @@ func (g *Graph) Dependents(name string) []string {
 	return g.reverse[name]
 }
 
+// DependencyClosure returns the given names together with all of their
+// transitive dependencies, deduplicated and in discovery order. It is the set of
+// projects that must be keyed to compute correct cache keys for the input set,
+// since a project's key folds in the keys of everything it depends on.
+func (g *Graph) DependencyClosure(names []string) []string {
+	reached := make(map[string]bool, len(names))
+	var queue []string
+	for _, name := range names {
+		if !reached[name] {
+			reached[name] = true
+			queue = append(queue, name)
+		}
+	}
+
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		for _, dep := range g.edges[name] {
+			if !reached[dep] {
+				reached[dep] = true
+				queue = append(queue, dep)
+			}
+		}
+	}
+
+	closure := make([]string, 0, len(reached))
+	for _, node := range g.nodes {
+		if reached[node] {
+			closure = append(closure, node)
+		}
+	}
+	return closure
+}
+
 // TopologicalOrder returns the project names ordered so every dependency comes
 // before the projects that depend on it. The graph is acyclic by construction.
 func (g *Graph) TopologicalOrder() []string {
