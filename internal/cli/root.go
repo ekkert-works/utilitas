@@ -60,7 +60,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "affected",
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := baseRef(since, base, git.DetectBaseBranch(root))
+			ref := baseRef(since, base, func() string { return git.DetectBaseBranch(root) })
 			changed, err := git.ChangedFiles(root, ref)
 			if err != nil {
 				return err
@@ -85,7 +85,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "Run a task across affected projects with caching and parallelism",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ref := baseRef(runSince, runBase, git.DetectBaseBranch(root))
+			ref := baseRef(runSince, runBase, func() string { return git.DetectBaseBranch(root) })
 			changed, err := git.ChangedFiles(root, ref)
 			if err != nil {
 				return err
@@ -111,7 +111,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := baseRef(versionSince, versionBase, git.DetectBaseBranch(root))
+			ref := baseRef(versionSince, versionBase, func() string { return git.DetectBaseBranch(root) })
 			gitCommits, err := git.Commits(root, ref)
 			if err != nil {
 				return err
