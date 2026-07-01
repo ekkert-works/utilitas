@@ -18,15 +18,12 @@ type Commit struct {
 // Commits returns the commits between the merge-base of ref and HEAD and HEAD,
 // each with its subject line and the files it changed.
 func Commits(repoDir, ref string) ([]Commit, error) {
-	base, err := run(repoDir, "merge-base", ref, "HEAD")
+	// "ref..HEAD" is the commits reachable from HEAD but not from ref, which
+	// equals merge-base(ref, HEAD)..HEAD: ref's divergent commits are unreachable
+	// from HEAD, so no separate merge-base call is needed.
+	out, err := run(repoDir, "log", "--pretty=format:"+recordSeparator+"%s", "--name-only", ref+"..HEAD")
 	if err != nil {
-		return nil, fmt.Errorf("git merge-base %s HEAD: %w", ref, err)
-	}
-
-	rangeSpec := strings.TrimSpace(base) + "..HEAD"
-	out, err := run(repoDir, "log", "--pretty=format:"+recordSeparator+"%s", "--name-only", rangeSpec)
-	if err != nil {
-		return nil, fmt.Errorf("git log: %w", err)
+		return nil, fmt.Errorf("git log %s..HEAD: %w", ref, err)
 	}
 	return parseCommits(out), nil
 }
