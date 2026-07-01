@@ -3,7 +3,6 @@ package affected
 
 import (
 	"path"
-	"strings"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -33,33 +32,62 @@ func Affected(projects []project.Project, g *graph.Graph, changedFiles []string)
 	return namesInOrder(projects, reached)
 }
 
-// OwningProject returns the project whose root most nearly encloses the file.
-// When projects are nested, the deepest enclosing project wins.
-func OwningProject(projects []project.Project, file string) (project.Project, bool) {
-	file = path.Clean(file)
+// OwnerIndex resolves a file to its owning project by directory, so a lookup
+// walks the file's parent directories rather than scanning every project. Build
+// it once with NewOwnerIndex to resolve many files.
+type OwnerIndex struct {
+	// byRoot maps a project's cleaned root to the project. Roots are directories
+	// with a manifest, so each is unique; nesting is resolved by walking upward.
+	byRoot map[string]project.Project
+	// root is the project rooted at ".", which encloses every file, if present.
+	root    project.Project
+	hasRoot bool
+}
 
-	var owner project.Project
-	found := false
-	deepest := -1
+// NewOwnerIndex builds an owner index over the projects.
+func NewOwnerIndex(projects []project.Project) OwnerIndex {
+	index := OwnerIndex{byRoot: make(map[string]project.Project, len(projects))}
 	for _, p := range projects {
-		if !encloses(p.Root, file) {
+		root := path.Clean(p.Root)
+		if root == "." {
+			index.root = p
+			index.hasRoot = true
 			continue
 		}
-		if len(p.Root) > deepest {
-			owner = p
-			deepest = len(p.Root)
-			found = true
+		index.byRoot[root] = p
+	}
+	return index
+}
+
+// Owner returns the project whose root most nearly encloses the file. When
+// projects are nested, the deepest enclosing project wins, found by walking the
+// file's directories from the file upward to the first that is a project root.
+func (index OwnerIndex) Owner(file string) (project.Project, bool) {
+	for dir := path.Clean(file); ; dir = path.Dir(dir) {
+		if p, ok := index.byRoot[dir]; ok {
+			return p, true
+		}
+		if dir == "." {
+			break
 		}
 	}
-	return owner, found
+	return index.root, index.hasRoot
+}
+
+// OwningProject returns the project whose root most nearly encloses the file.
+// When projects are nested, the deepest enclosing project wins. To resolve many
+// files, build an OwnerIndex once and call Owner instead.
+func OwningProject(projects []project.Project, file string) (project.Project, bool) {
+	return NewOwnerIndex(projects).Owner(file)
 }
 
 // DirectlyAffected returns the names of projects that own at least one of the
 // changed files, in discovery order.
 func DirectlyAffected(projects []project.Project, changedFiles []string) []string {
+	index := NewOwnerIndex(projects)
 	hit := make(map[string]bool)
 	for _, file := range changedFiles {
-		if owner, ok := OwningProject(projects, file); ok {
+		if owner, ok := index.Owner(file); ok {
 			hit[owner.Name] = true
 		}
 	}
@@ -75,12 +103,4 @@ func namesInOrder(projects []project.Project, set map[string]bool) []string {
 		}
 	}
 	return names
-}
-
-// encloses reports whether root is the file itself or an ancestor directory of it.
-func encloses(root, file string) bool {
-	if root == "." {
-		return true
-	}
-	return file == root || strings.HasPrefix(file, root+"/")
 }

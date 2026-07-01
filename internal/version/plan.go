@@ -68,10 +68,11 @@ func DirectBumps(projects []project.Project, commits []Commit) map[string]Bump {
 
 // touchedProjects returns the distinct projects that own the given files.
 func touchedProjects(projects []project.Project, files []string) []string {
+	index := affected.NewOwnerIndex(projects)
 	seen := make(map[string]bool)
 	var names []string
 	for _, file := range files {
-		owner, ok := affected.OwningProject(projects, file)
+		owner, ok := index.Owner(file)
 		if !ok || seen[owner.Name] {
 			continue
 		}
