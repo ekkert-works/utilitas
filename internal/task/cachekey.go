@@ -90,15 +90,31 @@ func assembleKey(g *graph.Graph, p project.Project, taskName, fileHash string, k
 // hashFiles hashes every non-ignored file under root, including each file's
 // path, in the deterministic lexical order that WalkFiles visits. Files a
 // .gitignore excludes, such as node_modules, are not part of the key.
+// hashCopyBuffers holds reusable read buffers so streaming a file into the hash
+// costs no per-file allocation and holds no more than one buffer per concurrent
+// hash, instead of a buffer sized to each file as reading it whole would.
+var hashCopyBuffers = sync.Pool{New: func() any {
+	buf := make([]byte, 32*1024)
+	return &buf
+}}
+
 func hashFiles(fsys fs.FS, root string) (string, error) {
 	h := sha256.New()
+	bufPtr := hashCopyBuffers.Get().(*[]byte)
+	defer hashCopyBuffers.Put(bufPtr)
+	buf := *bufPtr
+
 	err := project.WalkFiles(fsys, root, func(filePath string) error {
-		content, err := fs.ReadFile(fsys, filePath)
+		file, err := fsys.Open(filePath)
 		if err != nil {
 			return err
 		}
+		defer file.Close()
+
 		writeField(h, filePath)
-		h.Write(content)
+		if err := streamInto(h, file, buf); err != nil {
+			return err
+		}
 		writeField(h, "")
 		return nil
 	})
@@ -106,6 +122,24 @@ func hashFiles(fsys fs.FS, root string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// streamInto copies src into h through buf. It reads in fixed-size chunks rather
+// than via io.Copy, whose generic WriterTo path (which os files take) allocates
+// its own buffer per call and would defeat the reuse buf provides.
+func streamInto(h io.Writer, src io.Reader, buf []byte) error {
+	for {
+		n, readErr := src.Read(buf)
+		if n > 0 {
+			h.Write(buf[:n])
+		}
+		if readErr == io.EOF {
+			return nil
+		}
+		if readErr != nil {
+			return readErr
+		}
+	}
 }
 
 func writeField(h io.Writer, value string) {
