@@ -23,40 +23,75 @@ const configFile = "utilitas.yaml"
 // matched relative to that directory.
 func Discover(fsys fs.FS) ([]Project, error) {
 	projects := []Project{}
-	var scopes []ignoreScope
-
-	err := fs.WalkDir(fsys, ".", func(dirPath string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if !entry.IsDir() {
-			return nil
-		}
-
-		scopes = governing(scopes, dirPath)
-		if dirPath != "." && ignoredBy(scopes, dirPath, true) {
-			return fs.SkipDir
-		}
-
-		withChild, loadErr := withGitignore(scopes, fsys, dirPath)
-		if loadErr != nil {
-			return loadErr
-		}
-		scopes = withChild
-
-		proj, ok, err := detectDir(fsys, dirPath)
-		if err != nil {
-			return err
-		}
-		if ok {
-			projects = append(projects, proj)
-		}
-		return nil
-	})
-	if err != nil {
+	if err := discoverDir(fsys, ".", nil, &projects); err != nil {
 		return nil, err
 	}
 	return projects, nil
+}
+
+// discoverDir appends the projects in dir and its subtree to projects. It reads
+// each directory once and probes for a manifest, config, or .gitignore only when
+// the directory's entries show one is present, rather than opening each name
+// speculatively. scopes are the .gitignore scopes governing dir, shallowest first.
+func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, projects *[]Project) error {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return err
+	}
+	names := entryNames(entries)
+
+	scopes, err = appendGitignore(scopes, fsys, dir, names)
+	if err != nil {
+		return err
+	}
+
+	proj, ok, err := detectDir(fsys, dir, names)
+	if err != nil {
+		return err
+	}
+	if ok {
+		*projects = append(*projects, proj)
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		child := path.Join(dir, entry.Name())
+		if ignoredBy(scopes, child, true) {
+			continue
+		}
+		if err := discoverDir(fsys, child, scopes, projects); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// entryNames is the set of names directly in a directory, so testing for a
+// manifest, config, or .gitignore is a map lookup rather than an open syscall.
+func entryNames(entries []fs.DirEntry) map[string]bool {
+	names := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		names[entry.Name()] = true
+	}
+	return names
+}
+
+// appendGitignore adds dir's .gitignore as a new scope when the directory
+// declares one. It returns a fresh slice so sibling subtrees, which recurse from
+// the same parent scopes, never share backing storage.
+func appendGitignore(scopes []ignoreScope, fsys fs.FS, dir string, names map[string]bool) ([]ignoreScope, error) {
+	if !names[".gitignore"] {
+		return scopes, nil
+	}
+	content, err := fs.ReadFile(fsys, path.Join(dir, ".gitignore"))
+	if err != nil {
+		return scopes, err
+	}
+	next := make([]ignoreScope, len(scopes), len(scopes)+1)
+	copy(next, scopes)
+	return append(next, ignoreScope{dir: dir, matcher: parseGitignore(content)}), nil
 }
 
 // governing keeps the scopes whose directory contains dirPath. Because the walk
@@ -166,9 +201,10 @@ func ancestorScopes(fsys fs.FS, root string) ([]ignoreScope, error) {
 }
 
 // detectDir builds the project rooted at dirPath, merging its optional config,
-// or reports that the directory is not a project.
-func detectDir(fsys fs.FS, dirPath string) (Project, bool, error) {
-	base, found, err := detectManifest(fsys, dirPath)
+// or reports that the directory is not a project. names is the set of files in
+// dirPath, so an absent manifest or config costs no open.
+func detectDir(fsys fs.FS, dirPath string, names map[string]bool) (Project, bool, error) {
+	base, found, err := detectManifest(fsys, dirPath, names)
 	if err != nil {
 		return Project{}, false, err
 	}
@@ -176,7 +212,7 @@ func detectDir(fsys fs.FS, dirPath string) (Project, bool, error) {
 		return Project{}, false, nil
 	}
 
-	cfg, present, err := readConfig(fsys, dirPath)
+	cfg, present, err := readConfig(fsys, dirPath, names)
 	if err != nil {
 		return Project{}, false, err
 	}
@@ -207,9 +243,13 @@ var manifestKinds = []manifestKind{
 	{"pyproject.toml", Python, parsePyproject},
 }
 
-// detectManifest finds the first recognized manifest in dirPath and builds a base project from it.
-func detectManifest(fsys fs.FS, dirPath string) (Project, bool, error) {
+// detectManifest finds the first recognized manifest in dirPath and builds a
+// base project from it. It opens a manifest only when names shows it is present.
+func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project, bool, error) {
 	for _, kind := range manifestKinds {
+		if !names[kind.filename] {
+			continue
+		}
 		content, err := fs.ReadFile(fsys, path.Join(dirPath, kind.filename))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -257,8 +297,12 @@ func (c config) applyTo(base Project) Project {
 }
 
 // readConfig reads the optional utilitas.yaml in dirPath, reporting whether the
-// file was present; an absent file yields a zero config and present=false.
-func readConfig(fsys fs.FS, dirPath string) (config, bool, error) {
+// file was present; an absent file yields a zero config and present=false. It
+// opens the config only when names shows it is present.
+func readConfig(fsys fs.FS, dirPath string, names map[string]bool) (config, bool, error) {
+	if !names[configFile] {
+		return config{}, false, nil
+	}
 	content, err := fs.ReadFile(fsys, path.Join(dirPath, configFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return config{}, false, nil
