@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/BurntSushi/toml"
@@ -22,37 +24,94 @@ const configFile = "utilitas.yaml"
 // into. Each directory's .gitignore governs the subtree below it, with patterns
 // matched relative to that directory.
 func Discover(fsys fs.FS) ([]Project, error) {
-	projects := []Project{}
-	if err := discoverDir(fsys, ".", nil, &projects); err != nil {
+	// Discovery is dominated by the syscall latency of reading each directory and
+	// its manifest, so independent subtrees are walked concurrently to overlap
+	// that latency. The limit is set above the CPU count because the work waits
+	// on I/O rather than compute.
+	slots := make(chan struct{}, max(runtime.NumCPU()*2, 1))
+	projects, err := discoverDir(fsys, ".", nil, slots)
+	if err != nil {
 		return nil, err
+	}
+	if projects == nil {
+		return []Project{}, nil
 	}
 	return projects, nil
 }
 
-// discoverDir appends the projects in dir and its subtree to projects. It reads
-// each directory once and probes for a manifest, config, or .gitignore only when
-// the directory's entries show one is present, rather than opening each name
-// speculatively. scopes are the .gitignore scopes governing dir, shallowest first.
-func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, projects *[]Project) error {
+// discoverDir returns the projects in dir and its subtree, in the lexical
+// depth-first order fs.WalkDir would visit. It reads each directory once and
+// probes for a manifest, config, or .gitignore only when the directory's entries
+// show one is present. Child subtrees are walked concurrently, bounded by slots,
+// and their results are concatenated in child order, so concurrency changes the
+// timing but not the result. scopes are the .gitignore scopes governing dir,
+// shallowest first; appendGitignore returns a fresh slice, so sibling subtrees
+// share nothing mutable.
+func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct{}) ([]Project, error) {
+	self, isProject, childScopes, entries, err := readDir(fsys, dir, scopes, slots)
+	if err != nil {
+		return nil, err
+	}
+
+	childDirs := childDirsToWalk(entries, dir, childScopes)
+
+	var projects []Project
+	if isProject {
+		projects = append(projects, self)
+	}
+	if len(childDirs) == 0 {
+		return projects, nil
+	}
+
+	subtrees := make([][]Project, len(childDirs))
+	errs := make([]error, len(childDirs))
+	var wg sync.WaitGroup
+	for i, child := range childDirs {
+		wg.Go(func() {
+			subtrees[i], errs[i] = discoverDir(fsys, child, childScopes, slots)
+		})
+	}
+	wg.Wait()
+
+	for i := range childDirs {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		projects = append(projects, subtrees[i]...)
+	}
+	return projects, nil
+}
+
+// readDir does one directory's I/O under a slot: it reads the entries, loads any
+// .gitignore, and detects the project rooted there. Holding a slot only for this
+// I/O, and releasing it before the caller recurses, keeps the recursive fan-out
+// from deadlocking on the bounded slots.
+func readDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct{}) (Project, bool, []ignoreScope, []fs.DirEntry, error) {
+	slots <- struct{}{}
+	defer func() { <-slots }()
+
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
-		return err
+		return Project{}, false, nil, nil, err
 	}
 	names := entryNames(entries)
 
-	scopes, err = appendGitignore(scopes, fsys, dir, names)
+	childScopes, err := appendGitignore(scopes, fsys, dir, names)
 	if err != nil {
-		return err
+		return Project{}, false, nil, nil, err
 	}
 
-	proj, ok, err := detectDir(fsys, dir, names)
+	self, isProject, err := detectDir(fsys, dir, names)
 	if err != nil {
-		return err
+		return Project{}, false, nil, nil, err
 	}
-	if ok {
-		*projects = append(*projects, proj)
-	}
+	return self, isProject, childScopes, entries, nil
+}
 
+// childDirsToWalk returns the subdirectories of dir to descend into, in entry
+// order, excluding those a governing .gitignore skips.
+func childDirsToWalk(entries []fs.DirEntry, dir string, scopes []ignoreScope) []string {
+	var dirs []string
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -61,11 +120,9 @@ func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, projects *[]Proje
 		if ignoredBy(scopes, child, true) {
 			continue
 		}
-		if err := discoverDir(fsys, child, scopes, projects); err != nil {
-			return err
-		}
+		dirs = append(dirs, child)
 	}
-	return nil
+	return dirs
 }
 
 // entryNames is the set of names directly in a directory, so testing for a
