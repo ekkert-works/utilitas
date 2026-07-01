@@ -47,16 +47,17 @@ var (
 	sinkFound   bool
 )
 
-// BenchmarkOwningProject isolates the per-file linear scan over all projects on
-// a single deeply nested path, the worst case for the deepest-enclosing rule.
-func BenchmarkOwningProject(b *testing.B) {
+// BenchmarkOwnerIndexLookup measures a single owner resolution against a
+// prebuilt index, the per-file cost DirectlyAffected pays. It should be flat in
+// the project count, unlike the former linear scan.
+func BenchmarkOwnerIndexLookup(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		projects := benchfixture.Projects(ns.Spec)
+		index := affected.NewOwnerIndex(benchfixture.Projects(ns.Spec))
 		file := benchfixture.ChangedFiles(ns.Spec, 1)[0]
 		b.Run(ns.Name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				sinkProject, sinkFound = affected.OwningProject(projects, file)
+				sinkProject, sinkFound = index.Owner(file)
 			}
 		})
 	}
