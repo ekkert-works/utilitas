@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"runtime"
 	"testing"
@@ -73,9 +72,10 @@ func BenchmarkRunRun(b *testing.B) {
 // independent projects, so the affected closure is small. Hashing then scales
 // with the closure, not the workspace; the remaining cost is discovery.
 func BenchmarkRunRunLocalChange(b *testing.B) {
-	for _, count := range []int{100, 1000} {
-		spec := benchfixture.Spec{Projects: count, FilesPerProject: 50, FileBytes: 256, DepsPerProject: 0}
-		b.Run(fmt.Sprintf("projects=%d", count), func(b *testing.B) {
+	for _, ns := range benchfixture.Specs() {
+		spec := ns.Spec
+		spec.DepsPerProject = 0 // independent projects, so the change stays local
+		b.Run(ns.Name, func(b *testing.B) {
 			fsys := benchfixture.DiskFS(b, spec)
 			files := benchfixture.ChangedFiles(spec, 3)
 			b.ReportAllocs()
