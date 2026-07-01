@@ -15,10 +15,19 @@ type gitignore struct {
 	patterns []pattern
 }
 
+// segment is one "/"-delimited part of a pattern, precompiled so a literal part
+// is matched by comparison rather than re-parsed as a glob on every path.
+type segment struct {
+	text string
+	// glob is true when text contains a shell-glob metacharacter and so must go
+	// through path.Match; a literal segment is compared directly.
+	glob bool
+}
+
 // pattern is one parsed .gitignore line.
 type pattern struct {
-	// segments is the pattern split on "/", each segment a shell glob.
-	segments []string
+	// segments is the pattern split on "/", each a precompiled segment.
+	segments []segment
 	// anchored matches against the whole path from the workspace root; an
 	// unanchored pattern matches a run of path segments at any depth.
 	anchored bool
@@ -66,12 +75,23 @@ func parsePattern(line string) (pattern, bool) {
 	body = strings.TrimPrefix(body, "**/")
 
 	return pattern{
-		segments: strings.Split(body, "/"),
+		segments: compileSegments(body),
 		anchored: anchored,
 		dirOnly:  dirOnly,
 		prefix:   prefix,
 		negate:   negate,
 	}, true
+}
+
+// compileSegments splits a pattern body on "/" and marks which parts are globs,
+// so matching a literal part costs a comparison instead of a path.Match parse.
+func compileSegments(body string) []segment {
+	parts := strings.Split(body, "/")
+	segments := make([]segment, len(parts))
+	for i, part := range parts {
+		segments[i] = segment{text: part, glob: strings.ContainsAny(part, `*?[\`)}
+	}
+	return segments
 }
 
 // verdict is the decision of the last .gitignore pattern that matched a path.
@@ -143,7 +163,13 @@ func (p pattern) matchesFrom(pathSegments []string, start int) bool {
 // patterns apply to paths under that directory, matched relative to it.
 type ignoreScope struct {
 	dir     string
+	prefix  string // dir + "/", precomputed so governs and verdictFor allocate nothing
 	matcher gitignore
+}
+
+// newIgnoreScope builds a scope for the directory, precomputing its path prefix.
+func newIgnoreScope(dir string, matcher gitignore) ignoreScope {
+	return ignoreScope{dir: dir, prefix: dir + "/", matcher: matcher}
 }
 
 // governs reports whether the scope's directory contains the path.
@@ -151,7 +177,7 @@ func (s ignoreScope) governs(relPath string) bool {
 	if s.dir == "." {
 		return true
 	}
-	return relPath == s.dir || strings.HasPrefix(relPath, s.dir+"/")
+	return relPath == s.dir || strings.HasPrefix(relPath, s.prefix)
 }
 
 // verdictFor returns this scope's decision for the path, matched relative to the
@@ -160,17 +186,24 @@ func (s ignoreScope) verdictFor(relPath string, isDir bool) verdict {
 	if s.dir == "." {
 		return s.matcher.verdictFor(relPath, isDir)
 	}
-	return s.matcher.verdictFor(strings.TrimPrefix(relPath, s.dir+"/"), isDir)
+	return s.matcher.verdictFor(strings.TrimPrefix(relPath, s.prefix), isDir)
 }
 
-// segmentsMatch reports whether each pattern segment globs onto the path segment
-// at the same position. A "*" matches within a segment but never across a slash.
-func segmentsMatch(patternSegments, pathSegments []string) bool {
+// segmentsMatch reports whether each pattern segment matches the path segment at
+// the same position. A literal segment is compared directly; only a glob segment
+// is run through path.Match, which never matches across a slash.
+func segmentsMatch(patternSegments []segment, pathSegments []string) bool {
 	if len(patternSegments) != len(pathSegments) {
 		return false
 	}
-	for i, segment := range patternSegments {
-		if ok, err := path.Match(segment, pathSegments[i]); err != nil || !ok {
+	for i, seg := range patternSegments {
+		if !seg.glob {
+			if seg.text != pathSegments[i] {
+				return false
+			}
+			continue
+		}
+		if ok, err := path.Match(seg.text, pathSegments[i]); err != nil || !ok {
 			return false
 		}
 	}
