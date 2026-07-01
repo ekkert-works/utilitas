@@ -4,9 +4,11 @@ package benchfixture
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -108,6 +110,17 @@ func Materialize(dir string, ws fstest.MapFS) error {
 		}
 	}
 	return nil
+}
+
+// DiskFS materializes the spec's workspace under a temporary directory managed
+// by tb and returns an fs.FS over it, the real-disk backing for fs benchmarks.
+func DiskFS(tb testing.TB, spec Spec) fs.FS {
+	tb.Helper()
+	dir := tb.TempDir()
+	if err := Materialize(dir, Workspace(spec)); err != nil {
+		tb.Fatal(err)
+	}
+	return os.DirFS(dir)
 }
 
 // Projects builds the projects for the spec directly, matching what Discover

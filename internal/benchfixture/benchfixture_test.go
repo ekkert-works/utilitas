@@ -129,6 +129,19 @@ func TestSpecsAreAscendingBySize(t *testing.T) {
 	}
 }
 
+func TestDiskFSDiscoversProjects(t *testing.T) {
+	spec := sampleSpec()
+
+	projects, err := project.Discover(benchfixture.DiskFS(t, spec))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(projects) != spec.Projects {
+		t.Fatalf("discovered %d projects on disk, want %d", len(projects), spec.Projects)
+	}
+}
+
 func TestChangedFilesSpreadAcrossDistinctProjects(t *testing.T) {
 	spec := sampleSpec()
 	count := 12
