@@ -24,9 +24,9 @@ const handlerChanged = 50
 
 func BenchmarkRunAffected(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
-		files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
+			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 			b.ReportAllocs()
 			for b.Loop() {
 				if err := cli.RunAffected(nil, fsys, files, io.Discard, false); err != nil {
@@ -39,9 +39,9 @@ func BenchmarkRunAffected(b *testing.B) {
 
 func BenchmarkRunVersion(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
-		commits := benchfixture.Commits(ns.Spec)
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
+			commits := benchfixture.Commits(ns.Spec)
 			b.ReportAllocs()
 			for b.Loop() {
 				if err := cli.RunVersion(nil, fsys, commits, io.Discard, false); err != nil {
@@ -54,9 +54,9 @@ func BenchmarkRunVersion(b *testing.B) {
 
 func BenchmarkRunRun(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
-		files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
+			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 			b.ReportAllocs()
 			for b.Loop() {
 				err := cli.RunRun(context.Background(), nil, fsys, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)

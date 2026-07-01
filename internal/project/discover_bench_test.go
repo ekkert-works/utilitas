@@ -9,8 +9,8 @@ import (
 
 func BenchmarkDiscover(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := project.Discover(fsys); err != nil {
@@ -41,9 +41,9 @@ func BenchmarkWalkFiles(b *testing.B) {
 // call.
 func BenchmarkWalkFilesAllProjects(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
-		fsys := benchfixture.DiskFS(b, ns.Spec)
-		projects := benchfixture.Projects(ns.Spec)
 		b.Run(ns.Name, func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, ns.Spec)
+			projects := benchfixture.Projects(ns.Spec)
 			b.ReportAllocs()
 			for b.Loop() {
 				for _, p := range projects {
