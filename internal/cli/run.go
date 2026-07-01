@@ -36,7 +36,13 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 	if err != nil {
 		return err
 	}
-	keys, err := task.CacheKeys(fsys, g, projects, taskName)
+	// Hash only what a run can touch: the affected projects and everything they
+	// transitively depend on. A dependency's key folds into its dependents', so
+	// the closure is enough for correct keys, and the untouched majority of a
+	// large workspace is never read. See docs/adr/0003.
+	affectedNames := affected.Affected(projects, g, changedFiles)
+	toRun := selectByName(projects, affectedNames)
+	keys, err := task.CacheKeys(fsys, g, selectByName(projects, g.DependencyClosure(affectedNames)), taskName)
 	if err != nil {
 		return err
 	}
@@ -46,8 +52,6 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 	if !asJSON {
 		stream = prefixStreams(out)
 	}
-
-	toRun := selectByName(projects, affected.Affected(projects, g, changedFiles))
 	start := time.Now()
 	results := task.Run(ctx, task.RunRequest{
 		Runner:   runner,

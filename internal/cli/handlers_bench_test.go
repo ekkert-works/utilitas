@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"runtime"
 	"testing"
@@ -57,6 +58,26 @@ func BenchmarkRunRun(b *testing.B) {
 		b.Run(ns.Name, func(b *testing.B) {
 			fsys := benchfixture.DiskFS(b, ns.Spec)
 			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
+			b.ReportAllocs()
+			for b.Loop() {
+				err := cli.RunRun(context.Background(), nil, fsys, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkRunRunLocalChange models the common case: a change touching a few
+// independent projects, so the affected closure is small. Hashing then scales
+// with the closure, not the workspace; the remaining cost is discovery.
+func BenchmarkRunRunLocalChange(b *testing.B) {
+	for _, count := range []int{100, 1000} {
+		spec := benchfixture.Spec{Projects: count, FilesPerProject: 50, FileBytes: 256, DepsPerProject: 0}
+		b.Run(fmt.Sprintf("projects=%d", count), func(b *testing.B) {
+			fsys := benchfixture.DiskFS(b, spec)
+			files := benchfixture.ChangedFiles(spec, 3)
 			b.ReportAllocs()
 			for b.Loop() {
 				err := cli.RunRun(context.Background(), nil, fsys, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
