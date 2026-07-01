@@ -5,18 +5,29 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/ekkert/utilitas/internal/task"
 )
 
 // Store persists task results as one JSON file per cache key under dir.
 type Store struct {
-	dir string
+	dir       string
+	created   sync.Once
+	createErr error
 }
 
-// New returns a Store rooted at dir. The directory is created on first write.
+// New returns a Store rooted at dir. The directory is created once on first write.
 func New(dir string) *Store {
 	return &Store{dir: dir}
+}
+
+// ensureDir creates the cache directory, at most once across all writes.
+func (s *Store) ensureDir() error {
+	s.created.Do(func() {
+		s.createErr = os.MkdirAll(s.dir, 0o755)
+	})
+	return s.createErr
 }
 
 // Get returns the stored result for key. A missing or unreadable entry is a miss.
@@ -38,7 +49,7 @@ func (s *Store) Get(key string) (task.Result, bool) {
 // reader never sees a half-written entry and an interrupted write leaves the
 // previous entry intact.
 func (s *Store) Put(key string, result task.Result) error {
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+	if err := s.ensureDir(); err != nil {
 		return err
 	}
 
