@@ -13,14 +13,12 @@ import (
 // HEAD and the current working tree. ref is the base branch by default, or an
 // explicit --since reference. Paths are relative to the repository root.
 func ChangedFiles(repoDir, ref string) ([]string, error) {
-	base, err := run(repoDir, "merge-base", ref, "HEAD")
+	// "diff --merge-base ref" computes the merge base of ref and HEAD internally
+	// and diffs it against the working tree, in one process rather than a
+	// separate merge-base call followed by a diff.
+	diff, err := run(repoDir, "diff", "--name-only", "--merge-base", ref)
 	if err != nil {
-		return nil, fmt.Errorf("git merge-base %s HEAD: %w", ref, err)
-	}
-
-	diff, err := run(repoDir, "diff", "--name-only", strings.TrimSpace(base))
-	if err != nil {
-		return nil, fmt.Errorf("git diff: %w", err)
+		return nil, fmt.Errorf("git diff --merge-base %s: %w", ref, err)
 	}
 	return nonEmptyLines(diff), nil
 }

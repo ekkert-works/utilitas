@@ -35,6 +35,35 @@ func TestChangedFilesBetweenBaseAndWorkingTree(t *testing.T) {
 	}
 }
 
+func TestChangedFilesComparesAgainstMergeBaseNotBaseTip(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "seed.txt", "1")
+	gitCommit(t, dir, "init")
+
+	gitRun(t, dir, "checkout", "-b", "feature")
+	writeFile(t, dir, "feature.txt", "1")
+	gitCommit(t, dir, "feature change")
+
+	// main advances independently after the branch point.
+	gitRun(t, dir, "checkout", "main")
+	writeFile(t, dir, "onmain.txt", "1")
+	gitCommit(t, dir, "main-only change")
+	gitRun(t, dir, "checkout", "feature")
+
+	files, err := git.ChangedFiles(dir, "main")
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+
+	if !slices.Contains(files, "feature.txt") {
+		t.Errorf("ChangedFiles = %v, want it to contain feature.txt", files)
+	}
+	if slices.Contains(files, "onmain.txt") {
+		t.Errorf("ChangedFiles = %v, must not contain the base's divergent commit onmain.txt", files)
+	}
+}
+
 func gitRun(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
