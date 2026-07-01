@@ -153,6 +153,18 @@ func Commits(spec Spec) []version.Commit {
 	return commits
 }
 
+// ChangedFiles returns count changed-file paths spread across distinct
+// projects, cycling back to the first project if count exceeds the project
+// count. Each path is a real source file in the workspace.
+func ChangedFiles(spec Spec, count int) []string {
+	projects := max(spec.Projects, 1)
+	files := make([]string, count)
+	for i := range count {
+		files[i] = projectRoot(i%projects) + "/src000.go"
+	}
+	return files
+}
+
 // projectRoot shards projects under group directories so no single directory
 // holds thousands of entries, which keeps the tree shape realistic.
 func projectRoot(i int) string {

@@ -129,6 +129,24 @@ func TestSpecsAreAscendingBySize(t *testing.T) {
 	}
 }
 
+func TestChangedFilesSpreadAcrossDistinctProjects(t *testing.T) {
+	spec := sampleSpec()
+	count := 12
+
+	files := benchfixture.ChangedFiles(spec, count)
+
+	if len(files) != count {
+		t.Fatalf("got %d changed files, want %d", len(files), count)
+	}
+	seen := map[string]bool{}
+	for _, f := range files {
+		if seen[f] {
+			t.Fatalf("changed file %q is not distinct", f)
+		}
+		seen[f] = true
+	}
+}
+
 func TestWorkspaceIsDeterministic(t *testing.T) {
 	spec := sampleSpec()
 
