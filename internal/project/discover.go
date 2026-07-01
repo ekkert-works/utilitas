@@ -91,7 +91,7 @@ func appendGitignore(scopes []ignoreScope, fsys fs.FS, dir string, names map[str
 	}
 	next := make([]ignoreScope, len(scopes), len(scopes)+1)
 	copy(next, scopes)
-	return append(next, ignoreScope{dir: dir, matcher: parseGitignore(content)}), nil
+	return append(next, newIgnoreScope(dir, parseGitignore(content))), nil
 }
 
 // governing keeps the scopes whose directory contains dirPath. Because the walk
@@ -132,7 +132,7 @@ func withGitignore(scopes []ignoreScope, fsys fs.FS, dirPath string) ([]ignoreSc
 	if err != nil {
 		return scopes, err
 	}
-	return append(scopes, ignoreScope{dir: dirPath, matcher: parseGitignore(content)}), nil
+	return append(scopes, newIgnoreScope(dirPath, parseGitignore(content))), nil
 }
 
 // WalkFiles calls fn for each file under root that no governing .gitignore
