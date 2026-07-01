@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/benchfixture"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 func sampleSpec() benchfixture.Spec {
@@ -21,16 +22,26 @@ func sampleSpec() benchfixture.Spec {
 	}
 }
 
-func TestWorkspaceDiscoversRequestedNumberOfProjects(t *testing.T) {
+func TestProjectsHasRequestedCount(t *testing.T) {
 	spec := sampleSpec()
 
-	projects, err := benchfixture.Projects(spec)
+	projects := benchfixture.Projects(spec)
+
+	if len(projects) != spec.Projects {
+		t.Fatalf("built %d projects, want %d", len(projects), spec.Projects)
+	}
+}
+
+func TestProjectsMatchDiscovery(t *testing.T) {
+	spec := sampleSpec()
+
+	discovered, err := project.Discover(benchfixture.Workspace(spec))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(projects) != spec.Projects {
-		t.Fatalf("discovered %d projects, want %d", len(projects), spec.Projects)
+	if !reflect.DeepEqual(benchfixture.Projects(spec), discovered) {
+		t.Fatal("direct-built projects differ from the discovered projects")
 	}
 }
 
@@ -101,6 +112,19 @@ func TestCommitsMatchRequestedShape(t *testing.T) {
 		}
 		if c.Subject == "" {
 			t.Fatalf("commit %d has an empty subject", i)
+		}
+	}
+}
+
+func TestSpecsAreAscendingBySize(t *testing.T) {
+	specs := benchfixture.Specs()
+
+	if len(specs) < 3 {
+		t.Fatalf("want at least 3 specs, got %d", len(specs))
+	}
+	for i := 1; i < len(specs); i++ {
+		if specs[i].Spec.Projects <= specs[i-1].Spec.Projects {
+			t.Fatalf("specs not ascending in size: %d then %d", specs[i-1].Spec.Projects, specs[i].Spec.Projects)
 		}
 	}
 }
