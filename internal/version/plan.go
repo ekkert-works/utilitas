@@ -50,34 +50,46 @@ func Plan(projects []project.Project, g *graph.Graph, commits []Commit) ([]PlanE
 }
 
 // DirectBumps attributes each commit to the projects whose files it changed and
-// returns the highest bump per project.
+// returns the highest bump per project. It builds the owner index once, parses
+// each commit subject once, and caches each file's owner across commits.
 func DirectBumps(projects []project.Project, commits []Commit) map[string]Bump {
-	subjects := make(map[string][]string)
-	for _, c := range commits {
-		for _, name := range touchedProjects(projects, c.Files) {
-			subjects[name] = append(subjects[name], c.Subject)
-		}
-	}
+	index := affected.NewOwnerIndex(projects)
+	owners := make(map[string]string) // file -> owning project name, "" when none
 
-	direct := make(map[string]Bump, len(subjects))
-	for name, subs := range subjects {
-		direct[name] = HighestBump(subs)
+	direct := make(map[string]Bump)
+	for _, c := range commits {
+		bump := ParseBump(c.Subject)
+		if bump == None {
+			continue
+		}
+		for _, name := range ownersOf(index, owners, c.Files) {
+			if bump > direct[name] {
+				direct[name] = bump
+			}
+		}
 	}
 	return direct
 }
 
-// touchedProjects returns the distinct projects that own the given files.
-func touchedProjects(projects []project.Project, files []string) []string {
-	index := affected.NewOwnerIndex(projects)
+// ownersOf returns the distinct owning-project names for the files. Each file's
+// owner is resolved once and cached in owners, so a file that recurs across
+// commits is not resolved again.
+func ownersOf(index affected.OwnerIndex, owners map[string]string, files []string) []string {
 	seen := make(map[string]bool)
 	var names []string
 	for _, file := range files {
-		owner, ok := index.Owner(file)
-		if !ok || seen[owner.Name] {
+		name, cached := owners[file]
+		if !cached {
+			if owner, ok := index.Owner(file); ok {
+				name = owner.Name
+			}
+			owners[file] = name
+		}
+		if name == "" || seen[name] {
 			continue
 		}
-		seen[owner.Name] = true
-		names = append(names, owner.Name)
+		seen[name] = true
+		names = append(names, name)
 	}
 	return names
 }
