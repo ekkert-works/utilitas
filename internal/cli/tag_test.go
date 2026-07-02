@@ -78,3 +78,17 @@ func TestTagReturnsErrorWhenCreateFails(t *testing.T) {
 		t.Fatalf("RunTag error = %v, want %v", err, wantErr)
 	}
 }
+
+func TestTagLogsSummary(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	createTag := func(_, _ string) error { return nil }
+
+	var logs, out bytes.Buffer
+	if err := cli.RunTag(infoLogger(&logs), versionWorkspace(), commits, createTag, &out); err != nil {
+		t.Fatalf("RunTag: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "created tags") || !strings.Contains(logs.String(), "tags=") {
+		t.Errorf("missing the tag summary log\n%s", logs.String())
+	}
+}
