@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -30,6 +31,7 @@ func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag
 		if err := createTag(tag.Name, tag.Message); err != nil {
 			return err
 		}
+		fmt.Fprintf(out, "created %s\n", tag.Name)
 	}
 	return nil
 }
