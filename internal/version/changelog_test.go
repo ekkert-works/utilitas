@@ -178,6 +178,26 @@ func TestChangelogNotesDependencyOnlyReleases(t *testing.T) {
 	}
 }
 
+func TestChangelogOmitsUnreleasedProjects(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+		{Name: "lib", Root: "lib", Language: project.Go},
+	}
+	// Only api has a planned release; lib is untouched.
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Patch, Current: "1.0.0", Next: "1.0.1"},
+	}
+	commits := []version.Commit{
+		{Subject: "fix: api bug", Files: []string{"api/main.go"}},
+	}
+
+	logs := version.Changelog(projects, entries, commits)
+
+	if len(logs) != 1 || logs[0].Project.Name != "api" {
+		t.Errorf("changelogs = %+v, want only api", logs)
+	}
+}
+
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Root: "api", Language: project.Go},
