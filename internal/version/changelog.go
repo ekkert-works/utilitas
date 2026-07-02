@@ -83,11 +83,11 @@ func groupCommits(commits []Commit) []group {
 		case !ok:
 			other = append(other, c.Subject)
 		case conv.kind == "feat":
-			features = append(features, conv.description)
+			features = append(features, scopedDescription(conv))
 		case conv.kind == "fix":
-			fixes = append(fixes, conv.description)
+			fixes = append(fixes, scopedDescription(conv))
 		case conv.kind == "perf":
-			perf = append(perf, conv.description)
+			perf = append(perf, scopedDescription(conv))
 		default:
 			other = append(other, c.Subject)
 		}
@@ -106,6 +106,15 @@ func appendGroup(groups []group, heading string, items []string) []group {
 		return groups
 	}
 	return append(groups, group{heading: heading, items: items})
+}
+
+// scopedDescription renders a commit line, prefixing the scope in bold when the
+// commit carries one.
+func scopedDescription(conv conventional) string {
+	if conv.scope == "" {
+		return conv.description
+	}
+	return "**" + conv.scope + ":** " + conv.description
 }
 
 // conventional is the parsed shape of a conventional-commit subject.

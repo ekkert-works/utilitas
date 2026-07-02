@@ -32,6 +32,27 @@ func TestChangelogRendersFeatureCommit(t *testing.T) {
 	}
 }
 
+func TestChangelogRendersScopeInline(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+	}
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Minor, Current: "1.0.0", Next: "1.1.0"},
+	}
+	commits := []version.Commit{
+		{Subject: "feat(auth): support tokens", Files: []string{"api/auth.go"}},
+		{Subject: "feat: add health endpoint", Files: []string{"api/main.go"}},
+	}
+
+	logs := version.Changelog(projects, entries, commits)
+
+	want := "## 1.1.0\n\n" +
+		"### Features\n- **auth:** support tokens\n- add health endpoint\n"
+	if logs[0].Section != want {
+		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
+	}
+}
+
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Root: "api", Language: project.Go},
