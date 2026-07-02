@@ -150,6 +150,30 @@ func NewRootCommand() *cobra.Command {
 	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
 
+	var (
+		tagBase  string
+		tagSince string
+	)
+	tagCmd := &cobra.Command{
+		Use:   "tag",
+		Short: "Create an annotated git tag for each released project",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ref := baseRef(tagSince, tagBase, func() string { return git.DetectBaseBranch(root) })
+			gitCommits, err := git.Commits(root, ref)
+			if err != nil {
+				return err
+			}
+			commits := make([]version.Commit, len(gitCommits))
+			for i, c := range gitCommits {
+				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+			}
+			createTag := func(name, message string) error { return git.CreateTag(root, name, message) }
+			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout())
+		},
+	}
+	tagCmd.Flags().StringVar(&tagBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	tagCmd.Flags().StringVar(&tagSince, "since", "", "compare against this ref instead of the base branch")
+
 	var ownersJSON bool
 	ownersCmd := &cobra.Command{
 		Use:   "owners <path>",
@@ -176,6 +200,6 @@ func NewRootCommand() *cobra.Command {
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, ownersCmd, onboardingCmd)
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, ownersCmd, onboardingCmd)
 	return rootCmd
 }
