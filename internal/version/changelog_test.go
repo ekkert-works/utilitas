@@ -123,6 +123,35 @@ func TestChangelogAttributesCommitsToOwningProject(t *testing.T) {
 	}
 }
 
+func TestChangelogAttributesNestedFileToDeepestProject(t *testing.T) {
+	// tools lives inside api. A file under api/tools belongs to tools, not api.
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+		{Name: "tools", Root: "api/tools", Language: project.Go},
+	}
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Minor, Current: "1.0.0", Next: "1.1.0"},
+		{Project: projects[1], Bump: version.Minor, Current: "0.1.0", Next: "0.2.0"},
+	}
+	commits := []version.Commit{
+		{Subject: "feat: api endpoint", Files: []string{"api/main.go"}},
+		{Subject: "feat: tools generator", Files: []string{"api/tools/gen.go"}},
+	}
+
+	logs := version.Changelog(projects, entries, commits)
+
+	sections := make(map[string]string, len(logs))
+	for _, log := range logs {
+		sections[log.Project.Name] = log.Section
+	}
+	if want := "## 1.1.0\n\n### Features\n- api endpoint\n"; sections["api"] != want {
+		t.Errorf("api section =\n%q\nwant\n%q", sections["api"], want)
+	}
+	if want := "## 0.2.0\n\n### Features\n- tools generator\n"; sections["tools"] != want {
+		t.Errorf("tools section =\n%q\nwant\n%q", sections["tools"], want)
+	}
+}
+
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Root: "api", Language: project.Go},
