@@ -81,7 +81,7 @@ func groupCommits(commits []Commit) []group {
 		conv, ok := parseConventional(c.Subject)
 		switch {
 		case !ok:
-			other = append(other, c.Subject)
+			continue
 		case conv.kind == "feat":
 			features = append(features, scopedDescription(conv))
 		case conv.kind == "fix":
