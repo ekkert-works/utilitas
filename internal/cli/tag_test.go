@@ -43,3 +43,25 @@ func TestTagReportsCreatedTagsToStdout(t *testing.T) {
 		t.Errorf("stdout missing the created tag:\n%s", out.String())
 	}
 }
+
+func TestTagCreatesNoTagsWhenNothingReleased(t *testing.T) {
+	commits := []version.Commit{{Subject: "docs: tweak readme", Files: []string{"api/README.md"}}}
+
+	called := false
+	createTag := func(_, _ string) error {
+		called = true
+		return nil
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out); err != nil {
+		t.Fatalf("RunTag: %v", err)
+	}
+
+	if called {
+		t.Error("createTag was called, want no tags for a non-releasing change")
+	}
+	if out.Len() != 0 {
+		t.Errorf("stdout = %q, want empty", out.String())
+	}
+}
