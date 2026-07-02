@@ -55,7 +55,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "graph",
 		Short: "Print the dependency graph as Graphviz DOT",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), graphJSON)
+			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), manifestStore(root), cmd.OutOrStdout(), graphJSON)
 		},
 	}
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
@@ -74,7 +74,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return RunAffected(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), changed, cmd.OutOrStdout(), affectedJSON)
+			return RunAffected(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), manifestStore(root), changed, cmd.OutOrStdout(), affectedJSON)
 		},
 	}
 	affectedCmd.Flags().BoolVar(&affectedJSON, "json", false, "emit JSON")
@@ -101,7 +101,7 @@ func NewRootCommand() *cobra.Command {
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
 			logger := newLogger(cmd.ErrOrStderr(), logLevel)
-			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON, runConfigured)
+			return RunRun(cmd.Context(), logger, os.DirFS(root), manifestStore(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON, runConfigured)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
@@ -129,7 +129,7 @@ func NewRootCommand() *cobra.Command {
 			for i, c := range gitCommits {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
-			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON)
+			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), manifestStore(root), commits, cmd.OutOrStdout(), versionJSON)
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
@@ -153,7 +153,7 @@ func NewRootCommand() *cobra.Command {
 			for i, c := range gitCommits {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
-			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout())
+			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, manifestStore(root), commits, cmd.OutOrStdout())
 		},
 	}
 	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")

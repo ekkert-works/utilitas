@@ -29,7 +29,7 @@ func BenchmarkRunAffected(b *testing.B) {
 			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := cli.RunAffected(nil, fsys, files, io.Discard, false); err != nil {
+				if err := cli.RunAffected(nil, fsys, &stubStore{}, files, io.Discard, false); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -44,7 +44,7 @@ func BenchmarkRunVersion(b *testing.B) {
 			commits := benchfixture.Commits(ns.Spec)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := cli.RunVersion(nil, fsys, commits, io.Discard, false); err != nil {
+				if err := cli.RunVersion(nil, fsys, &stubStore{}, commits, io.Discard, false); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -59,7 +59,7 @@ func BenchmarkRunRun(b *testing.B) {
 			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 			b.ReportAllocs()
 			for b.Loop() {
-				err := cli.RunRun(context.Background(), nil, fsys, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
+				err := cli.RunRun(context.Background(), nil, fsys, &stubStore{}, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -80,7 +80,7 @@ func BenchmarkRunRunLocalChange(b *testing.B) {
 			files := benchfixture.ChangedFiles(spec, 3)
 			b.ReportAllocs()
 			for b.Loop() {
-				err := cli.RunRun(context.Background(), nil, fsys, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
+				err := cli.RunRun(context.Background(), nil, fsys, &stubStore{}, files, noopRunner{}, nil, "build", runtime.NumCPU(), 0, io.Discard, true, false)
 				if err != nil {
 					b.Fatal(err)
 				}

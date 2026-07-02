@@ -13,12 +13,13 @@ import (
 	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunGraph discovers projects, builds their dependency graph, and writes it to out.
-func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+// RunGraph reads the cached project manifest (scanning to populate it on a
+// miss), builds their dependency graph, and writes it to out.
+func RunGraph(logger *slog.Logger, fsys fs.FS, store project.ManifestStore, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := project.LoadOrDiscover(store, fsys)
 	if err != nil {
 		return err
 	}

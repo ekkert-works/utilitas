@@ -15,15 +15,15 @@ import (
 
 const changelogFile = "CHANGELOG.md"
 
-// RunChangelog discovers projects, computes the version plan implied by the
-// commits, and prepends a release section to each released project's
-// CHANGELOG.md under root.
-func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer) error {
+// RunChangelog reads the cached project manifest (scanning to populate it on a
+// miss), computes the version plan implied by the commits, and prepends a
+// release section to each released project's CHANGELOG.md under root.
+func RunChangelog(logger *slog.Logger, root string, store project.ManifestStore, commits []version.Commit, out io.Writer) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
 	fsys := os.DirFS(root)
-	projects, err := project.Discover(fsys)
+	projects, err := project.LoadOrDiscover(store, fsys)
 	if err != nil {
 		return err
 	}

@@ -13,7 +13,7 @@ import (
 
 func TestGraphLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, false); err != nil {
+	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &stubStore{}, &out, false); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 	if !strings.Contains(logs.String(), "built dependency graph") || !strings.Contains(logs.String(), "nodes=") {
@@ -30,7 +30,7 @@ func graphWorkspace() fstest.MapFS {
 
 func TestGraphDOTEmitsEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil,graphWorkspace(), &out, false); err != nil {
+	if err := cli.RunGraph(nil,graphWorkspace(), &stubStore{}, &out, false); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -45,7 +45,7 @@ func TestGraphDOTEmitsEdges(t *testing.T) {
 
 func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil,graphWorkspace(), &out, true); err != nil {
+	if err := cli.RunGraph(nil,graphWorkspace(), &stubStore{}, &out, true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 

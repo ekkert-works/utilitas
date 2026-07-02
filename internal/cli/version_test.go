@@ -13,7 +13,7 @@ import (
 
 func TestVersionLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), []version.Commit{}, &out, false); err != nil {
+	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), &stubStore{}, []version.Commit{}, &out, false); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 	if !strings.Contains(logs.String(), "planned version changes") || !strings.Contains(logs.String(), "entries=") {
@@ -32,7 +32,7 @@ func TestVersionCommandPrintsPlan(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil,versionWorkspace(), commits, &out, false); err != nil {
+	if err := cli.RunVersion(nil,versionWorkspace(), &stubStore{}, commits, &out, false); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 
@@ -48,7 +48,7 @@ func TestVersionCommandJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil,versionWorkspace(), commits, &out, true); err != nil {
+	if err := cli.RunVersion(nil,versionWorkspace(), &stubStore{}, commits, &out, true); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 

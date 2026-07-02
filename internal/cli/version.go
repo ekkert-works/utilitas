@@ -14,13 +14,13 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// RunVersion discovers projects and writes the version plan implied by the
-// given commits to out.
-func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON bool) error {
+// RunVersion reads the cached project manifest (scanning to populate it on a
+// miss) and writes the version plan implied by the given commits to out.
+func RunVersion(logger *slog.Logger, fsys fs.FS, store project.ManifestStore, commits []version.Commit, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := project.LoadOrDiscover(store, fsys)
 	if err != nil {
 		return err
 	}

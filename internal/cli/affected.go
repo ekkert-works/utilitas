@@ -13,13 +13,14 @@ import (
 	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunAffected discovers projects, builds their graph, and writes the projects
-// reached by the given changed files to out.
-func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) error {
+// RunAffected reads the cached project manifest (scanning to populate it on a
+// miss), builds their graph, and writes the projects reached by the given
+// changed files to out.
+func RunAffected(logger *slog.Logger, fsys fs.FS, store project.ManifestStore, changedFiles []string, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := project.LoadOrDiscover(store, fsys)
 	if err != nil {
 		return err
 	}

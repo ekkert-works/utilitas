@@ -23,7 +23,7 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out); err != nil {
+	if err := cli.RunChangelog(nil, dir, &stubStore{}, commits, &out); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
@@ -59,7 +59,7 @@ func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out); err != nil {
+	if err := cli.RunChangelog(nil, dir, &stubStore{}, commits, &out); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
