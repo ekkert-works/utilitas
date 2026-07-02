@@ -177,6 +177,23 @@ example.com/db   patch  1.4.0    1.4.1
 Projects with no effective bump are omitted. `--base` and `--since` select the
 commit range.
 
+### changelog
+
+Writes a `CHANGELOG.md` into each released project's directory, from the same
+conventional commits `version` uses. Each new release section is prepended above
+the existing content under a single `# Changelog` title.
+
+```sh
+utilitas changelog
+```
+
+Commits are grouped by type: `feat` under Features, `fix` under Bug Fixes, `perf`
+under Performance, and every other recognized type under Other. A commit's scope is
+shown inline (`**scope:** description`). A project released only because a dependency
+was bumped gets a dependency-updates note. Non-conventional commits (such as merge
+commits) are skipped, and only released projects get a file. `--base` and `--since`
+select the commit range.
+
 ### owners
 
 Resolves the owners of a path from the workspace's CODEOWNERS file.
