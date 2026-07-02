@@ -11,6 +11,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
+	"github.com/ekkert/utilitas/internal/adapters/manifest"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/version"
@@ -30,6 +31,14 @@ func NewRootCommand() *cobra.Command {
 	}
 	rootCmd.PersistentFlags().StringVar(&root, "root", ".", "workspace root directory")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "warn", "telemetry log level on stderr: debug, info, warn, error")
+
+	discoverCmd := &cobra.Command{
+		Use:   "discover",
+		Short: "Scan the workspace and cache the discovered projects",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunDiscover(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), manifestStore(root), cmd.OutOrStdout())
+		},
+	}
 
 	var listJSON bool
 	listCmd := &cobra.Command{
@@ -176,6 +185,12 @@ func NewRootCommand() *cobra.Command {
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, ownersCmd, onboardingCmd)
+	rootCmd.AddCommand(discoverCmd, listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, ownersCmd, onboardingCmd)
 	return rootCmd
+}
+
+// manifestStore builds the outbound adapter that caches the discovered project
+// list under the workspace's .utilitas directory, beside the task cache.
+func manifestStore(root string) *manifest.Store {
+	return manifest.New(filepath.Join(root, ".utilitas"))
 }
