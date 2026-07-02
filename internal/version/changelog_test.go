@@ -53,6 +53,28 @@ func TestChangelogRendersScopeInline(t *testing.T) {
 	}
 }
 
+func TestChangelogPlacesOtherTypesUnderOther(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+	}
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Minor, Current: "1.0.0", Next: "1.1.0"},
+	}
+	commits := []version.Commit{
+		{Subject: "feat: add health endpoint", Files: []string{"api/main.go"}},
+		{Subject: "docs: document the endpoint", Files: []string{"api/README.md"}},
+	}
+
+	logs := version.Changelog(projects, entries, commits)
+
+	want := "## 1.1.0\n\n" +
+		"### Features\n- add health endpoint\n\n" +
+		"### Other\n- docs: document the endpoint\n"
+	if logs[0].Section != want {
+		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
+	}
+}
+
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Root: "api", Language: project.Go},
