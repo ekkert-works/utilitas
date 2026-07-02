@@ -57,18 +57,81 @@ func ownerNames(index affected.OwnerIndex, files []string) []string {
 func renderSection(nextVersion string, commits []Commit) string {
 	var b strings.Builder
 	b.WriteString("## " + nextVersion + "\n")
-	b.WriteString("\n### Features\n")
-	for _, c := range commits {
-		b.WriteString("- " + describe(c.Subject) + "\n")
+	for _, g := range groupCommits(commits) {
+		b.WriteString("\n### " + g.heading + "\n")
+		for _, item := range g.items {
+			b.WriteString("- " + item + "\n")
+		}
 	}
 	return b.String()
 }
 
-// describe strips the conventional-commit type prefix, leaving the description.
-func describe(subject string) string {
-	_, desc, found := strings.Cut(subject, ":")
-	if !found {
-		return subject
+// group is a changelog heading and the commit lines rendered under it.
+type group struct {
+	heading string
+	items   []string
+}
+
+// groupCommits buckets commits by conventional-commit type into the fixed
+// heading order Features, Bug Fixes, Performance, then Other for every other
+// recognized type. Non-conventional commits are dropped.
+func groupCommits(commits []Commit) []group {
+	var features, fixes, perf, other []string
+	for _, c := range commits {
+		conv, ok := parseConventional(c.Subject)
+		switch {
+		case !ok:
+			other = append(other, c.Subject)
+		case conv.kind == "feat":
+			features = append(features, conv.description)
+		case conv.kind == "fix":
+			fixes = append(fixes, conv.description)
+		case conv.kind == "perf":
+			perf = append(perf, conv.description)
+		default:
+			other = append(other, c.Subject)
+		}
 	}
-	return strings.TrimSpace(desc)
+
+	var groups []group
+	groups = appendGroup(groups, "Features", features)
+	groups = appendGroup(groups, "Bug Fixes", fixes)
+	groups = appendGroup(groups, "Performance", perf)
+	groups = appendGroup(groups, "Other", other)
+	return groups
+}
+
+func appendGroup(groups []group, heading string, items []string) []group {
+	if len(items) == 0 {
+		return groups
+	}
+	return append(groups, group{heading: heading, items: items})
+}
+
+// conventional is the parsed shape of a conventional-commit subject.
+type conventional struct {
+	kind        string
+	scope       string
+	description string
+}
+
+// parseConventional splits a subject of the form "type(scope)!: description".
+// The second return is false when the subject has no "type:" prefix.
+func parseConventional(subject string) (conventional, bool) {
+	prefix, description, found := strings.Cut(subject, ":")
+	if !found {
+		return conventional{}, false
+	}
+
+	prefix = strings.TrimSuffix(strings.TrimSpace(prefix), "!")
+	kind, scope := prefix, ""
+	if open := strings.Index(prefix, "("); open >= 0 && strings.HasSuffix(prefix, ")") {
+		kind = prefix[:open]
+		scope = prefix[open+1 : len(prefix)-1]
+	}
+	return conventional{
+		kind:        strings.TrimSpace(kind),
+		scope:       strings.TrimSpace(scope),
+		description: strings.TrimSpace(description),
+	}, true
 }
