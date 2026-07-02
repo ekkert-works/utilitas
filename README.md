@@ -39,10 +39,13 @@ utilitas onboarding --dry-run  # preview the steps without writing
 
 The setup steps are:
 
-- add `.utilitas/` to `.gitignore` so the task cache is not committed,
+- add `.utilitas/` to `.gitignore` so the cache is not committed,
 - create a starter `CODEOWNERS` when none exists,
 - scaffold a `utilitas.yaml` (name, starting version, default tasks) into each
   discovered project that lacks one.
+
+It also caches the discovered project manifest to `.utilitas/manifest.json`, the
+same cache the `discover` command writes.
 
 ```
 Setup:
@@ -57,6 +60,21 @@ Try:
 ```
 
 Re-running it reports each already-satisfied step as `skip`.
+
+### discover
+
+Scans the workspace for projects and caches the result in `.utilitas/manifest.json`.
+The read commands (`list`, `graph`, `affected`, `run`, `version`, `changelog`) reuse
+that manifest instead of walking the tree on every run.
+
+```sh
+utilitas discover
+```
+
+The manifest is a blind cache: the read commands use it as-is. When it is missing,
+the first read command scans once and populates it. It does not refresh on its own,
+so after adding, removing, or renaming a project, or editing a `utilitas.yaml`, run
+`utilitas discover` (or `utilitas onboarding`) to pick up the change.
 
 ### list
 
