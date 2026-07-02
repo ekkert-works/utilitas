@@ -47,3 +47,26 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 		t.Error("web is unreleased and must not get a changelog")
 	}
 }
+
+func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
+	writeWorkspaceFile(t, dir, "api/utilitas.yaml", "version: 1.0.0\n")
+
+	// A docs commit bumps nothing, so nothing is released.
+	commits := []version.Commit{
+		{Subject: "docs: tidy the readme", Files: []string{"api/README.md"}},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunChangelog(nil, dir, commits, &out); err != nil {
+		t.Fatalf("RunChangelog: %v", err)
+	}
+
+	if _, ok := readWorkspaceFile(t, dir, "api/CHANGELOG.md"); ok {
+		t.Error("no release means no changelog file")
+	}
+	if out.Len() != 0 {
+		t.Errorf("expected no output, got %q", out.String())
+	}
+}
