@@ -152,6 +152,32 @@ func TestChangelogAttributesNestedFileToDeepestProject(t *testing.T) {
 	}
 }
 
+func TestChangelogNotesDependencyOnlyReleases(t *testing.T) {
+	// web is released only because api, which it depends on, was bumped. No
+	// commit touched web's own files.
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+		{Name: "web", Root: "web", Language: project.Go, DependsOn: []string{"api"}},
+	}
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Minor, Current: "1.0.0", Next: "1.1.0"},
+		{Project: projects[1], Bump: version.Minor, Current: "2.0.0", Next: "2.1.0"},
+	}
+	commits := []version.Commit{
+		{Subject: "feat: api endpoint", Files: []string{"api/main.go"}},
+	}
+
+	logs := version.Changelog(projects, entries, commits)
+
+	sections := make(map[string]string, len(logs))
+	for _, log := range logs {
+		sections[log.Project.Name] = log.Section
+	}
+	if want := "## 2.1.0\n\n- Dependency updates\n"; sections["web"] != want {
+		t.Errorf("web section =\n%q\nwant\n%q", sections["web"], want)
+	}
+}
+
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Root: "api", Language: project.Go},
