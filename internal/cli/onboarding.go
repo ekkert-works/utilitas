@@ -11,9 +11,10 @@ import (
 )
 
 // RunOnboard sets up the workspace at root for utilitas: it reports
-// prerequisites, applies the pending setup actions (unless dryRun), and prints
-// example commands. It never overwrites existing files.
-func RunOnboard(root string, prereqs onboarding.Prerequisites, dryRun bool, out io.Writer) error {
+// prerequisites, applies the pending setup actions (unless dryRun), caches the
+// discovered project manifest, and prints example commands. It never overwrites
+// existing files.
+func RunOnboard(root string, store project.ManifestStore, prereqs onboarding.Prerequisites, dryRun bool, out io.Writer) error {
 	fsys := os.DirFS(root)
 	projects, err := project.Discover(fsys)
 	if err != nil {
@@ -29,6 +30,12 @@ func RunOnboard(root string, prereqs onboarding.Prerequisites, dryRun bool, out 
 	fmt.Fprintln(out, "\nSetup:")
 	for _, action := range actions {
 		if err := applyAction(out, root, action, dryRun); err != nil {
+			return err
+		}
+	}
+
+	if !dryRun {
+		if err := store.Save(projects); err != nil {
 			return err
 		}
 	}

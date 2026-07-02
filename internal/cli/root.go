@@ -180,7 +180,7 @@ func NewRootCommand() *cobra.Command {
 				GitInstalled: gitErr == nil,
 				BaseBranch:   git.DetectBaseBranch(root),
 			}
-			return RunOnboard(root, prereqs, onboardingDryRun, cmd.OutOrStdout())
+			return RunOnboard(root, manifestStore(root), prereqs, onboardingDryRun, cmd.OutOrStdout())
 		},
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ekkert/utilitas/internal/adapters/manifest"
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/onboarding"
 )
@@ -40,10 +41,14 @@ func TestOnboardingAppliesPlanAndPrintsExamples(t *testing.T) {
 
 	var out bytes.Buffer
 	prereqs := onboarding.Prerequisites{GitInstalled: true, BaseBranch: "main"}
-	if err := cli.RunOnboard(dir, prereqs, false, &out); err != nil {
+	store := manifest.New(filepath.Join(dir, ".utilitas"))
+	if err := cli.RunOnboard(dir, store, prereqs, false, &out); err != nil {
 		t.Fatalf("RunOnboard: %v", err)
 	}
 
+	if _, ok := readWorkspaceFile(t, dir, ".utilitas/manifest.json"); !ok {
+		t.Error("onboarding should cache the discovery manifest")
+	}
 	gitignore, ok := readWorkspaceFile(t, dir, ".gitignore")
 	if !ok || !strings.Contains(gitignore, ".utilitas/") {
 		t.Errorf(".gitignore should ignore the cache dir, got %q", gitignore)
@@ -71,11 +76,12 @@ func TestOnboardingDryRunDoesNotModifyWorkspace(t *testing.T) {
 
 	var out bytes.Buffer
 	prereqs := onboarding.Prerequisites{GitInstalled: true, BaseBranch: "main"}
-	if err := cli.RunOnboard(dir, prereqs, true, &out); err != nil {
+	store := manifest.New(filepath.Join(dir, ".utilitas"))
+	if err := cli.RunOnboard(dir, store, prereqs, true, &out); err != nil {
 		t.Fatalf("RunOnboard: %v", err)
 	}
 
-	for _, path := range []string{".gitignore", "CODEOWNERS", "api/utilitas.yaml"} {
+	for _, path := range []string{".gitignore", "CODEOWNERS", "api/utilitas.yaml", ".utilitas/manifest.json"} {
 		if _, ok := readWorkspaceFile(t, dir, path); ok {
 			t.Errorf("dry-run must not write %s", path)
 		}
