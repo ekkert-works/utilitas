@@ -127,6 +127,29 @@ func NewRootCommand() *cobra.Command {
 	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
+	var (
+		changelogBase  string
+		changelogSince string
+	)
+	changelogCmd := &cobra.Command{
+		Use:   "changelog",
+		Short: "Write per-project CHANGELOG.md files from conventional commits",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ref := baseRef(changelogSince, changelogBase, func() string { return git.DetectBaseBranch(root) })
+			gitCommits, err := git.Commits(root, ref)
+			if err != nil {
+				return err
+			}
+			commits := make([]version.Commit, len(gitCommits))
+			for i, c := range gitCommits {
+				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+			}
+			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout())
+		},
+	}
+	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
+
 	var ownersJSON bool
 	ownersCmd := &cobra.Command{
 		Use:   "owners <path>",
@@ -153,6 +176,6 @@ func NewRootCommand() *cobra.Command {
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, ownersCmd, onboardingCmd)
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, ownersCmd, onboardingCmd)
 	return rootCmd
 }
