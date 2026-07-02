@@ -57,7 +57,14 @@ func ownerNames(index affected.OwnerIndex, files []string) []string {
 func renderSection(nextVersion string, commits []Commit) string {
 	var b strings.Builder
 	b.WriteString("## " + nextVersion + "\n")
-	for _, g := range groupCommits(commits) {
+
+	groups := groupCommits(commits)
+	if len(groups) == 0 {
+		b.WriteString("\n- Dependency updates\n")
+		return b.String()
+	}
+
+	for _, g := range groups {
 		b.WriteString("\n### " + g.heading + "\n")
 		for _, item := range g.items {
 			b.WriteString("- " + item + "\n")
