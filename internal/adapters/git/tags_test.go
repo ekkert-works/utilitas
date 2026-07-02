@@ -28,6 +28,20 @@ func TestCreateTagAnnotatesHead(t *testing.T) {
 	}
 }
 
+func TestCreateTagFailsWhenTagExists(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "a.txt", "1")
+	gitCommit(t, dir, "init")
+
+	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err != nil {
+		t.Fatalf("first CreateTag: %v", err)
+	}
+	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err == nil {
+		t.Fatal("second CreateTag on an existing tag returned nil, want an error")
+	}
+}
+
 func gitOut(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
