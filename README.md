@@ -194,6 +194,25 @@ was bumped gets a dependency-updates note. Non-conventional commits (such as mer
 commits) are skipped, and only released projects get a file. `--base` and `--since`
 select the commit range.
 
+### tag
+
+Creates an annotated git tag for each project the version plan marks as released,
+from the same conventional commits `version` uses. Each tag is named
+`<name>@<version>` (for example `example.com/api@1.1.0`) and carries a
+`Release <name> <version>` message.
+
+```sh
+utilitas tag
+```
+
+```
+created example.com/api@1.1.0
+```
+
+Tags are created locally only; pushing them is left to you. A name that already
+exists is an error rather than being overwritten. Projects with no effective bump
+get no tag. `--base` and `--since` select the commit range.
+
 ### owners
 
 Resolves the owners of a path from the workspace's CODEOWNERS file.
