@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 func infoLogger(buf *bytes.Buffer) *slog.Logger {
@@ -24,7 +25,7 @@ func workspace() fstest.MapFS {
 
 func TestListTextListsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil,workspace(), &out, false); err != nil {
+	if err := cli.RunList(nil, workspace(), &stubStore{}, &out, false); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 
@@ -38,7 +39,7 @@ func TestListTextListsProjects(t *testing.T) {
 
 func TestListLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunList(infoLogger(&logs), workspace(), &out, false); err != nil {
+	if err := cli.RunList(infoLogger(&logs), workspace(), &stubStore{}, &out, false); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 	if !strings.Contains(logs.String(), "listed projects") || !strings.Contains(logs.String(), "count=2") {
@@ -46,9 +47,45 @@ func TestListLogsSummary(t *testing.T) {
 	}
 }
 
+func TestListReadsTheManifestWithoutScanning(t *testing.T) {
+	store := &stubStore{
+		projects: []project.Project{{Name: "cached-only", Language: project.Go, Root: "cached"}},
+		found:    true,
+	}
+	var out bytes.Buffer
+
+	if err := cli.RunList(nil, workspace(), store, &out, false); err != nil {
+		t.Fatalf("RunList: %v", err)
+	}
+
+	text := out.String()
+	if !strings.Contains(text, "cached-only") {
+		t.Errorf("output did not use the cached manifest\n%s", text)
+	}
+	if strings.Contains(text, "@org/web") {
+		t.Errorf("output scanned the workspace instead of reading the manifest\n%s", text)
+	}
+}
+
+func TestListScansAndPopulatesAnEmptyManifest(t *testing.T) {
+	store := &stubStore{}
+	var out bytes.Buffer
+
+	if err := cli.RunList(nil, workspace(), store, &out, false); err != nil {
+		t.Fatalf("RunList: %v", err)
+	}
+
+	if !store.didSave {
+		t.Fatal("RunList did not populate the manifest after scanning")
+	}
+	if len(store.saved) != 2 {
+		t.Errorf("saved %d projects, want the 2 discovered", len(store.saved))
+	}
+}
+
 func TestListJSONEmitsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil,workspace(), &out, true); err != nil {
+	if err := cli.RunList(nil, workspace(), &stubStore{}, &out, true); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 

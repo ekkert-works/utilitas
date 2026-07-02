@@ -13,12 +13,13 @@ import (
 	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunList discovers the projects in the workspace and writes them to out.
-func RunList(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+// RunList lists the workspace projects, reading the cached manifest when present
+// and scanning to populate it otherwise, then writes them to out.
+func RunList(logger *slog.Logger, fsys fs.FS, store project.ManifestStore, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := project.LoadOrDiscover(store, fsys)
 	if err != nil {
 		return err
 	}

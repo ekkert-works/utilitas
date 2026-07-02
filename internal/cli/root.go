@@ -45,7 +45,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "list",
 		Short: "List discovered projects",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunList(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), listJSON)
+			return RunList(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), manifestStore(root), cmd.OutOrStdout(), listJSON)
 		},
 	}
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
