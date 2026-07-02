@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -63,5 +64,17 @@ func TestTagCreatesNoTagsWhenNothingReleased(t *testing.T) {
 	}
 	if out.Len() != 0 {
 		t.Errorf("stdout = %q, want empty", out.String())
+	}
+}
+
+func TestTagReturnsErrorWhenCreateFails(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	wantErr := errors.New("tag already exists")
+	createTag := func(_, _ string) error { return wantErr }
+
+	var out bytes.Buffer
+	err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("RunTag error = %v, want %v", err, wantErr)
 	}
 }
