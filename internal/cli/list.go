@@ -13,12 +13,13 @@ import (
 	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunList discovers the projects in the workspace and writes them to out.
-func RunList(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+// RunList lists the projects utilitas manages and writes them to out. By default
+// that is the opted-in projects; includeAll lists every discovered project.
+func RunList(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}

@@ -31,15 +31,19 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.PersistentFlags().StringVar(&root, "root", ".", "workspace root directory")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "warn", "telemetry log level on stderr: debug, info, warn, error")
 
-	var listJSON bool
+	var (
+		listJSON bool
+		listAll  bool
+	)
 	listCmd := &cobra.Command{
 		Use:   "list",
-		Short: "List discovered projects",
+		Short: "List the projects utilitas manages",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunList(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), listJSON)
+			return RunList(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), listJSON, listAll)
 		},
 	}
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
+	listCmd.Flags().BoolVar(&listAll, "all", false, "include projects without a utilitas.yaml")
 
 	var graphJSON bool
 	graphCmd := &cobra.Command{
