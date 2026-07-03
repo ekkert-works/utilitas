@@ -45,15 +45,19 @@ func NewRootCommand() *cobra.Command {
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
 	listCmd.Flags().BoolVar(&listAll, "all", false, "include projects without a utilitas.yaml")
 
-	var graphJSON bool
+	var (
+		graphJSON bool
+		graphAll  bool
+	)
 	graphCmd := &cobra.Command{
 		Use:   "graph",
 		Short: "Print the dependency graph as Graphviz DOT",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), graphJSON)
+			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), graphJSON, graphAll)
 		},
 	}
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
+	graphCmd.Flags().BoolVar(&graphAll, "all", false, "include projects without a utilitas.yaml")
 
 	var (
 		affectedJSON bool

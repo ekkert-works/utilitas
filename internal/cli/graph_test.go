@@ -13,7 +13,7 @@ import (
 
 func TestGraphLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, false); err != nil {
+	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, false, true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 	if !strings.Contains(logs.String(), "built dependency graph") || !strings.Contains(logs.String(), "nodes=") {
@@ -28,9 +28,46 @@ func graphWorkspace() fstest.MapFS {
 	}
 }
 
+// graphMixedWorkspace makes api opt in and depend on the unconfigured db, so the
+// db node and the edge to it appear only under --all.
+func graphMixedWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/api\n\nrequire github.com/org/db v0.0.0\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"db/go.mod":         &fstest.MapFile{Data: []byte("module github.com/org/db\n")},
+	}
+}
+
+func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, false, false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	dot := out.String()
+	if !strings.Contains(dot, `"api"`) {
+		t.Errorf("configured project api should be a node\n%s", dot)
+	}
+	if strings.Contains(dot, "github.com/org/db") {
+		t.Errorf("unconfigured project db should be omitted by default\n%s", dot)
+	}
+}
+
+func TestGraphAllIncludesUnconfiguredProjects(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, false, true); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	dot := out.String()
+	if want := `"api" -> "github.com/org/db"`; !strings.Contains(dot, want) {
+		t.Errorf("--all should include the edge to unconfigured db %q\n%s", want, dot)
+	}
+}
+
 func TestGraphDOTEmitsEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil,graphWorkspace(), &out, false); err != nil {
+	if err := cli.RunGraph(nil, graphWorkspace(), &out, false, true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -45,7 +82,7 @@ func TestGraphDOTEmitsEdges(t *testing.T) {
 
 func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil,graphWorkspace(), &out, true); err != nil {
+	if err := cli.RunGraph(nil, graphWorkspace(), &out, true, true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 

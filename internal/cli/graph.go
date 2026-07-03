@@ -10,15 +10,16 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunGraph discovers projects, builds their dependency graph, and writes it to out.
-func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
+// RunGraph builds the dependency graph over the managed projects and writes it to
+// out. By default only opted-in projects are managed; includeAll considers every
+// discovered project.
+func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}
