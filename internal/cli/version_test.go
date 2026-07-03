@@ -152,3 +152,19 @@ func TestVersionWithoutWriteLeavesFilesUnchanged(t *testing.T) {
 		t.Errorf("a preview run must not modify utilitas.yaml:\n%s", got)
 	}
 }
+
+func TestVersionWriteWithoutReleasesWritesNothing(t *testing.T) {
+	// A docs commit bumps nothing, so no project is released.
+	commits := []version.Commit{{Subject: "docs: tidy the readme", Files: []string{"api/README.md"}}}
+
+	writes := map[string]string{}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false, captureWrites(writes)); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	if len(writes) != 0 {
+		t.Errorf("no release means no write, got %v", writes)
+	}
+}
