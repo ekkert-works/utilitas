@@ -22,3 +22,33 @@ func TestSetVersionUpdatesExistingVersion(t *testing.T) {
 		t.Errorf("old version 1.0.0 still present:\n%s", got)
 	}
 }
+
+func TestSetVersionPreservesCommentsAndOtherKeys(t *testing.T) {
+	existing := "name: example.com/api # the module path\n" +
+		"version: 1.0.0\n" +
+		"tasks:\n" +
+		"  build: go build ./...\n" +
+		"  test: go test ./...\n"
+
+	got, err := version.SetVersion(existing, "2.0.0")
+	if err != nil {
+		t.Fatalf("SetVersion: %v", err)
+	}
+
+	for _, want := range []string{
+		"version: 2.0.0",
+		"# the module path",
+		"name: example.com/api",
+		"build: go build ./...",
+		"test: go test ./...",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output dropped %q:\n%s", want, got)
+		}
+	}
+
+	if !(strings.Index(got, "name:") < strings.Index(got, "version:") &&
+		strings.Index(got, "version:") < strings.Index(got, "tasks:")) {
+		t.Errorf("key order not preserved:\n%s", got)
+	}
+}
