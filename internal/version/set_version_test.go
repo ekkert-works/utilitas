@@ -68,3 +68,10 @@ func TestSetVersionInsertsVersionWhenAbsent(t *testing.T) {
 		t.Errorf("existing keys dropped when inserting version:\n%s", got)
 	}
 }
+
+func TestSetVersionErrorsOnMalformedYAML(t *testing.T) {
+	_, err := version.SetVersion("version: [1, 2", "1.0.0")
+	if err == nil {
+		t.Fatal("expected an error for malformed YAML, got nil")
+	}
+}
