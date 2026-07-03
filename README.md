@@ -21,7 +21,9 @@ go build -o utilitas ./cmd/utilitas
 This produces a `utilitas` binary. The examples below assume it is on your PATH.
 
 Every command accepts a `--root` flag (default `.`) that points at the workspace
-root, and data commands accept `--json` for machine-readable output.
+root, and data commands accept `--json` for machine-readable output. The
+project-oriented commands manage only opted-in projects by default and accept
+`--all` to include every discovered project; see [Opt-in projects](#opt-in-projects).
 
 ## Commands
 
@@ -60,10 +62,12 @@ Re-running it reports each already-satisfied step as `skip`.
 
 ### list
 
-Lists the discovered projects.
+Lists the projects utilitas manages: the ones that declare a `utilitas.yaml`. Pass
+`--all` to list every discovered project instead. See [Opt-in projects](#opt-in-projects).
 
 ```sh
 utilitas list
+utilitas list --all
 ```
 
 ```
@@ -137,9 +141,10 @@ child processes they started, then reports the partial result.
 `--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
 default, `0`, disables the timeout).
 `--base` and `--since` work as they do for `affected`.
-`--configured` restricts the run to projects that declare a `utilitas.yaml`, so
-unconfigured directories (the workspace root, a Maven module, a dependency-only
-package) are neither hashed nor run. See [Opt-in projects](#opt-in-projects).
+`--all` includes projects without a `utilitas.yaml`. By default the run manages
+only opted-in projects, so unconfigured directories (the workspace root, a Maven
+module, a dependency-only package) are neither hashed nor run. See
+[Opt-in projects](#opt-in-projects).
 
 `--log-level` (default `warn`) is a global flag that controls structured telemetry
 on stderr, separate from the data on stdout. At `info` every command emits a
@@ -251,17 +256,24 @@ tasks:                          # the project's complete task set (replaces the 
 ```
 
 All fields are optional. A project with no `utilitas.yaml` is still discovered and
-uses its manifest identity and the default tasks for its language.
+uses its manifest identity and the default tasks for its language, but it is not
+managed by default; see [Opt-in projects](#opt-in-projects).
 
 ### Opt-in projects
 
-By default every directory with a manifest is a project. In a repository where
-some directories should not be managed, such as the workspace root, a module built
-by another tool, or a dependency-only package, pass `--configured` to `run`. With
-that flag a project is managed only if it declares a `utilitas.yaml`; the rest are
-neither hashed nor run. `utilitas onboarding` still auto-discovers every project to
-scaffold the `utilitas.yaml` files, so opting in is a matter of keeping the ones you
-want and deleting the rest.
+Management is opt-in: a project is managed only when it declares a `utilitas.yaml`.
+The project-oriented commands (`list`, `affected`, `graph`, `version`, `changelog`,
+`tag`, `run`) act on the opted-in set by default. This keeps directories that
+should not be managed, such as the workspace root, a module built by another tool,
+or a dependency-only package, out of runs and cache hashing. An unconfigured
+project is neither hashed nor run, its inferred dependency edges drop with it, and a
+`depends_on` naming an unconfigured project is an error.
+
+Pass `--all` to any of those commands to include every discovered project instead.
+`utilitas owners` and `utilitas onboarding` always see every project: `owners`
+resolves a path against CODEOWNERS, and `onboarding` auto-discovers every project so
+it can scaffold the `utilitas.yaml` files. Opting a project in or out is then a
+matter of keeping or deleting its scaffolded file.
 
 ### Dependencies
 
