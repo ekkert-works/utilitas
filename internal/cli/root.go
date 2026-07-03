@@ -57,6 +57,7 @@ func NewRootCommand() *cobra.Command {
 
 	var (
 		affectedJSON bool
+		affectedAll  bool
 		base         string
 		since        string
 	)
@@ -69,10 +70,11 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return RunAffected(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), changed, cmd.OutOrStdout(), affectedJSON)
+			return RunAffected(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), changed, cmd.OutOrStdout(), affectedJSON, affectedAll)
 		},
 	}
 	affectedCmd.Flags().BoolVar(&affectedJSON, "json", false, "emit JSON")
+	affectedCmd.Flags().BoolVar(&affectedAll, "all", false, "include projects without a utilitas.yaml")
 	affectedCmd.Flags().StringVar(&base, "base", "", "base branch to compare against (default: the repository's main or master)")
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 

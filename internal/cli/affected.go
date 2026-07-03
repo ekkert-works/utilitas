@@ -10,16 +10,16 @@ import (
 
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
 )
 
-// RunAffected discovers projects, builds their graph, and writes the projects
-// reached by the given changed files to out.
-func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.Writer, asJSON bool) error {
+// RunAffected discovers the managed projects, builds their graph, and writes the
+// projects reached by the given changed files to out. By default only opted-in
+// projects are managed; includeAll considers every discovered project.
+func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}

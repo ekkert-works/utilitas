@@ -13,7 +13,7 @@ import (
 
 func TestAffectedLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunAffected(infoLogger(&logs), affectedWorkspace(), []string{"db/schema.sql"}, &out, false); err != nil {
+	if err := cli.RunAffected(infoLogger(&logs), affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true); err != nil {
 		t.Fatalf("RunAffected: %v", err)
 	}
 	if !strings.Contains(logs.String(), "computed affected projects") || !strings.Contains(logs.String(), "affected=") {
@@ -29,9 +29,39 @@ func affectedWorkspace() fstest.MapFS {
 	}
 }
 
+// affectedMixedWorkspace pairs a configured project with an unconfigured one, so
+// a change in the unconfigured project surfaces only under --all.
+func affectedMixedWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"web/package.json":  &fstest.MapFile{Data: []byte(`{"name":"@org/web"}`)},
+	}
+}
+
+func TestAffectedDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, false); err != nil {
+		t.Fatalf("RunAffected: %v", err)
+	}
+	if strings.Contains(out.String(), "@org/web") {
+		t.Errorf("unconfigured project @org/web should be omitted by default\n%s", out.String())
+	}
+}
+
+func TestAffectedAllIncludesUnconfiguredProjects(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, true); err != nil {
+		t.Fatalf("RunAffected: %v", err)
+	}
+	if !strings.Contains(out.String(), "@org/web") {
+		t.Errorf("--all should report the affected unconfigured project @org/web\n%s", out.String())
+	}
+}
+
 func TestAffectedTextListsNames(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil,affectedWorkspace(), []string{"db/schema.sql"}, &out, false); err != nil {
+	if err := cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true); err != nil {
 		t.Fatalf("RunAffected: %v", err)
 	}
 
@@ -45,7 +75,7 @@ func TestAffectedTextListsNames(t *testing.T) {
 
 func TestAffectedJSONEmitsNames(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil,affectedWorkspace(), []string{"db/schema.sql"}, &out, true); err != nil {
+	if err := cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, true, true); err != nil {
 		t.Fatalf("RunAffected: %v", err)
 	}
 
