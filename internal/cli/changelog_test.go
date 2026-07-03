@@ -23,7 +23,7 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out); err != nil {
+	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
@@ -48,6 +48,46 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 	}
 }
 
+func TestChangelogDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
+	writeWorkspaceFile(t, dir, "api/utilitas.yaml", "version: 1.0.0\n")
+	writeWorkspaceFile(t, dir, "web/go.mod", "module example.com/web\n")
+
+	commits := []version.Commit{
+		{Subject: "feat: web feature", Files: []string{"web/main.go"}},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
+		t.Fatalf("RunChangelog: %v", err)
+	}
+
+	if _, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md"); ok {
+		t.Error("unconfigured project web should not get a changelog by default")
+	}
+}
+
+func TestChangelogAllIncludesUnconfiguredProjects(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
+	writeWorkspaceFile(t, dir, "api/utilitas.yaml", "version: 1.0.0\n")
+	writeWorkspaceFile(t, dir, "web/go.mod", "module example.com/web\n")
+
+	commits := []version.Commit{
+		{Subject: "feat: web feature", Files: []string{"web/main.go"}},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunChangelog(nil, dir, commits, &out, true); err != nil {
+		t.Fatalf("RunChangelog: %v", err)
+	}
+
+	if _, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md"); !ok {
+		t.Error("--all should write a changelog for the released unconfigured project web")
+	}
+}
+
 func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
 	dir := t.TempDir()
 	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
@@ -59,7 +99,7 @@ func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out); err != nil {
+	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
