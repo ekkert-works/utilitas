@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"path"
 	"text/tabwriter"
 	"time"
 
@@ -13,10 +14,14 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
+// configFile is the per-project config the version write-back rewrites.
+const configFile = "utilitas.yaml"
+
 // RunVersion writes the version plan implied by the given commits for the managed
 // projects to out. By default only opted-in projects are managed; includeAll
-// considers every discovered project.
-func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool) error {
+// considers every discovered project. When writeConfig is non-nil, each released
+// project's Next version is persisted through it to that project's utilitas.yaml.
+func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -34,10 +39,44 @@ func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	}
 	logger.Info("planned version changes", "entries", len(entries), "durationMs", time.Since(start).Milliseconds())
 
+	if writeConfig != nil {
+		if err := persistVersions(logger, fsys, entries, writeConfig, start); err != nil {
+			return err
+		}
+	}
+
 	if asJSON {
 		return writeVersionJSON(out, entries)
 	}
 	return writeVersionText(out, entries)
+}
+
+// persistVersions rewrites each released project's utilitas.yaml with its Next
+// version through writeConfig. Only opted-in projects are rewritten: a project
+// that declares no utilitas.yaml is skipped, so a run never creates a config
+// file and silently opts a project in.
+func persistVersions(logger *slog.Logger, fsys fs.FS, entries []version.PlanEntry, writeConfig func(path, content string) error, start time.Time) error {
+	written := 0
+	for _, e := range entries {
+		if !e.Project.Configured {
+			continue
+		}
+		rel := path.Join(e.Project.Root, configFile)
+		existing, err := fs.ReadFile(fsys, rel)
+		if err != nil {
+			return err
+		}
+		updated, err := version.SetVersion(string(existing), e.Next)
+		if err != nil {
+			return err
+		}
+		if err := writeConfig(rel, updated); err != nil {
+			return err
+		}
+		written++
+	}
+	logger.Info("wrote versions", "files", written, "durationMs", time.Since(start).Milliseconds())
+	return nil
 }
 
 func writeVersionText(out io.Writer, entries []version.PlanEntry) error {

@@ -115,6 +115,7 @@ func NewRootCommand() *cobra.Command {
 	var (
 		versionJSON  bool
 		versionAll   bool
+		versionWrite bool
 		versionBase  string
 		versionSince string
 	)
@@ -131,11 +132,18 @@ func NewRootCommand() *cobra.Command {
 			for i, c := range gitCommits {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
-			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON, versionAll)
+			var writeConfig func(path, content string) error
+			if versionWrite {
+				writeConfig = func(rel, content string) error {
+					return os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(content), 0o644)
+				}
+			}
+			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON, versionAll, writeConfig)
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
 	versionCmd.Flags().BoolVar(&versionAll, "all", false, "include projects without a utilitas.yaml")
+	versionCmd.Flags().BoolVar(&versionWrite, "write", false, "write the computed version back to each released project's utilitas.yaml")
 	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
