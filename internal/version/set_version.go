@@ -25,10 +25,18 @@ func SetVersion(existing, next string) (string, error) {
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value == versionKey {
 			root.Content[i+1].Value = next
+			return encode(&doc)
 		}
 	}
 
+	root.Content = append(root.Content, scalar(versionKey), scalar(next))
 	return encode(&doc)
+}
+
+// scalar builds a plain string scalar node, used to add the version key and
+// value to a file that has none.
+func scalar(value string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
 }
 
 // encode serializes a yaml document with the two-space indentation utilitas.yaml

@@ -52,3 +52,19 @@ func TestSetVersionPreservesCommentsAndOtherKeys(t *testing.T) {
 		t.Errorf("key order not preserved:\n%s", got)
 	}
 }
+
+func TestSetVersionInsertsVersionWhenAbsent(t *testing.T) {
+	existing := "name: example.com/api\ntasks:\n  build: go build ./...\n"
+
+	got, err := version.SetVersion(existing, "1.0.0")
+	if err != nil {
+		t.Fatalf("SetVersion: %v", err)
+	}
+
+	if !strings.Contains(got, "version: 1.0.0") {
+		t.Errorf("version field not inserted:\n%s", got)
+	}
+	if !strings.Contains(got, "name: example.com/api") || !strings.Contains(got, "build: go build ./...") {
+		t.Errorf("existing keys dropped when inserting version:\n%s", got)
+	}
+}
