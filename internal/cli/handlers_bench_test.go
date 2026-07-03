@@ -29,7 +29,7 @@ func BenchmarkRunAffected(b *testing.B) {
 			files := benchfixture.ChangedFiles(ns.Spec, handlerChanged)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := cli.RunAffected(nil, fsys, files, io.Discard, false); err != nil {
+				if err := cli.RunAffected(nil, fsys, files, io.Discard, false, true); err != nil {
 					b.Fatal(err)
 				}
 			}
