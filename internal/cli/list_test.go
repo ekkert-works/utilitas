@@ -22,9 +22,48 @@ func workspace() fstest.MapFS {
 	}
 }
 
+// mixedWorkspace pairs a project that opts in with a utilitas.yaml with one that
+// is discovered from its manifest alone.
+func mixedWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"web/package.json":  &fstest.MapFile{Data: []byte(`{"name":"@org/web"}`)},
+	}
+}
+
+func TestListDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunList(nil, mixedWorkspace(), &out, false, false); err != nil {
+		t.Fatalf("RunList: %v", err)
+	}
+
+	text := out.String()
+	if !strings.Contains(text, "api") {
+		t.Errorf("configured project api should be listed\n%s", text)
+	}
+	if strings.Contains(text, "@org/web") {
+		t.Errorf("unconfigured project @org/web should be omitted by default\n%s", text)
+	}
+}
+
+func TestListAllIncludesUnconfiguredProjects(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunList(nil, mixedWorkspace(), &out, false, true); err != nil {
+		t.Fatalf("RunList: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"api", "@org/web"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("--all output missing %q\n%s", want, text)
+		}
+	}
+}
+
 func TestListTextListsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil,workspace(), &out, false); err != nil {
+	if err := cli.RunList(nil, workspace(), &out, false, true); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 
@@ -38,7 +77,7 @@ func TestListTextListsProjects(t *testing.T) {
 
 func TestListLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunList(infoLogger(&logs), workspace(), &out, false); err != nil {
+	if err := cli.RunList(infoLogger(&logs), workspace(), &out, false, true); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 	if !strings.Contains(logs.String(), "listed projects") || !strings.Contains(logs.String(), "count=2") {
@@ -48,7 +87,7 @@ func TestListLogsSummary(t *testing.T) {
 
 func TestListJSONEmitsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil,workspace(), &out, true); err != nil {
+	if err := cli.RunList(nil, workspace(), &out, true, true); err != nil {
 		t.Fatalf("RunList: %v", err)
 	}
 
