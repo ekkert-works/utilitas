@@ -13,7 +13,7 @@ import (
 
 func TestVersionLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), []version.Commit{}, &out, false, false); err != nil {
+	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), []version.Commit{}, &out, false, false, nil); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 	if !strings.Contains(logs.String(), "planned version changes") || !strings.Contains(logs.String(), "entries=") {
@@ -42,7 +42,7 @@ func TestVersionDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, false); err != nil {
+	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, false, nil); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 	if strings.Contains(out.String(), "@org/web") {
@@ -54,7 +54,7 @@ func TestVersionAllIncludesUnconfiguredProjects(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, true); err != nil {
+	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, true, nil); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 	if !strings.Contains(out.String(), "@org/web") {
@@ -66,7 +66,7 @@ func TestVersionCommandPrintsPlan(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false); err != nil {
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false, nil); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 
@@ -82,7 +82,7 @@ func TestVersionCommandJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, true, false); err != nil {
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, true, false, nil); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 
@@ -101,5 +101,33 @@ func TestVersionCommandJSON(t *testing.T) {
 	e := got[0]
 	if e.Name != "example.com/api" || e.Bump != "minor" || e.Current != "1.0.0" || e.Next != "1.1.0" {
 		t.Errorf("entry = %+v, want api minor 1.0.0->1.1.0", e)
+	}
+}
+
+// captureWrites returns a writeConfig that records each written file's content
+// by path, so a test can assert what version --write persisted.
+func captureWrites(writes map[string]string) func(path, content string) error {
+	return func(path, content string) error {
+		writes[path] = content
+		return nil
+	}
+}
+
+func TestVersionWriteRewritesReleasedProject(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+
+	writes := map[string]string{}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false, captureWrites(writes)); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	got, ok := writes["api/utilitas.yaml"]
+	if !ok {
+		t.Fatalf("api/utilitas.yaml was not written; writes=%v", writes)
+	}
+	if !strings.Contains(got, "version: 1.1.0") {
+		t.Errorf("written utilitas.yaml missing the bumped version:\n%s", got)
 	}
 }
