@@ -13,7 +13,7 @@ import (
 
 func TestVersionLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), []version.Commit{}, &out, false); err != nil {
+	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), []version.Commit{}, &out, false, false); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 	if !strings.Contains(logs.String(), "planned version changes") || !strings.Contains(logs.String(), "entries=") {
@@ -28,11 +28,45 @@ func versionWorkspace() fstest.MapFS {
 	}
 }
 
+// versionMixedWorkspace pairs a configured api with an unconfigured web, so a
+// commit touching web is planned only under --all.
+func versionMixedWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("version: 1.0.0\n")},
+		"web/package.json":  &fstest.MapFile{Data: []byte(`{"name":"@org/web"}`)},
+	}
+}
+
+func TestVersionDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, false); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+	if strings.Contains(out.String(), "@org/web") {
+		t.Errorf("unconfigured project @org/web should not be planned by default\n%s", out.String())
+	}
+}
+
+func TestVersionAllIncludesUnconfiguredProjects(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, true); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+	if !strings.Contains(out.String(), "@org/web") {
+		t.Errorf("--all should plan the unconfigured project @org/web\n%s", out.String())
+	}
+}
+
 func TestVersionCommandPrintsPlan(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil,versionWorkspace(), commits, &out, false); err != nil {
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 
@@ -48,7 +82,7 @@ func TestVersionCommandJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil,versionWorkspace(), commits, &out, true); err != nil {
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, true, false); err != nil {
 		t.Fatalf("RunVersion: %v", err)
 	}
 
