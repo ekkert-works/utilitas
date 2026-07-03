@@ -9,21 +9,21 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
 const changelogFile = "CHANGELOG.md"
 
-// RunChangelog discovers projects, computes the version plan implied by the
-// commits, and prepends a release section to each released project's
-// CHANGELOG.md under root.
-func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer) error {
+// RunChangelog computes the version plan implied by the commits for the managed
+// projects and prepends a release section to each released project's CHANGELOG.md
+// under root. By default only opted-in projects are managed; includeAll considers
+// every discovered project.
+func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
 	fsys := os.DirFS(root)
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}

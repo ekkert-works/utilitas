@@ -140,6 +140,7 @@ func NewRootCommand() *cobra.Command {
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
 	var (
+		changelogAll   bool
 		changelogBase  string
 		changelogSince string
 	)
@@ -156,9 +157,10 @@ func NewRootCommand() *cobra.Command {
 			for i, c := range gitCommits {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
-			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout())
+			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll)
 		},
 	}
+	changelogCmd.Flags().BoolVar(&changelogAll, "all", false, "include projects without a utilitas.yaml")
 	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
 
