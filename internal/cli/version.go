@@ -10,17 +10,17 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// RunVersion discovers projects and writes the version plan implied by the
-// given commits to out.
-func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON bool) error {
+// RunVersion writes the version plan implied by the given commits for the managed
+// projects to out. By default only opted-in projects are managed; includeAll
+// considers every discovered project.
+func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}
