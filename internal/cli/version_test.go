@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -129,5 +130,25 @@ func TestVersionWriteRewritesReleasedProject(t *testing.T) {
 	}
 	if !strings.Contains(got, "version: 1.1.0") {
 		t.Errorf("written utilitas.yaml missing the bumped version:\n%s", got)
+	}
+}
+
+func TestVersionWithoutWriteLeavesFilesUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "api/go.mod", "module example.com/api\n")
+	writeWorkspaceFile(t, dir, "api/utilitas.yaml", "version: 1.0.0\n")
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, os.DirFS(dir), commits, &out, false, false, nil); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	got, ok := readWorkspaceFile(t, dir, "api/utilitas.yaml")
+	if !ok {
+		t.Fatal("api/utilitas.yaml should still exist")
+	}
+	if got != "version: 1.0.0\n" {
+		t.Errorf("a preview run must not modify utilitas.yaml:\n%s", got)
 	}
 }
