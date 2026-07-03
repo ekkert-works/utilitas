@@ -182,6 +182,19 @@ example.com/db   patch  1.4.0    1.4.1
 Projects with no effective bump are omitted. `--base` and `--since` select the
 commit range.
 
+By default the command only prints the plan. Pass `--write` to persist each
+released project's `NEXT` version back into its `utilitas.yaml`, updating the
+`version` field in place and leaving comments, key order, and other fields
+untouched:
+
+```sh
+utilitas version --write
+```
+
+Only opted-in projects (those that already declare a `utilitas.yaml`) are
+rewritten, so `--write` never creates a config file for a project that has none,
+even under `--all`.
+
 ### changelog
 
 Writes a `CHANGELOG.md` into each released project's directory, from the same
@@ -246,7 +259,7 @@ the project directory overrides the name and adds fields:
 ```yaml
 # services/api/utilitas.yaml
 name: api                       # overrides the manifest-derived name
-version: 2.1.0                  # published version, bumped by `utilitas version`
+version: 2.1.0                  # published version, bumped by `utilitas version --write`
 depends_on:                     # explicit dependencies by project name
   - example.com/db
   - worker                      # can cross language boundaries
