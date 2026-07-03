@@ -168,3 +168,19 @@ func TestVersionWriteWithoutReleasesWritesNothing(t *testing.T) {
 		t.Errorf("no release means no write, got %v", writes)
 	}
 }
+
+func TestVersionWriteAllSkipsUnconfiguredProject(t *testing.T) {
+	// web has no utilitas.yaml; a feat touching it releases it under --all.
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+
+	writes := map[string]string{}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionMixedWorkspace(), commits, &out, false, true, captureWrites(writes)); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	if _, ok := writes["web/utilitas.yaml"]; ok {
+		t.Errorf("--write must not create a utilitas.yaml for the unconfigured web; writes=%v", writes)
+	}
+}
