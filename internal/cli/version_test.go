@@ -184,3 +184,17 @@ func TestVersionWriteAllSkipsUnconfiguredProject(t *testing.T) {
 		t.Errorf("--write must not create a utilitas.yaml for the unconfigured web; writes=%v", writes)
 	}
 }
+
+func TestVersionWriteLogsSummary(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+
+	var logs, out bytes.Buffer
+	err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), commits, &out, false, false, captureWrites(map[string]string{}))
+	if err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "wrote versions") || !strings.Contains(logs.String(), "files=1") {
+		t.Errorf("missing the write summary log\n%s", logs.String())
+	}
+}
