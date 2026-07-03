@@ -165,6 +165,7 @@ func NewRootCommand() *cobra.Command {
 	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
 
 	var (
+		tagAll   bool
 		tagBase  string
 		tagSince string
 	)
@@ -182,9 +183,10 @@ func NewRootCommand() *cobra.Command {
 				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
 			}
 			createTag := func(name, message string) error { return git.CreateTag(root, name, message) }
-			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout())
+			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll)
 		},
 	}
+	tagCmd.Flags().BoolVar(&tagAll, "all", false, "include projects without a utilitas.yaml")
 	tagCmd.Flags().StringVar(&tagBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	tagCmd.Flags().StringVar(&tagSince, "since", "", "compare against this ref instead of the base branch")
 

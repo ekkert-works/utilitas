@@ -21,7 +21,7 @@ func TestTagCreatesTagPerReleasedProject(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out); err != nil {
+	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out, false); err != nil {
 		t.Fatalf("RunTag: %v", err)
 	}
 
@@ -31,12 +31,50 @@ func TestTagCreatesTagPerReleasedProject(t *testing.T) {
 	}
 }
 
+func TestTagDefaultsToConfiguredProjectsOnly(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+
+	var created []string
+	createTag := func(name, _ string) error {
+		created = append(created, name)
+		return nil
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunTag(nil, versionMixedWorkspace(), commits, createTag, &out, false); err != nil {
+		t.Fatalf("RunTag: %v", err)
+	}
+
+	if len(created) != 0 {
+		t.Errorf("unconfigured project should not be tagged by default, got %v", created)
+	}
+}
+
+func TestTagAllIncludesUnconfiguredProjects(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+
+	var created []string
+	createTag := func(name, _ string) error {
+		created = append(created, name)
+		return nil
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunTag(nil, versionMixedWorkspace(), commits, createTag, &out, true); err != nil {
+		t.Fatalf("RunTag: %v", err)
+	}
+
+	if !slices.ContainsFunc(created, func(name string) bool { return strings.Contains(name, "@org/web") }) {
+		t.Errorf("--all should tag the released unconfigured project, got %v", created)
+	}
+}
+
 func TestTagReportsCreatedTagsToStdout(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	createTag := func(_, _ string) error { return nil }
 
 	var out bytes.Buffer
-	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out); err != nil {
+	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out, false); err != nil {
 		t.Fatalf("RunTag: %v", err)
 	}
 
@@ -55,7 +93,7 @@ func TestTagCreatesNoTagsWhenNothingReleased(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out); err != nil {
+	if err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out, false); err != nil {
 		t.Fatalf("RunTag: %v", err)
 	}
 
@@ -73,7 +111,7 @@ func TestTagReturnsErrorWhenCreateFails(t *testing.T) {
 	createTag := func(_, _ string) error { return wantErr }
 
 	var out bytes.Buffer
-	err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out)
+	err := cli.RunTag(nil, versionWorkspace(), commits, createTag, &out, false)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("RunTag error = %v, want %v", err, wantErr)
 	}
@@ -84,7 +122,7 @@ func TestTagLogsSummary(t *testing.T) {
 	createTag := func(_, _ string) error { return nil }
 
 	var logs, out bytes.Buffer
-	if err := cli.RunTag(infoLogger(&logs), versionWorkspace(), commits, createTag, &out); err != nil {
+	if err := cli.RunTag(infoLogger(&logs), versionWorkspace(), commits, createTag, &out, false); err != nil {
 		t.Fatalf("RunTag: %v", err)
 	}
 
