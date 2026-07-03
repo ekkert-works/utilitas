@@ -8,17 +8,18 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// RunTag discovers projects, computes the version plan implied by the commits,
-// and creates a git tag for each released project through createTag.
-func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer) error {
+// RunTag computes the version plan implied by the commits for the managed
+// projects and creates a git tag for each released project through createTag. By
+// default only opted-in projects are managed; includeAll considers every
+// discovered project.
+func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := project.Discover(fsys)
+	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}
