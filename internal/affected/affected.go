@@ -11,6 +11,10 @@ import (
 // Affected returns the names of all projects a change reaches: those that own a
 // changed file, plus every project that transitively depends on one of them.
 func Affected(projects []project.Project, g *graph.Graph, changedFiles, globalDependencies []string) []string {
+	if changedFilesMatchGlobalDependency(changedFiles, globalDependencies) {
+		return allNames(projects)
+	}
+
 	reached := make(map[string]bool)
 	var queue []string
 	for _, name := range DirectlyAffected(projects, changedFiles) {
@@ -30,6 +34,29 @@ func Affected(projects []project.Project, g *graph.Graph, changedFiles, globalDe
 		}
 	}
 	return namesInOrder(projects, reached)
+}
+
+// changedFilesMatchGlobalDependency reports whether any changed file matches any
+// of the global-dependency globs. A match means the change touched a file shared
+// across the workspace, so every project is affected.
+func changedFilesMatchGlobalDependency(changedFiles, globalDependencies []string) bool {
+	for _, file := range changedFiles {
+		for _, pattern := range globalDependencies {
+			if matchesGlob(pattern, file) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// allNames returns every project's name in discovery order.
+func allNames(projects []project.Project) []string {
+	names := make([]string, len(projects))
+	for i, p := range projects {
+		names[i] = p.Name
+	}
+	return names
 }
 
 // OwnerIndex resolves a file to its owning project by directory, so a lookup
