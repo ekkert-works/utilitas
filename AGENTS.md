@@ -85,7 +85,11 @@ stays testable without real I/O.
   only.
 - Affected detection: a project is affected when its own files changed or when a project it
   transitively depends on is affected. Changed files come from the git diff between the
-  merge-base of the base ref and HEAD plus the working tree.
+  merge-base of the base ref and HEAD plus the working tree. A changed file matching one of
+  the workspace's `global_dependencies` globs (top-level in the root `utilitas.yaml`, read by
+  `project.ReadGlobalDependencies` and matched by `internal/affected/glob.go`) marks every
+  managed project affected, bypassing the graph. This applies to the `affected` and `run`
+  commands only; versioning is unaffected. See `docs/adr/0011`.
 - Cache keys are transitive: a project's key hashes its files, its resolved command, and the
   keys of its dependencies, so any upstream change invalidates downstream keys. This is what
   keeps the cache correct across the graph. See `docs/adr/0002`.
