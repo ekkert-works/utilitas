@@ -59,6 +59,32 @@ func TestAffectedAllIncludesUnconfiguredProjects(t *testing.T) {
 	}
 }
 
+// globalDepWorkspace declares a root global_dependencies glob over two
+// independent projects, so a change to the shared file affects both.
+func globalDepWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"utilitas.yaml":     &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\n")},
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"web/go.mod":        &fstest.MapFile{Data: []byte("module example.com/web\n")},
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("name: web\n")},
+	}
+}
+
+func TestAffectedIncludesEveryProjectOnGlobalDependencyChange(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunAffected(nil, globalDepWorkspace(), []string{"Dockerfile"}, &out, false, false); err != nil {
+		t.Fatalf("RunAffected: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"api", "web"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("a Dockerfile change should mark %q affected\n%s", want, text)
+		}
+	}
+}
+
 func TestAffectedTextListsNames(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true); err != nil {
