@@ -99,7 +99,9 @@ With `--json` it emits `{ "nodes": [...], "edges": [{"from": ..., "to": ...}] }`
 ### affected
 
 Lists the projects affected by the changes on the current branch: those whose own
-files changed, plus every project that transitively depends on them.
+files changed, plus every project that transitively depends on them. A change to a
+file matched by the workspace's [global dependencies](#global-dependencies) marks
+every project affected.
 
 ```sh
 utilitas affected
@@ -299,6 +301,29 @@ Edges that cross language boundaries cannot be inferred and are declared with
 `depends_on`. A `depends_on` entry that names a project that does not exist is an
 error, and a dependency cycle is reported as an error.
 
+### Global dependencies
+
+Some files are shared across the workspace and belong to no single project: a root
+lockfile, a shared `Dockerfile`, CI config, or the top-level `go.work`. A change to
+one can affect every project, but no dependency edge expresses that. Declare these
+as `global_dependencies` at the top level of the workspace-root `utilitas.yaml`:
+
+```yaml
+# utilitas.yaml (workspace root)
+global_dependencies:
+  - go.work
+  - Dockerfile
+  - .github/workflows/**
+```
+
+When a changed file matches any of these globs, `affected` and `run` treat every
+managed project as affected. The globs are anchored to the workspace root and
+matched against file paths: `*`, `?`, and character classes match within a path
+segment, and `**` matches across segments, so `.github/workflows/**` covers that
+whole directory tree. This mirrors Turborepo's `globalDependencies` and Nx's
+`sharedGlobals`. Versioning, changelog, and tagging are unaffected: a shared-file
+change does not bump every project's version.
+
 ### Tasks
 
 Each language has default task commands:
@@ -353,6 +378,8 @@ Changed files come from `git diff` between the merge-base of the base ref and HE
 and the working tree, so committed branch changes and uncommitted edits both count.
 Each changed file is mapped to its nearest enclosing project. A project is affected
 when its own files changed or when a project it transitively depends on is affected.
+A changed file matching one of the workspace's [global dependencies](#global-dependencies)
+affects every project, whatever the graph.
 
 ### Caching
 
