@@ -200,6 +200,33 @@ func TestRunAllIncludesUnconfiguredProjects(t *testing.T) {
 	}
 }
 
+// globalDepRunWorkspace declares a root global_dependencies glob over two
+// independent projects that each define a build task.
+func globalDepRunWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"utilitas.yaml":   &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\n")},
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks:\n  build: echo a\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks:\n  build: echo b\n")},
+	}
+}
+
+func TestRunRunsEveryProjectOnGlobalDependencyChange(t *testing.T) {
+	runner := &okRunner{}
+	var out bytes.Buffer
+	// The Dockerfile belongs to no project, but it is a declared global dependency.
+	err := cli.RunRun(context.Background(), nil, globalDepRunWorkspace(), []string{"Dockerfile"}, runner, newMemCache(), "build", 4, 0, &out, false, false)
+	if err != nil {
+		t.Fatalf("RunRun: %v", err)
+	}
+	if runner.calls != 2 {
+		t.Errorf("runner ran %d times; want 2 (every project on a global-dependency change)\n%s", runner.calls, out.String())
+	}
+}
+
 func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
 	fsys := fstest.MapFS{
 		"a/go.mod":  &fstest.MapFile{Data: []byte("module example.com/a\n")},
