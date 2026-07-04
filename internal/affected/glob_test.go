@@ -19,3 +19,15 @@ func TestGlobStarMatchesWithinOneSegment(t *testing.T) {
 		t.Error("a * glob should not match across a path separator")
 	}
 }
+
+func TestGlobTrailingDoubleStarMatchesAnyDepth(t *testing.T) {
+	if !matchesGlob(".github/workflows/**", ".github/workflows/ci.yml") {
+		t.Error("a trailing ** should match a file directly below its prefix")
+	}
+	if !matchesGlob(".github/workflows/**", ".github/workflows/nested/deploy.yml") {
+		t.Error("a trailing ** should match a file nested below its prefix")
+	}
+	if matchesGlob(".github/workflows/**", ".github/README.md") {
+		t.Error("a trailing ** should not match outside its prefix")
+	}
+}
