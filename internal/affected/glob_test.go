@@ -31,3 +31,23 @@ func TestGlobTrailingDoubleStarMatchesAnyDepth(t *testing.T) {
 		t.Error("a trailing ** should not match outside its prefix")
 	}
 }
+
+func TestGlobLeadingDoubleStarMatchesAnyDepth(t *testing.T) {
+	if !matchesGlob("**/package-lock.json", "package-lock.json") {
+		t.Error("a leading **/ should match the file at the root")
+	}
+	if !matchesGlob("**/package-lock.json", "services/api/package-lock.json") {
+		t.Error("a leading **/ should match the file nested at any depth")
+	}
+	if matchesGlob("**/package-lock.json", "package.json") {
+		t.Error("a leading **/ should still require the trailing segment to match")
+	}
+}
+
+func TestGlobBareDoubleStarMatchesEveryPath(t *testing.T) {
+	for _, filePath := range []string{"go.mod", "services/api/main.go", "a/b/c/d.txt"} {
+		if !matchesGlob("**", filePath) {
+			t.Errorf("a bare ** should match %q", filePath)
+		}
+	}
+}
