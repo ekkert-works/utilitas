@@ -38,7 +38,7 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 	// transitively depend on. A dependency's key folds into its dependents', so
 	// the closure is enough for correct keys, and the untouched majority of a
 	// large workspace is never read. See docs/adr/0006.
-	affectedNames := affected.Affected(projects, g, changedFiles)
+	affectedNames := affected.Affected(projects, g, changedFiles, nil)
 	toRun := selectByName(projects, affectedNames)
 	keys, err := task.CacheKeys(fsys, g, selectByName(projects, g.DependencyClosure(affectedNames)), taskName)
 	if err != nil {
