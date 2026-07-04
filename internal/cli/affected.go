@@ -10,6 +10,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 // RunAffected discovers the managed projects, builds their graph, and writes the
@@ -27,8 +28,12 @@ func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.
 	if err != nil {
 		return err
 	}
+	globalDependencies, err := project.ReadGlobalDependencies(fsys)
+	if err != nil {
+		return err
+	}
 
-	names := affected.Affected(projects, g, changedFiles, nil)
+	names := affected.Affected(projects, g, changedFiles, globalDependencies)
 	logger.Info("computed affected projects", "affected", len(names), "changed", len(changedFiles), "durationMs", time.Since(start).Milliseconds())
 	if asJSON {
 		return writeNamesJSON(out, names)
