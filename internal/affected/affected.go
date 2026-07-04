@@ -10,7 +10,7 @@ import (
 
 // Affected returns the names of all projects a change reaches: those that own a
 // changed file, plus every project that transitively depends on one of them.
-func Affected(projects []project.Project, g *graph.Graph, changedFiles []string) []string {
+func Affected(projects []project.Project, g *graph.Graph, changedFiles, globalDependencies []string) []string {
 	reached := make(map[string]bool)
 	var queue []string
 	for _, name := range DirectlyAffected(projects, changedFiles) {

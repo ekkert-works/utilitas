@@ -23,7 +23,7 @@ func BenchmarkAffected(b *testing.B) {
 		b.Run(ns.Name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				_ = affected.Affected(projects, g, files)
+				_ = affected.Affected(projects, g, files, nil)
 			}
 		})
 	}

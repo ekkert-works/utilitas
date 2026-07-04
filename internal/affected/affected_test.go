@@ -64,8 +64,30 @@ func TestAffectedPropagatesToDependents(t *testing.T) {
 	}
 
 	// A change in db reaches api (depends on db) and web (depends on api).
-	got := affected.Affected(projects, g, []string{"db/schema.sql"})
+	got := affected.Affected(projects, g, []string{"db/schema.sql"}, nil)
 	want := []string{"example.com/api", "example.com/db", "example.com/web"}
+	if !equalStrings(got, want) {
+		t.Errorf("Affected = %v, want %v", got, want)
+	}
+}
+
+func TestAffectedWithoutGlobalDependenciesUsesOwnership(t *testing.T) {
+	// api and web are independent: neither requires the other.
+	fsys := fstest.MapFS{
+		"api/go.mod": &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n")},
+	}
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	got := affected.Affected(projects, g, []string{"api/main.go"}, nil)
+	want := []string{"example.com/api"}
 	if !equalStrings(got, want) {
 		t.Errorf("Affected = %v, want %v", got, want)
 	}

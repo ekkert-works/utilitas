@@ -28,7 +28,7 @@ func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.
 		return err
 	}
 
-	names := affected.Affected(projects, g, changedFiles)
+	names := affected.Affected(projects, g, changedFiles, nil)
 	logger.Info("computed affected projects", "affected", len(names), "changed", len(changedFiles), "durationMs", time.Since(start).Milliseconds())
 	if asJSON {
 		return writeNamesJSON(out, names)
