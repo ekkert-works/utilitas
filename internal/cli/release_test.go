@@ -207,6 +207,20 @@ func TestReleasePushPublishesAfterTagging(t *testing.T) {
 	}
 }
 
+func TestReleasePushWithoutWriteIsAnError(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, false, true, rec.effects())
+	if err == nil {
+		t.Fatal("release --push without --write must be an error")
+	}
+	if rec.touched() {
+		t.Errorf("a rejected release must change nothing, but effects ran: %v", rec.order)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
