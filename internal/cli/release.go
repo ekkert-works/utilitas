@@ -75,7 +75,10 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 			return err
 		}
 	}
-	return nil
+	if !push {
+		return nil
+	}
+	return effects.Push()
 }
 
 // releaseCommitMessage builds the message for the single release commit. It
