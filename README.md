@@ -263,6 +263,58 @@ get no tag. Like `version`, the range defaults to the commits since the most rec
 release tag, or the full history when the repository has no tags. `--base`
 overrides it.
 
+### release
+
+Runs the whole release from one command. It computes the version plan once and
+drives every output from it: it writes each released project's next version into
+its `utilitas.yaml`, prepends a `CHANGELOG.md` section, records one release commit,
+and creates a tag per released project on that commit. Doing all of it from a
+single plan avoids the double bump that running `version --write`, `changelog`, and
+`tag` separately can produce, since each of those recomputes the plan from the
+already-rewritten `utilitas.yaml`.
+
+By default it previews and changes nothing, printing the plan and the actions it
+would take:
+
+```sh
+utilitas release
+```
+
+```
+PROJECT          BUMP   CURRENT  NEXT
+example.com/api  minor  1.0.0    1.1.0
+
+Would write:
+  api/utilitas.yaml
+  api/CHANGELOG.md
+Would commit: chore(release): example.com/api@1.1.0
+Would tag:
+  example.com/api@1.1.0
+```
+
+Pass `--write` to apply it. The steps run in order: write versions, write
+changelogs, commit, then tag. The commit stages only the files the release wrote
+and carries a `chore(release):` subject, which never triggers a bump. A single
+released project becomes the subject (`chore(release): example.com/api@1.1.0`);
+several are summarized by count with each release listed in the body. Before the
+first write, the command checks that no target tag already exists and aborts
+without changing anything if one does, so a release is all-or-nothing.
+
+```sh
+utilitas release --write
+```
+
+Pass `--push` (which requires `--write`) to push the release commit and its tags to
+`origin` after tagging:
+
+```sh
+utilitas release --write --push
+```
+
+When the plan is empty the command prints `nothing to release` and makes no commit.
+`--base` overrides the commit range as it does for the other release commands, and
+`--include-unconfigured` includes projects without a `utilitas.yaml`.
+
 ### owners
 
 Resolves the owners of a path from the workspace's CODEOWNERS file.
@@ -336,7 +388,7 @@ every config across the workspace at once.
 
 Management is opt-in: a project is managed only when it declares a `utilitas.yaml`.
 The project-oriented commands (`list`, `affected`, `graph`, `version`, `changelog`,
-`tag`, `run`) act on the opted-in set by default. This keeps directories that
+`tag`, `release`, `run`) act on the opted-in set by default. This keeps directories that
 should not be managed, such as the workspace root, a module built by another tool,
 or a dependency-only package, out of runs and cache hashing. An unconfigured
 project is neither hashed nor run, its inferred dependency edges drop with it, and a
@@ -475,8 +527,8 @@ This is a proof of concept. Known boundaries:
   A `**` in the middle of a pattern matches a single path segment rather than any
   number of them.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
-- The release commands (`version`, `tag`, `changelog`) compute the range from the single
-  most recent tag reachable from HEAD. In a repository with several projects released on
+- The release commands (`version`, `tag`, `changelog`, `release`) compute the range from the
+  single most recent tag reachable from HEAD. In a repository with several projects released on
   independent cadences, a project released before that tag has its earlier commits omitted
   and is under-bumped. See [ADR 0012](docs/adr/0012-release-commands-compare-against-the-last-tag.md)
   and issue #43.
