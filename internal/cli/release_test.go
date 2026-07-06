@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -102,6 +103,27 @@ func TestReleaseWritePrependsChangelogSection(t *testing.T) {
 	}
 	if strings.Count(got, "# Changelog") != 1 {
 		t.Errorf("changelog should keep a single title:\n%s", got)
+	}
+}
+
+func TestReleaseWriteCommitsExactlyTheWrittenFiles(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !rec.committed {
+		t.Fatal("release --write must create a commit")
+	}
+	if !strings.HasPrefix(rec.commitMsg, "chore(release):") {
+		t.Errorf("commit subject = %q, want a chore(release): prefix", rec.commitMsg)
+	}
+	want := []string{"api/utilitas.yaml", "api/CHANGELOG.md"}
+	if !slices.Equal(rec.commitFiles, want) {
+		t.Errorf("staged files = %v, want exactly the written files %v", rec.commitFiles, want)
 	}
 }
 

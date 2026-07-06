@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
+	"strconv"
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -54,10 +55,23 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 		return writeVersionText(out, entries)
 	}
 
-	if err := persistVersions(logger, fsys, entries, effects.WriteFile, start); err != nil {
+	var staged []string
+	record := func(rel, content string) error {
+		staged = append(staged, rel)
+		return effects.WriteFile(rel, content)
+	}
+	if err := persistVersions(logger, fsys, entries, record, start); err != nil {
 		return err
 	}
-	return persistChangelogs(fsys, projects, entries, commits, effects.WriteFile)
+	if err := persistChangelogs(fsys, projects, entries, commits, record); err != nil {
+		return err
+	}
+	return effects.Commit(releaseCommitMessage(entries), staged)
+}
+
+// releaseCommitMessage builds the message for the single release commit.
+func releaseCommitMessage(entries []version.PlanEntry) string {
+	return "chore(release): " + strconv.Itoa(len(entries)) + " project(s)"
 }
 
 // persistChangelogs prepends a release section to each released project's
