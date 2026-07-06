@@ -88,6 +88,7 @@ func NewRootCommand() *cobra.Command {
 		runAll     bool
 		runBase    string
 		runSince   string
+		runTo      string
 		runJobs    int
 		runTimeout time.Duration
 	)
@@ -97,7 +98,7 @@ func NewRootCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref := baseRef(runSince, runBase, func() string { return git.DetectBaseBranch(root) })
-			changed, err := git.ChangedFiles(root, ref, "")
+			changed, err := git.ChangedFiles(root, ref, runTo)
 			if err != nil {
 				return err
 			}
@@ -110,6 +111,7 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().BoolVar(&runAll, "all", false, "include projects without a utilitas.yaml")
 	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
+	runCmd.Flags().StringVar(&runTo, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
 
