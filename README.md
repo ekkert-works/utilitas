@@ -219,7 +219,9 @@ utilitas version --write
 
 Only opted-in projects (those that already declare a `utilitas.yaml`) are
 rewritten, so `--write` never creates a config file for a project that has none,
-even under `--include-unconfigured`.
+even under `--include-unconfigured`. For a Node project the same version is also
+written into its `package.json`, so the version npm publishes stays in step with
+the config.
 
 ### changelog
 
@@ -267,8 +269,9 @@ overrides it.
 
 Runs the whole release from one command. It computes the version plan once and
 drives every output from it: it writes each released project's next version into
-its `utilitas.yaml`, prepends a `CHANGELOG.md` section, records one release commit,
-and creates a tag per released project on that commit. Doing all of it from a
+its `utilitas.yaml` (and, for a Node project, its `package.json`), prepends a
+`CHANGELOG.md` section, records one release commit, and creates a tag per released
+project on that commit. Doing all of it from a
 single plan avoids the double bump that running `version --write`, `changelog`, and
 `tag` separately can produce, since each of those recomputes the plan from the
 already-rewritten `utilitas.yaml`.
@@ -321,6 +324,47 @@ utilitas release --write --push
 When the plan is empty the command prints `nothing to release` and makes no commit.
 `--base` overrides the commit range as it does for the other release commands, and
 `--include-unconfigured` includes projects without a `utilitas.yaml`.
+
+### publish
+
+Publishes released projects to their package registries. It reads the version
+recorded in each project's manifest and publishes that, so run it after a release
+has set the versions. By default it previews and publishes nothing:
+
+```sh
+utilitas publish
+```
+
+```
+would publish @org/web@1.1.0 to npm
+example.com/api is published via its tag
+would skip svc: publishing python is not yet supported
+```
+
+Pass `--write` to publish:
+
+```sh
+utilitas publish --write
+```
+
+```
+published @org/web@1.1.0
+example.com/api published via tag
+skipped svc: publishing python is not yet supported
+```
+
+A Node project is published by running `npm publish` in its directory;
+authentication comes from npm's own configuration (`.npmrc`, `NPM_TOKEN`). Before
+publishing, the version in `package.json` is checked against any `version` in the
+project's `utilitas.yaml`, and a mismatch aborts the run before anything is
+uploaded. A Go module is already published by the tag `release --push` sends, so it
+is reported as published via its tag and nothing is uploaded. Publishing Python
+projects to PyPI is not yet supported ([#83](https://github.com/ekkert-works/utilitas/issues/83)).
+
+A version already on the registry is not re-published: the registry rejects the
+duplicate and the command surfaces that error. `--include-unconfigured` includes
+projects without a `utilitas.yaml`. Publishing to a public registry cannot be
+undone, so `--write` is required before anything is uploaded.
 
 ### owners
 
@@ -516,6 +560,9 @@ name and always build against the current source, so there is no internal versio
 pinning. A version number exists for publishing a project to consumers outside the
 repository, and it is stored in the project's `utilitas.yaml`. The reasoning is
 recorded in [ADR 0001](docs/adr/0001-single-version-policy-for-in-repo-dependencies.md).
+On release the same version is written into a Node project's `package.json`, and
+[publish](#publish) uploads each released project to its registry. That design is
+recorded in [ADR 0016](docs/adr/0016-publish-to-registries-and-sync-native-manifest-versions.md).
 
 ## Limitations
 
@@ -539,3 +586,7 @@ This is a proof of concept. Known boundaries:
   independent cadences, a project released before that tag has its earlier commits omitted
   and is under-bumped. See [ADR 0012](docs/adr/0012-release-commands-compare-against-the-last-tag.md)
   and issue #43.
+- `publish` uploads npm packages only; Go modules are published by their pushed tag and PyPI is
+  not yet supported (#83). It does not query the registry first, so a version already published
+  is re-attempted and the registry's duplicate-version error is surfaced. See
+  [ADR 0016](docs/adr/0016-publish-to-registries-and-sync-native-manifest-versions.md).
