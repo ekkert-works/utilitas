@@ -4,7 +4,8 @@
 
 accepted
 
-Supersedes [0005](0005-opt-in-project-management.md).
+Supersedes [0005](0005-opt-in-project-management.md). The `--all` flag was renamed to
+`--include-unconfigured` in [0014](0014-streamline-affected-run-flag-surface.md).
 
 ## Context
 
