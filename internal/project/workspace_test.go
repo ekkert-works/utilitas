@@ -1,7 +1,9 @@
 package project_test
 
 import (
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -21,6 +23,28 @@ func TestReadGlobalDependenciesReturnsTheConfiguredGlobs(t *testing.T) {
 	want := []string{"Dockerfile", ".github/workflows/**"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadGlobalDependencies = %v, want %v", got, want)
+	}
+}
+
+func TestReadGlobalDependenciesRejectsUnknownKey(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\nglobl_deps:\n  - x\n")},
+	}
+
+	_, err := project.ReadGlobalDependencies(fsys)
+	if err == nil {
+		t.Fatal("ReadGlobalDependencies() = nil error, want a ConfigError for the unknown key")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("ReadGlobalDependencies() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
+	}
+	if !strings.Contains(err.Error(), `unknown field "globl_deps"`) {
+		t.Errorf("error %q should name the unknown field", err)
 	}
 }
 
