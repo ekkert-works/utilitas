@@ -61,6 +61,31 @@ func TestRunCommandUsesExplicitFileList(t *testing.T) {
 	}
 }
 
+// TestRunCommandScopesToStagedChanges drives the run command with --staged, so
+// only projects with a change added to the index run the task.
+func TestRunCommandScopesToStagedChanges(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "tasks:\n  build: echo built\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "tasks:\n  build: echo built\n")
+	commitAll(t, dir, "init projects")
+
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	runGit(t, dir, "add", "alpha/service.go")             // staged
+	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // unstaged
+
+	t.Chdir(dir)
+	out := runRunCommand(t, "build", "--staged")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("run output = %q, want example.com/alpha with a staged change", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("run output = %q, must exclude example.com/beta with an unstaged change", out)
+	}
+}
+
 func runRunCommand(t *testing.T, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
