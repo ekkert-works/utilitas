@@ -61,18 +61,19 @@ func NewRootCommand() *cobra.Command {
 	var (
 		affectedJSON      bool
 		affectedAll       bool
-		affectedFiles     []string
-		affectedCommitted bool
-		affectedStaged    bool
-		base              string
-		since             string
-		to                string
+		affectedFiles       []string
+		affectedCommitted   bool
+		affectedStaged      bool
+		affectedUncommitted bool
+		base                string
+		since               string
+		to                  string
 	)
 	affectedCmd := &cobra.Command{
 		Use:   "affected",
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			changed, err := changedFiles(root, changeSourceFlags{files: affectedFiles, base: base, since: since, to: to, committed: affectedCommitted, staged: affectedStaged}, cmd.InOrStdin())
+			changed, err := changedFiles(root, changeSourceFlags{files: affectedFiles, base: base, since: since, to: to, committed: affectedCommitted, staged: affectedStaged, uncommitted: affectedUncommitted}, cmd.InOrStdin())
 			if err != nil {
 				return err
 			}
@@ -87,6 +88,7 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().StringVar(&to, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
 	affectedCmd.Flags().BoolVar(&affectedCommitted, "committed", false, "scope to changes committed on the branch (merge-base to HEAD), ignoring the working tree")
 	affectedCmd.Flags().BoolVar(&affectedStaged, "staged", false, "scope to changes staged in the index (compared against HEAD)")
+	affectedCmd.Flags().BoolVar(&affectedUncommitted, "uncommitted", false, "scope to uncommitted changes in the working tree (compared against HEAD)")
 
 	var (
 		runJSON    bool
