@@ -4,6 +4,9 @@
 
 accepted
 
+The `--since` override was removed in [0014](0014-streamline-affected-run-flag-surface.md);
+`--base` is the sole override.
+
 ## Context
 
 The `version`, `tag`, and `changelog` commands compute conventional-commit bumps over a commit

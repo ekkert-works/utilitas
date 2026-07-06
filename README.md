@@ -23,7 +23,7 @@ This produces a `utilitas` binary. The examples below assume it is on your PATH.
 Every command accepts a `--root` flag (default `.`) that points at the workspace
 root, and data commands accept `--json` for machine-readable output. The
 project-oriented commands manage only opted-in projects by default and accept
-`--all` to include every discovered project; see [Opt-in projects](#opt-in-projects).
+`--include-unconfigured` to include every discovered project; see [Opt-in projects](#opt-in-projects).
 
 ## Commands
 
@@ -63,11 +63,11 @@ Re-running it reports each already-satisfied step as `skip`.
 ### list
 
 Lists the projects utilitas manages: the ones that declare a `utilitas.yaml`. Pass
-`--all` to list every discovered project instead. See [Opt-in projects](#opt-in-projects).
+`--include-unconfigured` to list every discovered project instead. See [Opt-in projects](#opt-in-projects).
 
 ```sh
 utilitas list
-utilitas list --all
+utilitas list --include-unconfigured
 ```
 
 ```
@@ -106,7 +106,7 @@ every project affected.
 ```sh
 utilitas affected
 utilitas affected --base develop
-utilitas affected --since HEAD~3
+utilitas affected --base HEAD~3
 utilitas affected --base origin/main --to "$SHA"
 utilitas affected --committed
 utilitas affected --staged
@@ -114,8 +114,8 @@ utilitas affected --files api/main.go,db/schema.sql
 git diff --name-only main | utilitas affected --files -
 ```
 
-The comparison base is the merge-base with `--base` (default `main`). `--since`
-overrides the base with an explicit git ref. The tip defaults to the working tree,
+The comparison base is the merge-base with `--base`, which takes any git ref (a
+branch, tag, or commit) and defaults to `main`. The tip defaults to the working tree,
 so committed branch changes and uncommitted edits both count. `--to` sets the tip
 to an explicit commit for a commit-to-commit diff, which lets CI compare two
 arbitrary commits such as `origin/main` and `$SHA` with no working tree involved.
@@ -124,14 +124,14 @@ arbitrary commits such as `origin/main` and `$SHA` with no working tree involved
 compares the merge-base against HEAD, so only committed branch changes count and the
 working tree is ignored. `--staged` diffs the index against HEAD (staged changes).
 `--uncommitted` diffs the working tree against HEAD (staged and unstaged edits). The
-three compare against HEAD or the index rather than the base, so they ignore `--base`,
-`--since`, and `--to`, and only one may be given at a time. Like the default diff, they
+three compare against HEAD or the index rather than the base, so they ignore `--base`
+and `--to`, and only one may be given at a time. Like the default diff, they
 exclude untracked files.
 
 `--files` bypasses git and takes the changed files from the caller, for editor
 integrations or CI that already computed the diff. Repeat the flag or comma-separate the
 paths, or pass `-` to read newline-separated paths from stdin. It cannot be combined with
-`--base`, `--since`, `--to`, or the scope flags.
+`--base`, `--to`, or the scope flags.
 
 ### run
 
@@ -163,9 +163,9 @@ child processes they started, then reports the partial result.
 `--timeout` bounds how long each task may run, for example `--timeout 30s` or
 `--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
 default, `0`, disables the timeout).
-`--base`, `--since`, `--to`, `--files`, and the `--committed`, `--staged`, and
+`--base`, `--to`, `--files`, and the `--committed`, `--staged`, and
 `--uncommitted` scope flags work as they do for `affected`.
-`--all` includes projects without a `utilitas.yaml`. By default the run manages
+`--include-unconfigured` includes projects without a `utilitas.yaml`. By default the run manages
 only opted-in projects, so unconfigured directories (the workspace root, a Maven
 module, a dependency-only package) are neither hashed nor run. See
 [Opt-in projects](#opt-in-projects).
@@ -206,7 +206,7 @@ example.com/db   patch  1.4.0    1.4.1
 Projects with no effective bump are omitted. By default the range runs from the
 most recent release tag reachable from HEAD to HEAD, or spans the full history
 when the repository has no tags, so running on the base branch reports the release
-the current commits imply. `--since` and `--base` override the range.
+the current commits imply. `--base` overrides the range.
 
 By default the command only prints the plan. Pass `--write` to persist each
 released project's `NEXT` version back into its `utilitas.yaml`, updating the
@@ -219,7 +219,7 @@ utilitas version --write
 
 Only opted-in projects (those that already declare a `utilitas.yaml`) are
 rewritten, so `--write` never creates a config file for a project that has none,
-even under `--all`.
+even under `--include-unconfigured`.
 
 ### changelog
 
@@ -240,7 +240,7 @@ commit's scope is shown inline (`**scope:** description`). A project released on
 because a dependency was bumped gets a dependency-updates note. Non-conventional commits
 (such as merge commits) are skipped, and only released projects get a file. Like
 `version`, the range defaults to the commits since the most recent release tag, or
-the full history when the repository has no tags. `--since` and `--base` override it.
+the full history when the repository has no tags. `--base` overrides it.
 
 ### tag
 
@@ -260,8 +260,8 @@ created example.com/api@1.1.0
 Tags are created locally only; pushing them is left to you. A name that already
 exists is an error rather than being overwritten. Projects with no effective bump
 get no tag. Like `version`, the range defaults to the commits since the most recent
-release tag, or the full history when the repository has no tags. `--since` and
-`--base` override it.
+release tag, or the full history when the repository has no tags. `--base`
+overrides it.
 
 ### owners
 
@@ -342,7 +342,7 @@ or a dependency-only package, out of runs and cache hashing. An unconfigured
 project is neither hashed nor run, its inferred dependency edges drop with it, and a
 `depends_on` naming an unconfigured project is an error.
 
-Pass `--all` to any of those commands to include every discovered project instead.
+Pass `--include-unconfigured` to any of those commands to include every discovered project instead.
 `utilitas owners` and `utilitas onboarding` always see every project: `owners`
 resolves a path against CODEOWNERS, and `onboarding` auto-discovers every project so
 it can scaffold the `utilitas.yaml` files. Opting a project in or out is then a
