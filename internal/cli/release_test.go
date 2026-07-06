@@ -221,6 +221,23 @@ func TestReleasePushWithoutWriteIsAnError(t *testing.T) {
 	}
 }
 
+func TestReleaseEmptyPlanReleasesNothing(t *testing.T) {
+	commits := []version.Commit{{Subject: "docs: tidy the readme", Files: []string{"api/README.md"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "nothing to release") {
+		t.Errorf("empty plan should say nothing to release, got %q", out.String())
+	}
+	if rec.touched() {
+		t.Errorf("empty plan must make no commit, but effects ran: %v", rec.order)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -53,6 +54,10 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	entries, err := version.Plan(projects, g, commits)
 	if err != nil {
 		return err
+	}
+	if len(entries) == 0 {
+		fmt.Fprintln(out, "nothing to release")
+		return nil
 	}
 
 	if !write {
