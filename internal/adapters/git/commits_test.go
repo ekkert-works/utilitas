@@ -2,6 +2,7 @@ package git_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
@@ -36,6 +37,63 @@ func TestCommitsInRange(t *testing.T) {
 	}
 	if !reflect.DeepEqual(bySubject["fix: tweak y"], []string{"y.go"}) {
 		t.Errorf("fix commit files = %v, want [y.go]", bySubject["fix: tweak y"])
+	}
+}
+
+func TestCommitsCapturesBody(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "seed.txt", "1")
+	gitCommit(t, dir, "init")
+
+	gitRun(t, dir, "checkout", "-b", "feature")
+	writeFile(t, dir, "x.go", "1")
+	gitCommit(t, dir, "feat: paginate\n\nAdds a cursor.\n\nBREAKING CHANGE: list endpoints require a cursor.")
+
+	commits, err := git.Commits(dir, "main")
+	if err != nil {
+		t.Fatalf("Commits: %v", err)
+	}
+	if len(commits) != 1 {
+		t.Fatalf("got %d commits, want 1: %+v", len(commits), commits)
+	}
+
+	c := commits[0]
+	if c.Subject != "feat: paginate" {
+		t.Errorf("subject = %q, want %q", c.Subject, "feat: paginate")
+	}
+	if !strings.Contains(c.Body, "BREAKING CHANGE: list endpoints require a cursor.") {
+		t.Errorf("body = %q, want it to contain the BREAKING CHANGE footer", c.Body)
+	}
+	if !reflect.DeepEqual(c.Files, []string{"x.go"}) {
+		t.Errorf("files = %v, want [x.go]", c.Files)
+	}
+}
+
+func TestCommitsBodyEmptyWhenSubjectOnly(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "seed.txt", "1")
+	gitCommit(t, dir, "init")
+
+	gitRun(t, dir, "checkout", "-b", "feature")
+	writeFile(t, dir, "x.go", "1")
+	gitCommit(t, dir, "feat: subject only")
+
+	commits, err := git.Commits(dir, "main")
+	if err != nil {
+		t.Fatalf("Commits: %v", err)
+	}
+	if len(commits) != 1 {
+		t.Fatalf("got %d commits, want 1: %+v", len(commits), commits)
+	}
+
+	c := commits[0]
+	if c.Body != "" {
+		t.Errorf("body = %q, want empty for a subject-only commit", c.Body)
+	}
+	if !reflect.DeepEqual(c.Files, []string{"x.go"}) {
+		t.Errorf("files = %v, want [x.go]", c.Files)
 	}
 }
 

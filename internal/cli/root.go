@@ -130,7 +130,7 @@ func NewRootCommand() *cobra.Command {
 			}
 			commits := make([]version.Commit, len(gitCommits))
 			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			var writeConfig func(path, content string) error
 			if versionWrite {
@@ -163,7 +163,7 @@ func NewRootCommand() *cobra.Command {
 			}
 			commits := make([]version.Commit, len(gitCommits))
 			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll)
 		},
@@ -188,7 +188,7 @@ func NewRootCommand() *cobra.Command {
 			}
 			commits := make([]version.Commit, len(gitCommits))
 			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Files: c.Files}
+				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			createTag := func(name, message string) error { return git.CreateTag(root, name, message) }
 			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll)
