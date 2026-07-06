@@ -331,12 +331,16 @@ func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project,
 	return Project{}, false, nil
 }
 
-// config is the optional per-project utilitas.yaml.
+// config is the decoded utilitas.yaml. Name, Version, DependsOn, and Tasks are
+// per-project fields. GlobalDependencies is a workspace-level field honored only
+// in the root file; it is part of this struct so the root file, which is the
+// union of both schemas, decodes without rejecting a valid key.
 type config struct {
-	Name      string            `yaml:"name"`
-	Version   string            `yaml:"version"`
-	DependsOn []string          `yaml:"depends_on"`
-	Tasks     map[string]string `yaml:"tasks"`
+	Name               string            `yaml:"name"`
+	Version            string            `yaml:"version"`
+	DependsOn          []string          `yaml:"depends_on"`
+	Tasks              map[string]string `yaml:"tasks"`
+	GlobalDependencies []string          `yaml:"global_dependencies"`
 }
 
 // applyTo merges the config onto a base project: a non-empty name overrides the

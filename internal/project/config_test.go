@@ -31,3 +31,18 @@ func TestUnknownKeyInProjectConfigIsRejected(t *testing.T) {
 		t.Errorf("error %q should name the unknown field", err)
 	}
 }
+
+func TestRootConfigCombinesProjectKeysAndGlobalDependencies(t *testing.T) {
+	fsys := fstest.MapFS{
+		"go.mod":        &fstest.MapFile{Data: []byte("module example.com/root\n")},
+		"utilitas.yaml": &fstest.MapFile{Data: []byte("name: root\nglobal_dependencies:\n  - Dockerfile\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover() = %v, want the root project with global_dependencies to parse", err)
+	}
+	if len(projects) != 1 || projects[0].Name != "root" {
+		t.Fatalf("Discover() = %#v, want a single project named root", projects)
+	}
+}
