@@ -304,6 +304,13 @@ without changing anything if one does, so a release is all-or-nothing.
 utilitas release --write
 ```
 
+```
+wrote api/utilitas.yaml
+wrote api/CHANGELOG.md
+committed chore(release): example.com/api@1.1.0
+created example.com/api@1.1.0
+```
+
 Pass `--push` (which requires `--write`) to push the release commit and its tags to
 `origin` after tagging:
 

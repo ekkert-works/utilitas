@@ -74,19 +74,29 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	if err := persistChangelogs(fsys, projects, entries, commits, effects.WriteFile); err != nil {
 		return err
 	}
-	if err := effects.Commit(releaseCommitMessage(entries), plannedReleaseFiles(entries)); err != nil {
+	files := plannedReleaseFiles(entries)
+	for _, f := range files {
+		fmt.Fprintf(out, "wrote %s\n", f)
+	}
+
+	message := releaseCommitMessage(entries)
+	if err := effects.Commit(message, files); err != nil {
 		return err
 	}
+	fmt.Fprintf(out, "committed %s\n", strings.SplitN(message, "\n", 2)[0])
+
 	tags := version.Tags(entries)
 	for _, tag := range tags {
 		if err := effects.CreateTag(tag.Name, tag.Message); err != nil {
 			return err
 		}
+		fmt.Fprintf(out, "created %s\n", tag.Name)
 	}
 	if push {
 		if err := effects.Push(); err != nil {
 			return err
 		}
+		fmt.Fprintln(out, "pushed to origin")
 	}
 
 	logger.Info("released", "projects", len(entries), "tagged", len(tags), "pushed", push, "durationMs", time.Since(start).Milliseconds())
