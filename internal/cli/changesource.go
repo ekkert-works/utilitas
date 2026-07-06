@@ -1,6 +1,10 @@
 package cli
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/ekkert/utilitas/internal/adapters/git"
+)
 
 // changeSource identifies where the affected and run commands read their
 // changed-file set from. Exactly one is selected per invocation.
@@ -57,6 +61,23 @@ func resolveChangeSource(f changeSourceFlags) (changeSource, error) {
 // hasBaseFlag reports whether any of the base-relative range flags is set.
 func hasBaseFlag(f changeSourceFlags) bool {
 	return f.base != "" || f.since != "" || f.to != ""
+}
+
+// changedFiles resolves the changed-file source from the flags and returns the
+// changed files for it. It is the shared edge wiring behind the affected and run
+// commands, mirroring releaseCommits for the release commands.
+func changedFiles(root string, f changeSourceFlags) ([]string, error) {
+	source, err := resolveChangeSource(f)
+	if err != nil {
+		return nil, err
+	}
+	switch source {
+	case sourceFiles:
+		return f.files, nil
+	default:
+		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
+		return git.ChangedFiles(root, ref, f.to)
+	}
 }
 
 // selectorCount reports how many alternative changed-file sources the flags

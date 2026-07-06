@@ -35,6 +35,26 @@ func TestAffectedCommandComparesTwoCommitsWithTo(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandUsesExplicitFileList drives the affected command with
+// --files, so the changed set comes from the caller rather than a git diff. The
+// repository has no changes after the initial commit, so a project appears only
+// because a supplied path maps to it.
+func TestAffectedCommandUsesExplicitFileList(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--all")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha from the supplied file list", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta absent from the file list", out)
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
