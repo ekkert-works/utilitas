@@ -40,6 +40,31 @@ func TestPlanComputesNextVersionsWithCascade(t *testing.T) {
 	}
 }
 
+func TestPlanMajorBumpFromBreakingChangeFooter(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	commits := []version.Commit{
+		{
+			Subject: "feat: paginate lists",
+			Body:    "BREAKING CHANGE: list endpoints now require a cursor.",
+			Files:   []string{"api/handler.go"},
+		},
+	}
+
+	entries, err := version.Plan(projects, g, commits)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Next != "2.0.0" {
+		t.Errorf("plan = %+v, want api bumped to 2.0.0 (major from footer)", entries)
+	}
+}
+
 func TestPlanOmitsUnaffectedProjects(t *testing.T) {
 	projects := []project.Project{
 		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
