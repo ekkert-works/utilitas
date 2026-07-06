@@ -156,6 +156,24 @@ func TestAffectedCommandScopesToUncommittedChanges(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandRejectsContradictoryFlags confirms the source resolver is
+// wired into the command: a contradictory flag combination surfaces as an error
+// rather than being silently resolved.
+func TestAffectedCommandRejectsContradictoryFlags(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"affected", "--root", dir, "--staged", "--to", "HEAD"})
+	if err := cmd.Execute(); err == nil {
+		t.Errorf("affected command with --staged and --to = nil error, want an error")
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
