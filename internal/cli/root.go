@@ -212,6 +212,14 @@ func NewRootCommand() *cobra.Command {
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, ownersCmd, onboardingCmd)
+	validateCmd := &cobra.Command{
+		Use:   "validate",
+		Short: "Check every utilitas.yaml and the dependency graph they form",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunValidate(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout())
+		},
+	}
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, ownersCmd, onboardingCmd, validateCmd)
 	return rootCmd
 }
