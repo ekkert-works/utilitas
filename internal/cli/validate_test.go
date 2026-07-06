@@ -64,3 +64,22 @@ func TestRunValidateSurfacesUnknownDependsOnTarget(t *testing.T) {
 		t.Errorf("error %q should name the unknown dependency", err)
 	}
 }
+
+func TestValidateCommandAcceptsAValidWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	writeRepoFile(t, dir, "go.mod", "module example.com/thing\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "utilitas.yaml", "version: 1.0.0\n")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"validate", "--root", dir})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("validate command: %v\nstderr:\n%s", err, stderr.String())
+	}
+
+	if !strings.Contains(stdout.String(), "valid") {
+		t.Errorf("validate output = %q, want a success message", stdout.String())
+	}
+}
