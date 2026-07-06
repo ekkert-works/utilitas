@@ -273,6 +273,20 @@ func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
 	}
 }
 
+func TestReleaseLogsSummary(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var logs, out bytes.Buffer
+	if err := cli.RunRelease(infoLogger(&logs), versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "released") || !strings.Contains(logs.String(), "projects=1") {
+		t.Errorf("missing the release summary log\n%s", logs.String())
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()

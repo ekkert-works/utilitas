@@ -77,15 +77,20 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	if err := effects.Commit(releaseCommitMessage(entries), plannedReleaseFiles(entries)); err != nil {
 		return err
 	}
-	for _, tag := range version.Tags(entries) {
+	tags := version.Tags(entries)
+	for _, tag := range tags {
 		if err := effects.CreateTag(tag.Name, tag.Message); err != nil {
 			return err
 		}
 	}
-	if !push {
-		return nil
+	if push {
+		if err := effects.Push(); err != nil {
+			return err
+		}
 	}
-	return effects.Push()
+
+	logger.Info("released", "projects", len(entries), "tagged", len(tags), "pushed", push, "durationMs", time.Since(start).Milliseconds())
+	return nil
 }
 
 // releaseCommitMessage builds the message for the single release commit. It
