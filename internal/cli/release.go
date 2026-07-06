@@ -121,14 +121,20 @@ func releaseCommitMessage(entries []version.PlanEntry) string {
 }
 
 // plannedReleaseFiles lists the workspace-relative files a release writes, in the
-// order it writes them: each configured project's utilitas.yaml, then every
-// released project's CHANGELOG.md. It is the set staged into the release commit
-// and the set the preview reports.
+// order it writes them: each configured project's utilitas.yaml, then each
+// configured Node project's package.json, then every released project's
+// CHANGELOG.md. It is the set staged into the release commit and the set the
+// preview reports.
 func plannedReleaseFiles(entries []version.PlanEntry) []string {
 	var files []string
 	for _, e := range entries {
 		if e.Project.Configured {
 			files = append(files, path.Join(e.Project.Root, configFile))
+		}
+	}
+	for _, e := range entries {
+		if e.Project.Configured && e.Project.Language == project.Node {
+			files = append(files, path.Join(e.Project.Root, packageJSONFile))
 		}
 	}
 	for _, e := range entries {
