@@ -13,8 +13,8 @@ import (
 // the tip, and the tip. An empty head makes the tip the working tree, so
 // committed branch changes and uncommitted edits both count; an explicit head
 // makes the tip that commit, a pure commit-to-commit diff with no working tree.
-// base is the base branch by default, or an explicit --since reference. Paths
-// are relative to the repository root.
+// base is the base branch, from --base or the repository's detected default.
+// Paths are relative to the repository root.
 func ChangedFiles(repoDir, base, head string) ([]string, error) {
 	// "diff --merge-base base [head]" computes the merge base internally and
 	// diffs it against head (or the working tree when head is empty), in one
