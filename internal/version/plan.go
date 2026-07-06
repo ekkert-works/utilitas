@@ -9,9 +9,11 @@ import (
 // defaultVersion is used when a project has no version recorded in its config.
 const defaultVersion = "0.0.0"
 
-// Commit is a commit considered for versioning: its subject and the files it changed.
+// Commit is a commit considered for versioning: its subject, body, and the files
+// it changed. The body carries any BREAKING CHANGE footer.
 type Commit struct {
 	Subject string
+	Body    string
 	Files   []string
 }
 
@@ -58,7 +60,7 @@ func DirectBumps(projects []project.Project, commits []Commit) map[string]Bump {
 
 	direct := make(map[string]Bump)
 	for _, c := range commits {
-		bump := ParseBump(c.Subject, "")
+		bump := ParseBump(c.Subject, c.Body)
 		if bump == None {
 			continue
 		}
