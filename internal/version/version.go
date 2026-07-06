@@ -10,7 +10,7 @@ import (
 
 // breakingChangeFooter matches a conventional-commit breaking-change footer: the
 // token in uppercase at the start of a body line, per the spec.
-var breakingChangeFooter = regexp.MustCompile(`(?m)^BREAKING CHANGE:`)
+var breakingChangeFooter = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:`)
 
 // Bump is the size of a version increase. The zero value is None, and the
 // constants are ordered so a larger bump compares greater.
