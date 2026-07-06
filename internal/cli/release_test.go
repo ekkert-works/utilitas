@@ -127,6 +127,26 @@ func TestReleaseWriteCommitsExactlyTheWrittenFiles(t *testing.T) {
 	}
 }
 
+func TestReleaseWriteTagsEachReleasedProjectAfterTheCommit(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	want := []string{"example.com/api@1.1.0"}
+	if !slices.Equal(rec.tags, want) {
+		t.Errorf("created tags = %v, want %v", rec.tags, want)
+	}
+	commitAt := slices.Index(rec.order, "commit")
+	tagAt := slices.Index(rec.order, "tag:example.com/api@1.1.0")
+	if commitAt == -1 || tagAt == -1 || commitAt > tagAt {
+		t.Errorf("tag must land after the commit, order = %v", rec.order)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
