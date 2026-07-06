@@ -13,7 +13,6 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"golang.org/x/mod/modfile"
-	"gopkg.in/yaml.v3"
 )
 
 // configFile is the optional per-project config file name.
@@ -367,8 +366,8 @@ func readConfig(fsys fs.FS, dirPath string, names map[string]bool) (config, bool
 	if err != nil {
 		return config{}, false, err
 	}
-	var cfg config
-	if err := yaml.Unmarshal(content, &cfg); err != nil {
+	cfg, err := decodeConfig(path.Join(dirPath, configFile), content)
+	if err != nil {
 		return config{}, false, err
 	}
 	return cfg, true, nil
