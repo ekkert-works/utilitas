@@ -168,8 +168,8 @@ level=INFO msg="run finished" task=build total=2 ran=0 cached=2 skipped=0 notask
 ### version
 
 Prints the planned version changes computed from conventional commits in the range.
-A `feat` is a minor bump, a `fix` is a patch, a `!` before the colon is a major, and
-a bump cascades to dependents.
+A `feat` is a minor bump, a `fix` is a patch, and a `!` before the colon or a
+`BREAKING CHANGE:` footer in the commit body is a major. A bump cascades to dependents.
 
 ```sh
 utilitas version
@@ -207,12 +207,15 @@ the existing content under a single `# Changelog` title.
 utilitas changelog
 ```
 
-Commits are grouped by type: `feat` under Features, `fix` under Bug Fixes, `perf`
-under Performance, and every other recognized type under Other. A commit's scope is
-shown inline (`**scope:** description`). A project released only because a dependency
-was bumped gets a dependency-updates note. Non-conventional commits (such as merge
-commits) are skipped, and only released projects get a file. `--base` and `--since`
-select the commit range.
+Commits are grouped by type: breaking changes (a `!` before the colon or a
+`BREAKING CHANGE:` footer) under Breaking Changes first, `feat` under Features, `fix`
+under Bug Fixes, `perf` under Performance, and every other recognized type under Other.
+A breaking commit also appears under its type section; its Breaking Changes entry shows
+the footer text, or the commit description when it carries only the `!` marker. A
+commit's scope is shown inline (`**scope:** description`). A project released only
+because a dependency was bumped gets a dependency-updates note. Non-conventional commits
+(such as merge commits) are skipped, and only released projects get a file. `--base` and
+`--since` select the commit range.
 
 ### tag
 
