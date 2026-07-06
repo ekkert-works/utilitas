@@ -11,6 +11,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
+	"github.com/ekkert/utilitas/internal/adapters/npm"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/onboarding"
 )
@@ -222,6 +223,21 @@ func NewRootCommand() *cobra.Command {
 	releaseCmd.Flags().BoolVar(&releasePush, "push", false, "push the release commit and tags to origin (requires --write)")
 	releaseCmd.Flags().StringVar(&releaseBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 
+	var (
+		publishAll   bool
+		publishWrite bool
+	)
+	publishCmd := &cobra.Command{
+		Use:   "publish",
+		Short: "Publish released projects to their package registries",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			logger := newLogger(cmd.ErrOrStderr(), logLevel)
+			return RunPublish(logger, os.DirFS(root), npm.Publisher{}, cmd.OutOrStdout(), publishAll, publishWrite)
+		},
+	}
+	publishCmd.Flags().BoolVar(&publishAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	publishCmd.Flags().BoolVar(&publishWrite, "write", false, "apply the publish: upload each released project to its registry")
+
 	var ownersJSON bool
 	ownersCmd := &cobra.Command{
 		Use:   "owners <path>",
@@ -256,6 +272,6 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, ownersCmd, onboardingCmd, validateCmd)
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, publishCmd, ownersCmd, onboardingCmd, validateCmd)
 	return rootCmd
 }
