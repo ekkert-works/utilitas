@@ -58,7 +58,7 @@ func DirectBumps(projects []project.Project, commits []Commit) map[string]Bump {
 
 	direct := make(map[string]Bump)
 	for _, c := range commits {
-		bump := ParseBump(c.Subject)
+		bump := ParseBump(c.Subject, "")
 		if bump == None {
 			continue
 		}

@@ -59,6 +59,6 @@ func BenchmarkHighestBump(b *testing.B) {
 func BenchmarkParseBump(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		sinkBump = version.ParseBump("feat(scope)!: breaking change to the api")
+		sinkBump = version.ParseBump("feat(scope)!: breaking change to the api", "")
 	}
 }

@@ -3,9 +3,14 @@ package version
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
+
+// breakingChangeFooter matches a conventional-commit breaking-change footer: the
+// token in uppercase at the start of a body line, per the spec.
+var breakingChangeFooter = regexp.MustCompile(`(?m)^BREAKING CHANGE:`)
 
 // Bump is the size of a version increase. The zero value is None, and the
 // constants are ordered so a larger bump compares greater.
@@ -82,26 +87,27 @@ func (b Bump) String() string {
 func HighestBump(subjects []string) Bump {
 	highest := None
 	for _, subject := range subjects {
-		if bump := ParseBump(subject); bump > highest {
+		if bump := ParseBump(subject, ""); bump > highest {
 			highest = bump
 		}
 	}
 	return highest
 }
 
-// ParseBump reads the bump level from a conventional commit subject: feat gives
-// a minor bump, fix gives a patch, a "!" before the colon gives a major, and
-// anything else gives none.
-func ParseBump(subject string) Bump {
+// ParseBump reads the bump level from a conventional commit: feat gives a minor
+// bump, fix gives a patch, a "!" before the colon or a BREAKING CHANGE footer in
+// the body gives a major, and anything else gives none.
+func ParseBump(subject, body string) Bump {
+	if isBreaking(subject, body) {
+		return Major
+	}
+
 	prefix, _, found := strings.Cut(subject, ":")
 	if !found {
 		return None
 	}
 
 	prefix = strings.TrimSpace(prefix)
-	if strings.HasSuffix(prefix, "!") {
-		return Major
-	}
 	if scope := strings.Index(prefix, "("); scope >= 0 {
 		prefix = prefix[:scope]
 	}
@@ -114,4 +120,14 @@ func ParseBump(subject string) Bump {
 	default:
 		return None
 	}
+}
+
+// isBreaking reports whether a commit signals a breaking change, either through
+// the "!" shorthand in the subject or a BREAKING CHANGE footer in the body.
+func isBreaking(subject, body string) bool {
+	prefix, _, found := strings.Cut(subject, ":")
+	if found && strings.HasSuffix(strings.TrimSpace(prefix), "!") {
+		return true
+	}
+	return breakingChangeFooter.MatchString(body)
 }

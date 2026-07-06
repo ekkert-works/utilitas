@@ -23,9 +23,16 @@ func TestParseBumpFromConventionalCommit(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if got := version.ParseBump(tc.subject); got != tc.want {
+		if got := version.ParseBump(tc.subject, ""); got != tc.want {
 			t.Errorf("ParseBump(%q) = %v, want %v", tc.subject, got, tc.want)
 		}
+	}
+}
+
+func TestParseBumpHonorsBreakingChangeFooter(t *testing.T) {
+	body := "Add pagination to list endpoints.\n\nBREAKING CHANGE: list endpoints now require a cursor."
+	if got := version.ParseBump("feat: paginate lists", body); got != version.Major {
+		t.Errorf("ParseBump with a BREAKING CHANGE footer = %v, want Major", got)
 	}
 }
 
