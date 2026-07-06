@@ -61,14 +61,11 @@ func TestResolveChangeSourceValidatesBaseFlagCompatibility(t *testing.T) {
 		wantErr bool
 	}{
 		{"files with base", changeSourceFlags{files: []string{"a.go"}, base: "develop"}, true},
-		{"files with since", changeSourceFlags{files: []string{"a.go"}, since: "HEAD~1"}, true},
 		{"files with to", changeSourceFlags{files: []string{"a.go"}, to: "HEAD"}, true},
 		{"staged with base", changeSourceFlags{staged: true, base: "develop"}, true},
 		{"staged with to", changeSourceFlags{staged: true, to: "HEAD"}, true},
-		{"uncommitted with since", changeSourceFlags{uncommitted: true, since: "HEAD~1"}, true},
 		{"committed with to", changeSourceFlags{committed: true, to: "HEAD"}, true},
 		{"committed with base", changeSourceFlags{committed: true, base: "develop"}, false},
-		{"committed with since", changeSourceFlags{committed: true, since: "HEAD~3"}, false},
 		{"branch with base and to", changeSourceFlags{base: "develop", to: "HEAD"}, false},
 	}
 	for _, c := range cases {

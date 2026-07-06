@@ -217,3 +217,44 @@ func TestAffectedCommandRejectsRenamedAllFlag(t *testing.T) {
 		t.Error("affected --all = nil error, want an unknown-flag error after the rename")
 	}
 }
+
+// TestAffectedCommandComparesAgainstBaseBranch drives the affected command with
+// --base, the comparison ref kept after the collapse. A project changed on the
+// current branch since that base is affected; an unchanged one is not.
+func TestAffectedCommandComparesAgainstBaseBranch(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	runGit(t, dir, "checkout", "-b", "feature")
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	commitAll(t, dir, "feat: change alpha on the branch")
+
+	out := runAffectedCommand(t, dir, "--base", "main", "--include-unconfigured")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha changed since --base main", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude unchanged example.com/beta", out)
+	}
+}
+
+// TestAffectedCommandRejectsRemovedSinceFlag confirms --since is gone after the
+// collapse into --base.
+func TestAffectedCommandRejectsRemovedSinceFlag(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"affected", "--root", dir, "--since", "HEAD"})
+	err := cmd.Execute()
+	if err == nil || !strings.Contains(err.Error(), "unknown flag") {
+		t.Errorf("affected --since err = %v, want an unknown-flag error after removal", err)
+	}
+}

@@ -59,21 +59,20 @@ func NewRootCommand() *cobra.Command {
 	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 
 	var (
-		affectedJSON      bool
-		affectedAll       bool
+		affectedJSON        bool
+		affectedAll         bool
 		affectedFiles       []string
 		affectedCommitted   bool
 		affectedStaged      bool
 		affectedUncommitted bool
 		base                string
-		since               string
 		to                  string
 	)
 	affectedCmd := &cobra.Command{
 		Use:   "affected",
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			changed, err := changedFiles(root, changeSourceFlags{files: affectedFiles, base: base, since: since, to: to, committed: affectedCommitted, staged: affectedStaged, uncommitted: affectedUncommitted}, cmd.InOrStdin())
+			changed, err := changedFiles(root, changeSourceFlags{files: affectedFiles, base: base, to: to, committed: affectedCommitted, staged: affectedStaged, uncommitted: affectedUncommitted}, cmd.InOrStdin())
 			if err != nil {
 				return err
 			}
@@ -84,7 +83,6 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().BoolVar(&affectedAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	affectedCmd.Flags().StringSliceVar(&affectedFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
 	affectedCmd.Flags().StringVar(&base, "base", "", "base branch to compare against (default: the repository's main or master)")
-	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
 	affectedCmd.Flags().StringVar(&to, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
 	affectedCmd.Flags().BoolVar(&affectedCommitted, "committed", false, "scope to changes committed on the branch (merge-base to HEAD), ignoring the working tree")
 	affectedCmd.Flags().BoolVar(&affectedStaged, "staged", false, "scope to changes staged in the index (compared against HEAD)")
@@ -98,7 +96,6 @@ func NewRootCommand() *cobra.Command {
 		runStaged      bool
 		runUncommitted bool
 		runBase        string
-		runSince       string
 		runTo          string
 		runJobs        int
 		runTimeout     time.Duration
@@ -108,7 +105,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "Run a task across affected projects with caching and parallelism",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			changed, err := changedFiles(root, changeSourceFlags{files: runFiles, base: runBase, since: runSince, to: runTo, committed: runCommitted, staged: runStaged, uncommitted: runUncommitted}, cmd.InOrStdin())
+			changed, err := changedFiles(root, changeSourceFlags{files: runFiles, base: runBase, to: runTo, committed: runCommitted, staged: runStaged, uncommitted: runUncommitted}, cmd.InOrStdin())
 			if err != nil {
 				return err
 			}
@@ -121,7 +118,6 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().BoolVar(&runAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	runCmd.Flags().StringSliceVar(&runFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
 	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
-	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().StringVar(&runTo, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
 	runCmd.Flags().BoolVar(&runCommitted, "committed", false, "scope to changes committed on the branch (merge-base to HEAD), ignoring the working tree")
 	runCmd.Flags().BoolVar(&runStaged, "staged", false, "scope to changes staged in the index (compared against HEAD)")
@@ -134,13 +130,12 @@ func NewRootCommand() *cobra.Command {
 		versionAll   bool
 		versionWrite bool
 		versionBase  string
-		versionSince string
 	)
 	versionCmd := &cobra.Command{
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, versionSince, versionBase)
+			commits, err := releaseCommits(root, versionBase)
 			if err != nil {
 				return err
 			}
@@ -157,18 +152,16 @@ func NewRootCommand() *cobra.Command {
 	versionCmd.Flags().BoolVar(&versionAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	versionCmd.Flags().BoolVar(&versionWrite, "write", false, "write the computed version back to each released project's utilitas.yaml")
 	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
-	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		changelogAll   bool
-		changelogBase  string
-		changelogSince string
+		changelogAll  bool
+		changelogBase string
 	)
 	changelogCmd := &cobra.Command{
 		Use:   "changelog",
 		Short: "Write per-project CHANGELOG.md files from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, changelogSince, changelogBase)
+			commits, err := releaseCommits(root, changelogBase)
 			if err != nil {
 				return err
 			}
@@ -177,18 +170,16 @@ func NewRootCommand() *cobra.Command {
 	}
 	changelogCmd.Flags().BoolVar(&changelogAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
-	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
 
 	var (
-		tagAll   bool
-		tagBase  string
-		tagSince string
+		tagAll  bool
+		tagBase string
 	)
 	tagCmd := &cobra.Command{
 		Use:   "tag",
 		Short: "Create an annotated git tag for each released project",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, tagSince, tagBase)
+			commits, err := releaseCommits(root, tagBase)
 			if err != nil {
 				return err
 			}
@@ -198,7 +189,6 @@ func NewRootCommand() *cobra.Command {
 	}
 	tagCmd.Flags().BoolVar(&tagAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	tagCmd.Flags().StringVar(&tagBase, "base", "", "base branch to compare against (default: the repository's main or master)")
-	tagCmd.Flags().StringVar(&tagSince, "since", "", "compare against this ref instead of the base branch")
 
 	var ownersJSON bool
 	ownersCmd := &cobra.Command{

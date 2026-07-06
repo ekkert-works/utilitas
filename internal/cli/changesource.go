@@ -21,11 +21,11 @@ const (
 )
 
 // changeSourceFlags are the raw command flags that select the changed-file
-// source. base, since, and to configure the base-relative sources; the three
-// booleans and files each select an alternative source.
+// source. base and to configure the base-relative sources; the three booleans
+// and files each select an alternative source.
 type changeSourceFlags struct {
 	files                          []string
-	base, since, to                string
+	base, to                       string
 	committed, staged, uncommitted bool
 }
 
@@ -38,17 +38,17 @@ func resolveChangeSource(f changeSourceFlags) (changeSource, error) {
 	switch {
 	case len(f.files) > 0:
 		if hasBaseFlag(f) {
-			return 0, errors.New("--files supplies its own list and cannot be combined with --base, --since, or --to")
+			return 0, errors.New("--files supplies its own list and cannot be combined with --base or --to")
 		}
 		return sourceFiles, nil
 	case f.staged:
 		if hasBaseFlag(f) {
-			return 0, errors.New("--staged diffs the index against HEAD and cannot be combined with --base, --since, or --to")
+			return 0, errors.New("--staged diffs the index against HEAD and cannot be combined with --base or --to")
 		}
 		return sourceStaged, nil
 	case f.uncommitted:
 		if hasBaseFlag(f) {
-			return 0, errors.New("--uncommitted diffs the working tree against HEAD and cannot be combined with --base, --since, or --to")
+			return 0, errors.New("--uncommitted diffs the working tree against HEAD and cannot be combined with --base or --to")
 		}
 		return sourceUncommitted, nil
 	case f.committed:
@@ -62,7 +62,7 @@ func resolveChangeSource(f changeSourceFlags) (changeSource, error) {
 
 // hasBaseFlag reports whether any of the base-relative range flags is set.
 func hasBaseFlag(f changeSourceFlags) bool {
-	return f.base != "" || f.since != "" || f.to != ""
+	return f.base != "" || f.to != ""
 }
 
 // changedFiles resolves the changed-file source from the flags and returns the
@@ -77,14 +77,14 @@ func changedFiles(root string, f changeSourceFlags, stdin io.Reader) ([]string, 
 	case sourceFiles:
 		return expandFileList(f.files, stdin)
 	case sourceCommitted:
-		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
+		ref := baseRef(f.base, func() string { return git.DetectBaseBranch(root) })
 		return git.ChangedFiles(root, ref, "HEAD")
 	case sourceStaged:
 		return git.StagedFiles(root)
 	case sourceUncommitted:
 		return git.UncommittedFiles(root)
 	default:
-		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
+		ref := baseRef(f.base, func() string { return git.DetectBaseBranch(root) })
 		return git.ChangedFiles(root, ref, f.to)
 	}
 }
