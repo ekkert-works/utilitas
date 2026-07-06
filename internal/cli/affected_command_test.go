@@ -82,6 +82,31 @@ func TestAffectedCommandReadsFileListFromStdin(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandScopesToCommittedChanges drives the affected command with
+// --committed, so the tip is HEAD rather than the working tree. A project changed
+// in a branch commit is affected; a project changed only in the working tree is
+// not.
+func TestAffectedCommandScopesToCommittedChanges(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	runGit(t, dir, "checkout", "-b", "feature")
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	commitAll(t, dir, "feat: change alpha on the branch")
+	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // uncommitted working-tree change
+
+	out := runAffectedCommand(t, dir, "--committed", "--all")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha committed on the branch", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta changed only in the working tree", out)
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
