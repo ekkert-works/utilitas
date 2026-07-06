@@ -61,25 +61,20 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	}
 
 	if !write {
-		return writeVersionText(out, entries)
+		return writeReleasePreview(out, entries)
 	}
 
 	if err := ensureTagsAbsent(version.Tags(entries), effects.TagExists); err != nil {
 		return err
 	}
 
-	var staged []string
-	record := func(rel, content string) error {
-		staged = append(staged, rel)
-		return effects.WriteFile(rel, content)
-	}
-	if err := persistVersions(logger, fsys, entries, record, start); err != nil {
+	if err := persistVersions(logger, fsys, entries, effects.WriteFile, start); err != nil {
 		return err
 	}
-	if err := persistChangelogs(fsys, projects, entries, commits, record); err != nil {
+	if err := persistChangelogs(fsys, projects, entries, commits, effects.WriteFile); err != nil {
 		return err
 	}
-	if err := effects.Commit(releaseCommitMessage(entries), staged); err != nil {
+	if err := effects.Commit(releaseCommitMessage(entries), plannedReleaseFiles(entries)); err != nil {
 		return err
 	}
 	for _, tag := range version.Tags(entries) {
@@ -108,6 +103,44 @@ func releaseCommitMessage(entries []version.PlanEntry) string {
 		lines = append(lines, "- "+t.Name)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// plannedReleaseFiles lists the workspace-relative files a release writes, in the
+// order it writes them: each configured project's utilitas.yaml, then every
+// released project's CHANGELOG.md. It is the set staged into the release commit
+// and the set the preview reports.
+func plannedReleaseFiles(entries []version.PlanEntry) []string {
+	var files []string
+	for _, e := range entries {
+		if e.Project.Configured {
+			files = append(files, path.Join(e.Project.Root, configFile))
+		}
+	}
+	for _, e := range entries {
+		files = append(files, path.Join(e.Project.Root, changelogFile))
+	}
+	return files
+}
+
+// writeReleasePreview prints the version plan followed by the concrete actions a
+// --write run would take: the files it would write, the commit it would make, and
+// the tags it would create.
+func writeReleasePreview(out io.Writer, entries []version.PlanEntry) error {
+	if err := writeVersionText(out, entries); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(out, "\nWould write:")
+	for _, f := range plannedReleaseFiles(entries) {
+		fmt.Fprintf(out, "  %s\n", f)
+	}
+	subject := strings.SplitN(releaseCommitMessage(entries), "\n", 2)[0]
+	fmt.Fprintf(out, "Would commit: %s\n", subject)
+	fmt.Fprintln(out, "Would tag:")
+	for _, tag := range version.Tags(entries) {
+		fmt.Fprintf(out, "  %s\n", tag.Name)
+	}
+	return nil
 }
 
 // ensureTagsAbsent fails if any target tag already exists, the pre-flight that
