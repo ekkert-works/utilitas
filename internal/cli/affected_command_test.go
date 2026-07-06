@@ -55,6 +55,33 @@ func TestAffectedCommandUsesExplicitFileList(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandReadsFileListFromStdin drives the affected command with
+// --files -, so the changed set is read as newline-separated paths from stdin.
+func TestAffectedCommandReadsFileListFromStdin(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetIn(strings.NewReader("alpha/service.go\n"))
+	cmd.SetArgs([]string{"affected", "--root", dir, "--files", "-", "--all"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
+	}
+	out := stdout.String()
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha from the stdin file list", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta absent from stdin", out)
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
