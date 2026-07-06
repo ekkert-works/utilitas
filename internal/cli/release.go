@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
@@ -77,9 +78,21 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	return nil
 }
 
-// releaseCommitMessage builds the message for the single release commit.
+// releaseCommitMessage builds the message for the single release commit. It
+// carries a chore(release) type, which never triggers a version bump. A lone
+// release becomes the subject; several are summarized by count with each release
+// listed in the body.
 func releaseCommitMessage(entries []version.PlanEntry) string {
-	return "chore(release): " + strconv.Itoa(len(entries)) + " project(s)"
+	tags := version.Tags(entries)
+	if len(tags) == 1 {
+		return "chore(release): " + tags[0].Name
+	}
+
+	lines := []string{"chore(release): release " + strconv.Itoa(len(tags)) + " projects", ""}
+	for _, t := range tags {
+		lines = append(lines, "- "+t.Name)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // persistChangelogs prepends a release section to each released project's
