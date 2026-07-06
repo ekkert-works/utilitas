@@ -88,6 +88,28 @@ func TestChangedFilesBetweenTwoCommits(t *testing.T) {
 	}
 }
 
+func TestChangedFilesBetweenTwoCommitsIgnoresWorkingTree(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "seed.txt", "1")
+	gitCommit(t, dir, "init")
+
+	gitRun(t, dir, "checkout", "-b", "feature")
+	writeFile(t, dir, "feature.txt", "1")
+	gitCommit(t, dir, "feature change")
+
+	writeFile(t, dir, "seed.txt", "2") // uncommitted working-tree modification
+
+	files, err := git.ChangedFiles(dir, "main", "feature")
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+
+	if slices.Contains(files, "seed.txt") {
+		t.Errorf("ChangedFiles = %v, must exclude the working-tree-only change to seed.txt", files)
+	}
+}
+
 func gitRun(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
