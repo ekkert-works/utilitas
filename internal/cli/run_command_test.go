@@ -39,6 +39,28 @@ func TestRunCommandComparesTwoCommitsWithTo(t *testing.T) {
 	}
 }
 
+// TestRunCommandUsesExplicitFileList drives the run command with --files, so the
+// changed set comes from the caller rather than a git diff. Only the project a
+// supplied path maps to runs the task.
+func TestRunCommandUsesExplicitFileList(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "tasks:\n  build: echo built\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "tasks:\n  build: echo built\n")
+	commitAll(t, dir, "init projects")
+
+	t.Chdir(dir)
+	out := runRunCommand(t, "build", "--files", "alpha/service.go")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("run output = %q, want example.com/alpha from the supplied file list", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("run output = %q, must exclude example.com/beta absent from the file list", out)
+	}
+}
+
 func runRunCommand(t *testing.T, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
