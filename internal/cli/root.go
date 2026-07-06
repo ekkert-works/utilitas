@@ -93,6 +93,7 @@ func NewRootCommand() *cobra.Command {
 	var (
 		runJSON    bool
 		runAll     bool
+		runFiles   []string
 		runBase    string
 		runSince   string
 		runTo      string
@@ -104,8 +105,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "Run a task across affected projects with caching and parallelism",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ref := baseRef(runSince, runBase, func() string { return git.DetectBaseBranch(root) })
-			changed, err := git.ChangedFiles(root, ref, runTo)
+			changed, err := changedFiles(root, changeSourceFlags{files: runFiles, base: runBase, since: runSince, to: runTo}, cmd.InOrStdin())
 			if err != nil {
 				return err
 			}
@@ -116,6 +116,7 @@ func NewRootCommand() *cobra.Command {
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
 	runCmd.Flags().BoolVar(&runAll, "all", false, "include projects without a utilitas.yaml")
+	runCmd.Flags().StringSliceVar(&runFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
 	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
 	runCmd.Flags().StringVar(&runTo, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
