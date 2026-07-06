@@ -36,6 +36,9 @@ type ReleaseEffects struct {
 // changes nothing; write applies it (version write-back, changelogs, one release
 // commit, then a tag per released project) and push publishes the result.
 func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, includeAll, write, push bool, effects ReleaseEffects) error {
+	if push && !write {
+		return errors.New("release --push requires --write")
+	}
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
