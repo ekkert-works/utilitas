@@ -130,6 +130,32 @@ func TestAffectedCommandScopesToStagedChanges(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandScopesToUncommittedChanges drives the affected command with
+// --uncommitted, so the diff is the working tree against HEAD. A project with an
+// uncommitted edit is affected; a project changed only in a commit is not.
+func TestAffectedCommandScopesToUncommittedChanges(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/service.go", "package beta\n")
+	commitAll(t, dir, "init projects")
+
+	writeRepoFile(t, dir, "beta/service.go", "package beta // v2\n")
+	commitAll(t, dir, "feat: change beta") // committed, must be excluded
+
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha // edited\n") // uncommitted modification
+
+	out := runAffectedCommand(t, dir, "--uncommitted", "--all")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha with an uncommitted change", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta changed only in a commit", out)
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
