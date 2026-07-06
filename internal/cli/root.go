@@ -13,7 +13,6 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/onboarding"
-	"github.com/ekkert/utilitas/internal/version"
 )
 
 // NewRootCommand builds the utilitas CLI.
@@ -123,14 +122,9 @@ func NewRootCommand() *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := baseRef(versionSince, versionBase, func() string { return git.DetectBaseBranch(root) })
-			gitCommits, err := git.Commits(root, ref)
+			commits, err := releaseCommits(root, versionSince, versionBase)
 			if err != nil {
 				return err
-			}
-			commits := make([]version.Commit, len(gitCommits))
-			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			var writeConfig func(path, content string) error
 			if versionWrite {
@@ -156,14 +150,9 @@ func NewRootCommand() *cobra.Command {
 		Use:   "changelog",
 		Short: "Write per-project CHANGELOG.md files from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := baseRef(changelogSince, changelogBase, func() string { return git.DetectBaseBranch(root) })
-			gitCommits, err := git.Commits(root, ref)
+			commits, err := releaseCommits(root, changelogSince, changelogBase)
 			if err != nil {
 				return err
-			}
-			commits := make([]version.Commit, len(gitCommits))
-			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll)
 		},
@@ -181,14 +170,9 @@ func NewRootCommand() *cobra.Command {
 		Use:   "tag",
 		Short: "Create an annotated git tag for each released project",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ref := baseRef(tagSince, tagBase, func() string { return git.DetectBaseBranch(root) })
-			gitCommits, err := git.Commits(root, ref)
+			commits, err := releaseCommits(root, tagSince, tagBase)
 			if err != nil {
 				return err
-			}
-			commits := make([]version.Commit, len(gitCommits))
-			for i, c := range gitCommits {
-				commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 			}
 			createTag := func(name, message string) error { return git.CreateTag(root, name, message) }
 			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll)
