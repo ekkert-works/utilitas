@@ -1,11 +1,24 @@
 package version_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
+
+// breakingChangelog renders the changelog for a single api project bumped to
+// 2.0.0 by the given commits, returning the api section.
+func breakingChangelog(commits []version.Commit) string {
+	projects := []project.Project{
+		{Name: "api", Root: "api", Language: project.Go},
+	}
+	entries := []version.PlanEntry{
+		{Project: projects[0], Bump: version.Major, Current: "1.0.0", Next: "2.0.0"},
+	}
+	return version.Changelog(projects, entries, commits)[0].Section
+}
 
 func TestChangelogRendersFeatureCommit(t *testing.T) {
 	projects := []project.Project{
@@ -29,6 +42,66 @@ func TestChangelogRendersFeatureCommit(t *testing.T) {
 	want := "## 1.1.0\n\n### Features\n- add health endpoint\n"
 	if logs[0].Section != want {
 		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
+	}
+}
+
+func TestChangelogRendersBreakingChangesSection(t *testing.T) {
+	commits := []version.Commit{
+		{
+			Subject: "feat: paginate lists",
+			Body:    "BREAKING CHANGE: list endpoints now require a cursor.",
+			Files:   []string{"api/main.go"},
+		},
+	}
+
+	section := breakingChangelog(commits)
+
+	if !strings.Contains(section, "### Breaking Changes\n- list endpoints now require a cursor.\n") {
+		t.Errorf("section missing the Breaking Changes footer note:\n%s", section)
+	}
+}
+
+func TestChangelogBreakingChangesSectionAppearsFirst(t *testing.T) {
+	commits := []version.Commit{
+		{Subject: "feat: paginate lists", Body: "BREAKING CHANGE: cursor required.", Files: []string{"api/main.go"}},
+	}
+
+	section := breakingChangelog(commits)
+
+	breaking := strings.Index(section, "### Breaking Changes")
+	features := strings.Index(section, "### Features")
+	if breaking < 0 || features < 0 {
+		t.Fatalf("expected both sections, got:\n%s", section)
+	}
+	if breaking > features {
+		t.Errorf("Breaking Changes should precede Features:\n%s", section)
+	}
+}
+
+func TestChangelogBreakingFeatAppearsInBothSections(t *testing.T) {
+	commits := []version.Commit{
+		{Subject: "feat: paginate lists", Body: "BREAKING CHANGE: cursor required.", Files: []string{"api/main.go"}},
+	}
+
+	section := breakingChangelog(commits)
+
+	if !strings.Contains(section, "### Breaking Changes\n- cursor required.\n") {
+		t.Errorf("missing the breaking entry:\n%s", section)
+	}
+	if !strings.Contains(section, "### Features\n- paginate lists\n") {
+		t.Errorf("a breaking feat should still appear under Features:\n%s", section)
+	}
+}
+
+func TestChangelogBreakingFallsBackToSubjectWithoutFooter(t *testing.T) {
+	commits := []version.Commit{
+		{Subject: "feat(api)!: drop legacy field", Files: []string{"api/main.go"}},
+	}
+
+	section := breakingChangelog(commits)
+
+	if !strings.Contains(section, "### Breaking Changes\n- **api:** drop legacy field\n") {
+		t.Errorf("expected the scoped subject description under Breaking Changes:\n%s", section)
 	}
 }
 

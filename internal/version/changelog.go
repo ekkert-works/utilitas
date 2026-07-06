@@ -83,8 +83,11 @@ type group struct {
 // heading order Features, Bug Fixes, Performance, then Other for every other
 // recognized type. Non-conventional commits are dropped.
 func groupCommits(commits []Commit) []group {
-	var features, fixes, perf, other []string
+	var breaking, features, fixes, perf, other []string
 	for _, c := range commits {
+		if ParseBump(c.Subject, c.Body) == Major {
+			breaking = append(breaking, breakingNote(c))
+		}
 		conv, ok := parseConventional(c.Subject)
 		switch {
 		case !ok:
@@ -101,11 +104,24 @@ func groupCommits(commits []Commit) []group {
 	}
 
 	var groups []group
+	groups = appendGroup(groups, "Breaking Changes", breaking)
 	groups = appendGroup(groups, "Features", features)
 	groups = appendGroup(groups, "Bug Fixes", fixes)
 	groups = appendGroup(groups, "Performance", perf)
 	groups = appendGroup(groups, "Other", other)
 	return groups
+}
+
+// breakingNote renders a Breaking Changes line: the footer note when the commit
+// carries one, otherwise the commit's scoped subject description.
+func breakingNote(c Commit) string {
+	if note, ok := breakingChangeNote(c.Body); ok {
+		return note
+	}
+	if conv, ok := parseConventional(c.Subject); ok {
+		return scopedDescription(conv)
+	}
+	return c.Subject
 }
 
 func appendGroup(groups []group, heading string, items []string) []group {

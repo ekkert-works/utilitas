@@ -9,8 +9,19 @@ import (
 )
 
 // breakingChangeFooter matches a conventional-commit breaking-change footer: the
-// token in uppercase at the start of a body line, per the spec.
-var breakingChangeFooter = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:`)
+// token in uppercase at the start of a body line, per the spec, capturing the
+// note that follows it to the end of the body.
+var breakingChangeFooter = regexp.MustCompile(`(?ms)^BREAKING[ -]CHANGE:[ \t]*(.*)`)
+
+// breakingChangeNote returns the text following a BREAKING CHANGE footer and
+// reports whether the body carries one.
+func breakingChangeNote(body string) (string, bool) {
+	match := breakingChangeFooter.FindStringSubmatch(body)
+	if match == nil {
+		return "", false
+	}
+	return strings.TrimSpace(match[1]), true
+}
 
 // Bump is the size of a version increase. The zero value is None, and the
 // constants are ordered so a larger bump compares greater.
