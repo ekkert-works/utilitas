@@ -292,3 +292,25 @@ func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
 	}
 }
+
+func TestReleasePreviewListsIntendedActions(t *testing.T) {
+	fsys := versionWorkspace()
+	fsys["api/CHANGELOG.md"] = &fstest.MapFile{Data: []byte("# Changelog\n")}
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, fsys, commits, &out, false, false, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"api/utilitas.yaml", "api/CHANGELOG.md", "chore(release): example.com/api@1.1.0", "example.com/api@1.1.0"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("preview should describe %q\n%s", want, text)
+		}
+	}
+	if rec.touched() {
+		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
+	}
+}
