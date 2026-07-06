@@ -42,6 +42,19 @@ func decodeConfig(path string, content []byte) (config, error) {
 	return cfg, nil
 }
 
+// validateConfig checks a decoded config for problems the decoder cannot catch.
+// dir is the config's directory; global_dependencies is a workspace-level key, so
+// it is only valid in the root file and rejected anywhere else.
+func validateConfig(path, dir string, cfg config) error {
+	if dir != "." && len(cfg.GlobalDependencies) > 0 {
+		return &ConfigError{
+			Path: path,
+			Err:  errors.New("global_dependencies is only valid in the workspace-root utilitas.yaml"),
+		}
+	}
+	return nil
+}
+
 // unknownFieldPattern matches the yaml decoder's message for a rejected key,
 // whose "in type project.config" suffix would otherwise leak an internal type.
 var unknownFieldPattern = regexp.MustCompile(`field (\S+) not found in type \S+`)

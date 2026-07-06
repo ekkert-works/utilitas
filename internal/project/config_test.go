@@ -46,3 +46,26 @@ func TestRootConfigCombinesProjectKeysAndGlobalDependencies(t *testing.T) {
 		t.Fatalf("Discover() = %#v, want a single project named root", projects)
 	}
 }
+
+func TestGlobalDependenciesInNonRootConfigIsRejected(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\nglobal_dependencies:\n  - Dockerfile\n")},
+	}
+
+	_, err := project.Discover(fsys)
+	if err == nil {
+		t.Fatal("Discover() = nil error, want a ConfigError for global_dependencies outside the root")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "services/api/utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
+	}
+	if !strings.Contains(err.Error(), "global_dependencies") || !strings.Contains(err.Error(), "root") {
+		t.Errorf("error %q should explain global_dependencies is root-only", err)
+	}
+}

@@ -363,15 +363,19 @@ func readConfig(fsys fs.FS, dirPath string, names map[string]bool) (config, bool
 	if !names[configFile] {
 		return config{}, false, nil
 	}
-	content, err := fs.ReadFile(fsys, path.Join(dirPath, configFile))
+	filePath := path.Join(dirPath, configFile)
+	content, err := fs.ReadFile(fsys, filePath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return config{}, false, nil
 	}
 	if err != nil {
 		return config{}, false, err
 	}
-	cfg, err := decodeConfig(path.Join(dirPath, configFile), content)
+	cfg, err := decodeConfig(filePath, content)
 	if err != nil {
+		return config{}, false, err
+	}
+	if err := validateConfig(filePath, dirPath, cfg); err != nil {
 		return config{}, false, err
 	}
 	return cfg, true, nil
