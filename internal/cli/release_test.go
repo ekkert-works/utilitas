@@ -238,6 +238,21 @@ func TestReleaseEmptyPlanReleasesNothing(t *testing.T) {
 	}
 }
 
+func TestReleaseAbortsWhenTargetTagExists(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+	rec.existing["example.com/api@1.1.0"] = true
+
+	var out bytes.Buffer
+	err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects())
+	if err == nil {
+		t.Fatal("an existing target tag must abort the release")
+	}
+	if rec.touched() {
+		t.Errorf("a pre-flight abort must change nothing, but effects ran: %v", rec.order)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
