@@ -36,6 +36,13 @@ func TestParseBumpHonorsBreakingChangeFooter(t *testing.T) {
 	}
 }
 
+func TestParseBumpHonorsHyphenatedBreakingChangeFooter(t *testing.T) {
+	body := "BREAKING-CHANGE: config keys were renamed."
+	if got := version.ParseBump("fix: rename config keys", body); got != version.Major {
+		t.Errorf("ParseBump with a BREAKING-CHANGE footer = %v, want Major", got)
+	}
+}
+
 func TestIncrementBySemverBump(t *testing.T) {
 	cases := []struct {
 		current string
