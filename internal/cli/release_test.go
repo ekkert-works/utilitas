@@ -62,6 +62,37 @@ func (r *releaseRecorder) touched() bool {
 	return len(r.writes) > 0 || len(r.tags) > 0 || r.committed || r.pushed
 }
 
+// releaseNodeWorkspace is a single configured Node project whose package.json
+// carries a version, so a release must keep it in sync with utilitas.yaml.
+func releaseNodeWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"web/package.json": &fstest.MapFile{Data: []byte(`{
+  "name": "@org/web",
+  "version": "1.0.0"
+}
+`)},
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("version: 1.0.0\n")},
+	}
+}
+
+func TestReleaseWriteBumpsNodePackageJSON(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	got, ok := rec.writes["web/package.json"]
+	if !ok {
+		t.Fatalf("web/package.json was not written; writes=%v", rec.writes)
+	}
+	if !strings.Contains(got, `"version": "1.1.0"`) {
+		t.Errorf("package.json version not bumped to 1.1.0:\n%s", got)
+	}
+}
+
 func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
