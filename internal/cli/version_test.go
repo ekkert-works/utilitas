@@ -22,6 +22,28 @@ func TestVersionLogsSummary(t *testing.T) {
 	}
 }
 
+func TestVersionWriteBumpsNodePackageJSON(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+	writes := map[string]string{}
+	writeConfig := func(path, content string) error {
+		writes[path] = content
+		return nil
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, releaseNodeWorkspace(), commits, &out, false, false, writeConfig); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	got, ok := writes["web/package.json"]
+	if !ok {
+		t.Fatalf("web/package.json was not written; writes=%v", writes)
+	}
+	if !strings.Contains(got, `"version": "1.1.0"`) {
+		t.Errorf("package.json version not bumped to 1.1.0:\n%s", got)
+	}
+}
+
 func versionWorkspace() fstest.MapFS {
 	return fstest.MapFS{
 		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
