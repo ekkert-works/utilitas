@@ -52,6 +52,11 @@ func validateConfig(path, dir string, cfg config) error {
 			Err:  errors.New("global_dependencies is only valid in the workspace-root utilitas.yaml"),
 		}
 	}
+	for _, dependency := range cfg.DependsOn {
+		if strings.TrimSpace(dependency) == "" {
+			return &ConfigError{Path: path, Err: errors.New("depends_on entry must not be empty")}
+		}
+	}
 	return nil
 }
 

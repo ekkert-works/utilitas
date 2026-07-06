@@ -69,3 +69,26 @@ func TestGlobalDependenciesInNonRootConfigIsRejected(t *testing.T) {
 		t.Errorf("error %q should explain global_dependencies is root-only", err)
 	}
 }
+
+func TestBlankDependsOnEntryIsRejected(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\ndepends_on:\n  - \"\"\n")},
+	}
+
+	_, err := project.Discover(fsys)
+	if err == nil {
+		t.Fatal("Discover() = nil error, want a ConfigError for a blank depends_on entry")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "services/api/utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
+	}
+	if !strings.Contains(err.Error(), "depends_on") {
+		t.Errorf("error %q should mention depends_on", err)
+	}
+}
