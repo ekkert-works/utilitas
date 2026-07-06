@@ -35,3 +35,21 @@ func TestResolveChangeSourceSelectsSingleSource(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveChangeSourceRejectsMultipleSelectors(t *testing.T) {
+	cases := []struct {
+		name  string
+		flags changeSourceFlags
+	}{
+		{"files and staged", changeSourceFlags{files: []string{"a.go"}, staged: true}},
+		{"committed and staged", changeSourceFlags{committed: true, staged: true}},
+		{"staged and uncommitted", changeSourceFlags{staged: true, uncommitted: true}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := resolveChangeSource(c.flags); err == nil {
+				t.Errorf("resolveChangeSource(%s) = nil error, want an error", c.name)
+			}
+		})
+	}
+}
