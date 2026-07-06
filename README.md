@@ -181,8 +181,10 @@ example.com/api  patch  2.1.0    2.1.1
 example.com/db   patch  1.4.0    1.4.1
 ```
 
-Projects with no effective bump are omitted. `--base` and `--since` select the
-commit range.
+Projects with no effective bump are omitted. By default the range runs from the
+most recent release tag reachable from HEAD to HEAD, or spans the full history
+when the repository has no tags, so running on the base branch reports the release
+the current commits imply. `--since` and `--base` override the range.
 
 By default the command only prints the plan. Pass `--write` to persist each
 released project's `NEXT` version back into its `utilitas.yaml`, updating the
@@ -214,8 +216,9 @@ A breaking commit also appears under its type section; its Breaking Changes entr
 the footer text, or the commit description when it carries only the `!` marker. A
 commit's scope is shown inline (`**scope:** description`). A project released only
 because a dependency was bumped gets a dependency-updates note. Non-conventional commits
-(such as merge commits) are skipped, and only released projects get a file. `--base` and
-`--since` select the commit range.
+(such as merge commits) are skipped, and only released projects get a file. Like
+`version`, the range defaults to the commits since the most recent release tag, or
+the full history when the repository has no tags. `--since` and `--base` override it.
 
 ### tag
 
@@ -234,7 +237,9 @@ created example.com/api@1.1.0
 
 Tags are created locally only; pushing them is left to you. A name that already
 exists is an error rather than being overwritten. Projects with no effective bump
-get no tag. `--base` and `--since` select the commit range.
+get no tag. Like `version`, the range defaults to the commits since the most recent
+release tag, or the full history when the repository has no tags. `--since` and
+`--base` override it.
 
 ### owners
 
@@ -420,3 +425,8 @@ This is a proof of concept. Known boundaries:
   A `**` in the middle of a pattern matches a single path segment rather than any
   number of them.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
+- The release commands (`version`, `tag`, `changelog`) compute the range from the single
+  most recent tag reachable from HEAD. In a repository with several projects released on
+  independent cadences, a project released before that tag has its earlier commits omitted
+  and is under-bumped. See [ADR 0012](docs/adr/0012-release-commands-compare-against-the-last-tag.md)
+  and issue #43.
