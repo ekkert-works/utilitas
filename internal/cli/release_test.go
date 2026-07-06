@@ -147,6 +147,49 @@ func TestReleaseWriteTagsEachReleasedProjectAfterTheCommit(t *testing.T) {
 	}
 }
 
+func TestReleaseCommitSubjectForSingleProject(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if rec.commitMsg != "chore(release): example.com/api@1.1.0" {
+		t.Errorf("commit message = %q, want the single release as the subject", rec.commitMsg)
+	}
+}
+
+func TestReleaseCommitSubjectAndBodyForMultipleProjects(t *testing.T) {
+	fsys := fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("version: 1.0.0\n")},
+		"db/go.mod":         &fstest.MapFile{Data: []byte("module example.com/db\n")},
+		"db/utilitas.yaml":  &fstest.MapFile{Data: []byte("version: 2.0.0\n")},
+	}
+	commits := []version.Commit{
+		{Subject: "feat: api thing", Files: []string{"api/main.go"}},
+		{Subject: "feat: db thing", Files: []string{"db/main.go"}},
+	}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, fsys, commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	subject := strings.SplitN(rec.commitMsg, "\n", 2)[0]
+	if subject != "chore(release): release 2 projects" {
+		t.Errorf("commit subject = %q, want a count summary", subject)
+	}
+	for _, want := range []string{"example.com/api@1.1.0", "example.com/db@2.1.0"} {
+		if !strings.Contains(rec.commitMsg, want) {
+			t.Errorf("commit body missing %q\n%s", want, rec.commitMsg)
+		}
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
