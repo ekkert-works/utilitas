@@ -1,0 +1,33 @@
+package project_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/ekkert/utilitas/internal/project"
+)
+
+func TestUnknownKeyInProjectConfigIsRejected(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\ntask:\n  build: go build\n")},
+	}
+
+	_, err := project.Discover(fsys)
+	if err == nil {
+		t.Fatal("Discover() = nil error, want a ConfigError for the unknown key")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "services/api/utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
+	}
+	if !strings.Contains(err.Error(), `unknown field "task"`) {
+		t.Errorf("error %q should name the unknown field", err)
+	}
+}
