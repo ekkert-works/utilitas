@@ -14,10 +14,10 @@ type changeSource int
 
 const (
 	sourceBranch      changeSource = iota // default: merge-base(base)..working-tree
-	sourceCommitted                        // merge-base(base)..HEAD
-	sourceStaged                           // index vs HEAD
-	sourceUncommitted                      // working tree vs HEAD
-	sourceFiles                            // caller-supplied list, no git
+	sourceCommitted                       // merge-base(base)..HEAD
+	sourceStaged                          // index vs HEAD
+	sourceUncommitted                     // working tree vs HEAD
+	sourceFiles                           // caller-supplied list, no git
 )
 
 // changeSourceFlags are the raw command flags that select the changed-file

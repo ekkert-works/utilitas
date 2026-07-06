@@ -117,7 +117,7 @@ func TestAffectedCommandScopesToStagedChanges(t *testing.T) {
 	commitAll(t, dir, "init projects")
 
 	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
-	runGit(t, dir, "add", "alpha/service.go")             // staged
+	runGit(t, dir, "add", "alpha/service.go")                  // staged
 	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // unstaged
 
 	out := runAffectedCommand(t, dir, "--staged", "--include-unconfigured")
