@@ -64,6 +64,10 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 		return writeVersionText(out, entries)
 	}
 
+	if err := ensureTagsAbsent(version.Tags(entries), effects.TagExists); err != nil {
+		return err
+	}
+
 	var staged []string
 	record := func(rel, content string) error {
 		staged = append(staged, rel)
@@ -104,6 +108,22 @@ func releaseCommitMessage(entries []version.PlanEntry) string {
 		lines = append(lines, "- "+t.Name)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// ensureTagsAbsent fails if any target tag already exists, the pre-flight that
+// keeps a release all-or-nothing: it aborts before the first write rather than
+// leaving files written and committed when a later tag would collide.
+func ensureTagsAbsent(tags []version.Tag, tagExists func(name string) (bool, error)) error {
+	for _, tag := range tags {
+		exists, err := tagExists(tag.Name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return fmt.Errorf("tag %s already exists", tag.Name)
+		}
+	}
+	return nil
 }
 
 // persistChangelogs prepends a release section to each released project's
