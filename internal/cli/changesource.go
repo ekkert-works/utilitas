@@ -2,6 +2,8 @@ package cli
 
 import (
 	"errors"
+	"io"
+	"strings"
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 )
@@ -66,18 +68,51 @@ func hasBaseFlag(f changeSourceFlags) bool {
 // changedFiles resolves the changed-file source from the flags and returns the
 // changed files for it. It is the shared edge wiring behind the affected and run
 // commands, mirroring releaseCommits for the release commands.
-func changedFiles(root string, f changeSourceFlags) ([]string, error) {
+func changedFiles(root string, f changeSourceFlags, stdin io.Reader) ([]string, error) {
 	source, err := resolveChangeSource(f)
 	if err != nil {
 		return nil, err
 	}
 	switch source {
 	case sourceFiles:
-		return f.files, nil
+		return expandFileList(f.files, stdin)
 	default:
 		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
 		return git.ChangedFiles(root, ref, f.to)
 	}
+}
+
+// expandFileList returns the supplied file paths, replacing a "-" entry with the
+// newline-separated paths read from stdin so callers can pipe a diff in.
+func expandFileList(files []string, stdin io.Reader) ([]string, error) {
+	var result []string
+	for _, file := range files {
+		if file != "-" {
+			result = append(result, file)
+			continue
+		}
+		fromStdin, err := readLines(stdin)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, fromStdin...)
+	}
+	return result, nil
+}
+
+// readLines reads r and returns its non-empty, trimmed lines.
+func readLines(r io.Reader) ([]string, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	return lines, nil
 }
 
 // selectorCount reports how many alternative changed-file sources the flags
