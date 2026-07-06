@@ -253,6 +253,26 @@ func TestReleaseAbortsWhenTargetTagExists(t *testing.T) {
 	}
 }
 
+func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionMixedWorkspace(), commits, &out, true, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if _, ok := rec.writes["web/utilitas.yaml"]; ok {
+		t.Errorf("release must not create a utilitas.yaml for the unconfigured web; writes=%v", rec.writes)
+	}
+	if _, ok := rec.writes["web/CHANGELOG.md"]; !ok {
+		t.Errorf("the released unconfigured web should still get a changelog; writes=%v", rec.writes)
+	}
+	if !slices.Contains(rec.tags, "@org/web@0.1.0") {
+		t.Errorf("the released unconfigured web should still be tagged; tags=%v", rec.tags)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
