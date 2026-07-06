@@ -42,7 +42,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
-	listCmd.Flags().BoolVar(&listAll, "all", false, "include projects without a utilitas.yaml")
+	listCmd.Flags().BoolVar(&listAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 
 	var (
 		graphJSON bool
@@ -56,7 +56,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
-	graphCmd.Flags().BoolVar(&graphAll, "all", false, "include projects without a utilitas.yaml")
+	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 
 	var (
 		affectedJSON      bool
@@ -81,7 +81,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	affectedCmd.Flags().BoolVar(&affectedJSON, "json", false, "emit JSON")
-	affectedCmd.Flags().BoolVar(&affectedAll, "all", false, "include projects without a utilitas.yaml")
+	affectedCmd.Flags().BoolVar(&affectedAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	affectedCmd.Flags().StringSliceVar(&affectedFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
 	affectedCmd.Flags().StringVar(&base, "base", "", "base branch to compare against (default: the repository's main or master)")
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
@@ -118,7 +118,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
-	runCmd.Flags().BoolVar(&runAll, "all", false, "include projects without a utilitas.yaml")
+	runCmd.Flags().BoolVar(&runAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	runCmd.Flags().StringSliceVar(&runFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
 	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	runCmd.Flags().StringVar(&runSince, "since", "", "compare against this ref instead of the base branch")
@@ -154,7 +154,7 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
-	versionCmd.Flags().BoolVar(&versionAll, "all", false, "include projects without a utilitas.yaml")
+	versionCmd.Flags().BoolVar(&versionAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	versionCmd.Flags().BoolVar(&versionWrite, "write", false, "write the computed version back to each released project's utilitas.yaml")
 	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	versionCmd.Flags().StringVar(&versionSince, "since", "", "compare against this ref instead of the base branch")
@@ -175,7 +175,7 @@ func NewRootCommand() *cobra.Command {
 			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll)
 		},
 	}
-	changelogCmd.Flags().BoolVar(&changelogAll, "all", false, "include projects without a utilitas.yaml")
+	changelogCmd.Flags().BoolVar(&changelogAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	changelogCmd.Flags().StringVar(&changelogSince, "since", "", "compare against this ref instead of the base branch")
 
@@ -196,7 +196,7 @@ func NewRootCommand() *cobra.Command {
 			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll)
 		},
 	}
-	tagCmd.Flags().BoolVar(&tagAll, "all", false, "include projects without a utilitas.yaml")
+	tagCmd.Flags().BoolVar(&tagAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	tagCmd.Flags().StringVar(&tagBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 	tagCmd.Flags().StringVar(&tagSince, "since", "", "compare against this ref instead of the base branch")
 
