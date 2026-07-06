@@ -257,6 +257,28 @@ utilitas owners services/api/main.go
 services/api/main.go	@org/backend
 ```
 
+### validate
+
+Checks the workspace configuration: every `utilitas.yaml` is parsed strictly and
+the dependency graph they form is built. On success it prints a one-line summary;
+otherwise it reports the first problem and exits non-zero.
+
+```sh
+utilitas validate
+```
+
+```
+utilitas.yaml valid: 3 project(s)
+```
+
+An unknown or misspelled key, a `global_dependencies` outside the workspace root, a
+blank or unresolvable `depends_on`, or a dependency cycle is reported with the file
+that caused it:
+
+```
+Error: services/api/utilitas.yaml: line 2: unknown field "task"
+```
+
 ## Project configuration
 
 Projects are auto-detected by convention from native manifests:
@@ -285,6 +307,12 @@ tasks:                          # the project's complete task set (replaces the 
 All fields are optional. A project with no `utilitas.yaml` is still discovered and
 uses its manifest identity and the default tasks for its language, but it is not
 managed by default; see [Opt-in projects](#opt-in-projects).
+
+`utilitas.yaml` is parsed strictly: an unknown or misspelled key is an error rather
+than a silently ignored field, so a typo fails loudly instead of changing nothing.
+`global_dependencies` is a workspace-level key and belongs only in the root file;
+it is rejected in a project's config. Run [`utilitas validate`](#validate) to check
+every config across the workspace at once.
 
 ### Opt-in projects
 
