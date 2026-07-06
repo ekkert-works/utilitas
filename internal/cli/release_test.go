@@ -273,6 +273,23 @@ func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
 	}
 }
 
+func TestReleaseWriteReportsActionsToStdout(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"wrote api/utilitas.yaml", "wrote api/CHANGELOG.md", "committed chore(release): example.com/api@1.1.0", "created example.com/api@1.1.0"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("apply output should report %q\n%s", want, text)
+		}
+	}
+}
+
 func TestReleaseLogsSummary(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
