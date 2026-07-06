@@ -93,6 +93,38 @@ func TestReleaseWriteBumpsNodePackageJSON(t *testing.T) {
 	}
 }
 
+func TestReleaseWriteStagesNodePackageJSON(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	want := []string{"web/utilitas.yaml", "web/package.json", "web/CHANGELOG.md"}
+	if !slices.Equal(rec.commitFiles, want) {
+		t.Errorf("staged files = %v, want the bumped package.json staged too %v", rec.commitFiles, want)
+	}
+}
+
+func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "web/package.json") {
+		t.Errorf("preview should list the package.json it would write\n%s", out.String())
+	}
+	if rec.touched() {
+		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
+	}
+}
+
 func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
