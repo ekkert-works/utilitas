@@ -42,6 +42,33 @@ func TestCreateTagFailsWhenTagExists(t *testing.T) {
 	}
 }
 
+func TestTagExistsReportsPresence(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "a.txt", "1")
+	gitCommit(t, dir, "init")
+
+	exists, err := git.TagExists(dir, "api@1.1.0")
+	if err != nil {
+		t.Fatalf("TagExists before create: %v", err)
+	}
+	if exists {
+		t.Fatal("TagExists = true before the tag is created, want false")
+	}
+
+	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+
+	exists, err = git.TagExists(dir, "api@1.1.0")
+	if err != nil {
+		t.Fatalf("TagExists after create: %v", err)
+	}
+	if !exists {
+		t.Fatal("TagExists = false after the tag is created, want true")
+	}
+}
+
 func gitOut(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
