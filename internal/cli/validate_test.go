@@ -2,11 +2,13 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 func TestRunValidateReportsSuccessForValidWorkspace(t *testing.T) {
@@ -22,5 +24,27 @@ func TestRunValidateReportsSuccessForValidWorkspace(t *testing.T) {
 
 	if !strings.Contains(out.String(), "1") || !strings.Contains(strings.ToLower(out.String()), "valid") {
 		t.Errorf("RunValidate output = %q, want it to report 1 valid project", out.String())
+	}
+}
+
+func TestRunValidateRejectsUnknownKeyInRootConfig(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml":     &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\nbogus: true\n")},
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunValidate(nil, fsys, &out)
+	if err == nil {
+		t.Fatal("RunValidate() = nil error, want a ConfigError for the unknown root key")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("RunValidate() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
 	}
 }
