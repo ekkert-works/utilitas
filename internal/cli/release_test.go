@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/version"
@@ -58,6 +59,50 @@ func (r *releaseRecorder) effects() cli.ReleaseEffects {
 
 func (r *releaseRecorder) touched() bool {
 	return len(r.writes) > 0 || len(r.tags) > 0 || r.committed || r.pushed
+}
+
+func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	got, ok := rec.writes["api/utilitas.yaml"]
+	if !ok {
+		t.Fatalf("api/utilitas.yaml was not written; writes=%v", rec.writes)
+	}
+	if !strings.Contains(got, "version: 1.1.0") {
+		t.Errorf("written utilitas.yaml missing the bumped version:\n%s", got)
+	}
+}
+
+func TestReleaseWritePrependsChangelogSection(t *testing.T) {
+	fsys := versionWorkspace()
+	fsys["api/CHANGELOG.md"] = &fstest.MapFile{Data: []byte("# Changelog\n\n## 1.0.0\n\n### Features\n- first release\n")}
+	commits := []version.Commit{{Subject: "feat: add health endpoint", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, fsys, commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	got, ok := rec.writes["api/CHANGELOG.md"]
+	if !ok {
+		t.Fatalf("api/CHANGELOG.md was not written; writes=%v", rec.writes)
+	}
+	if !strings.Contains(got, "## 1.1.0") || !strings.Contains(got, "- add health endpoint") {
+		t.Errorf("changelog missing the new release:\n%s", got)
+	}
+	if strings.Index(got, "## 1.1.0") > strings.Index(got, "## 1.0.0") {
+		t.Errorf("new release should sit above the old one:\n%s", got)
+	}
+	if strings.Count(got, "# Changelog") != 1 {
+		t.Errorf("changelog should keep a single title:\n%s", got)
+	}
 }
 
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
