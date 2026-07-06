@@ -43,6 +43,22 @@ func TestParseBumpHonorsHyphenatedBreakingChangeFooter(t *testing.T) {
 	}
 }
 
+func TestParseBumpIgnoresNonFooterBreakingMention(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"lowercase mention", "This is not a breaking change: promise."},
+		{"uppercase not at line start", "See the note here: BREAKING CHANGE: nope."},
+	}
+
+	for _, tc := range cases {
+		if got := version.ParseBump("feat: a change", tc.body); got != version.Minor {
+			t.Errorf("%s: ParseBump = %v, want Minor (no footer)", tc.name, got)
+		}
+	}
+}
+
 func TestIncrementBySemverBump(t *testing.T) {
 	cases := []struct {
 		current string
