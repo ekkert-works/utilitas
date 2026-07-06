@@ -107,10 +107,14 @@ every project affected.
 utilitas affected
 utilitas affected --base develop
 utilitas affected --since HEAD~3
+utilitas affected --base origin/main --to "$SHA"
 ```
 
 The comparison base is the merge-base with `--base` (default `main`). `--since`
-overrides the base with an explicit git ref.
+overrides the base with an explicit git ref. The tip defaults to the working tree,
+so committed branch changes and uncommitted edits both count. `--to` sets the tip
+to an explicit commit for a commit-to-commit diff, which lets CI compare two
+arbitrary commits such as `origin/main` and `$SHA` with no working tree involved.
 
 ### run
 
@@ -142,7 +146,7 @@ child processes they started, then reports the partial result.
 `--timeout` bounds how long each task may run, for example `--timeout 30s` or
 `--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
 default, `0`, disables the timeout).
-`--base` and `--since` work as they do for `affected`.
+`--base`, `--since`, and `--to` work as they do for `affected`.
 `--all` includes projects without a `utilitas.yaml`. By default the run manages
 only opted-in projects, so unconfigured directories (the workspace root, a Maven
 module, a dependency-only package) are neither hashed nor run. See
