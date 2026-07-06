@@ -190,6 +190,38 @@ func NewRootCommand() *cobra.Command {
 	tagCmd.Flags().BoolVar(&tagAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 	tagCmd.Flags().StringVar(&tagBase, "base", "", "base branch to compare against (default: the repository's main or master)")
 
+	var (
+		releaseAll   bool
+		releaseWrite bool
+		releasePush  bool
+		releaseBase  string
+	)
+	releaseCmd := &cobra.Command{
+		Use:   "release",
+		Short: "Release affected projects: bump versions, write changelogs, commit, and tag",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			commits, err := releaseCommits(root, releaseBase)
+			if err != nil {
+				return err
+			}
+			effects := ReleaseEffects{
+				WriteFile: func(rel, content string) error {
+					return os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(content), 0o644)
+				},
+				TagExists: func(name string) (bool, error) { return git.TagExists(root, name) },
+				CreateTag: func(name, message string) error { return git.CreateTag(root, name, message) },
+				Commit:    func(message string, files []string) error { return git.CommitFiles(root, message, files) },
+				Push:      func() error { return git.Push(root) },
+			}
+			logger := newLogger(cmd.ErrOrStderr(), logLevel)
+			return RunRelease(logger, os.DirFS(root), commits, cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, effects)
+		},
+	}
+	releaseCmd.Flags().BoolVar(&releaseAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	releaseCmd.Flags().BoolVar(&releaseWrite, "write", false, "apply the release: write versions and changelogs, commit, and tag")
+	releaseCmd.Flags().BoolVar(&releasePush, "push", false, "push the release commit and tags to origin (requires --write)")
+	releaseCmd.Flags().StringVar(&releaseBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+
 	var ownersJSON bool
 	ownersCmd := &cobra.Command{
 		Use:   "owners <path>",
@@ -224,6 +256,6 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, ownersCmd, onboardingCmd, validateCmd)
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, ownersCmd, onboardingCmd, validateCmd)
 	return rootCmd
 }
