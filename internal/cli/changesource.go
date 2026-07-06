@@ -79,6 +79,8 @@ func changedFiles(root string, f changeSourceFlags, stdin io.Reader) ([]string, 
 	case sourceCommitted:
 		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
 		return git.ChangedFiles(root, ref, "HEAD")
+	case sourceStaged:
+		return git.StagedFiles(root)
 	default:
 		ref := baseRef(f.since, f.base, func() string { return git.DetectBaseBranch(root) })
 		return git.ChangedFiles(root, ref, f.to)

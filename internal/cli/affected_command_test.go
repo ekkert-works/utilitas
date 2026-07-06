@@ -107,6 +107,29 @@ func TestAffectedCommandScopesToCommittedChanges(t *testing.T) {
 	}
 }
 
+// TestAffectedCommandScopesToStagedChanges drives the affected command with
+// --staged, so only changes added to the index count. A project with a staged
+// change is affected; a project with an unstaged change is not.
+func TestAffectedCommandScopesToStagedChanges(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	runGit(t, dir, "add", "alpha/service.go")             // staged
+	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // unstaged
+
+	out := runAffectedCommand(t, dir, "--staged", "--all")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha with a staged change", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta with an unstaged change", out)
+	}
+}
+
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
