@@ -9,16 +9,25 @@ import (
 	"strings"
 )
 
-// ChangedFiles returns the files that differ between the merge-base of ref and
-// HEAD and the current working tree. ref is the base branch by default, or an
-// explicit --since reference. Paths are relative to the repository root.
-func ChangedFiles(repoDir, ref string) ([]string, error) {
-	// "diff --merge-base ref" computes the merge base of ref and HEAD internally
-	// and diffs it against the working tree, in one process rather than a
-	// separate merge-base call followed by a diff.
-	diff, err := run(repoDir, "diff", "--name-only", "--merge-base", ref)
+// ChangedFiles returns the files that differ between the merge-base of base and
+// the tip, and the tip. An empty head makes the tip the working tree, so
+// committed branch changes and uncommitted edits both count; an explicit head
+// makes the tip that commit, a pure commit-to-commit diff with no working tree.
+// base is the base branch by default, or an explicit --since reference. Paths
+// are relative to the repository root.
+func ChangedFiles(repoDir, base, head string) ([]string, error) {
+	// "diff --merge-base base [head]" computes the merge base internally and
+	// diffs it against head (or the working tree when head is empty), in one
+	// process rather than a separate merge-base call followed by a diff.
+	refs := []string{base}
+	if head != "" {
+		refs = append(refs, head)
+	}
+	args := append([]string{"diff", "--name-only", "--merge-base"}, refs...)
+
+	diff, err := run(repoDir, args...)
 	if err != nil {
-		return nil, fmt.Errorf("git diff --merge-base %s: %w", ref, err)
+		return nil, fmt.Errorf("git diff --merge-base %s: %w", strings.Join(refs, " "), err)
 	}
 	return nonEmptyLines(diff), nil
 }

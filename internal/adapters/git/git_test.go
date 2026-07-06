@@ -22,7 +22,7 @@ func TestChangedFilesBetweenBaseAndWorkingTree(t *testing.T) {
 	gitCommit(t, dir, "change a on the branch")
 	writeFile(t, dir, "b.txt", "2") // uncommitted working-tree change
 
-	files, err := git.ChangedFiles(dir, "main")
+	files, err := git.ChangedFiles(dir, "main", "")
 	if err != nil {
 		t.Fatalf("ChangedFiles: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestChangedFilesComparesAgainstMergeBaseNotBaseTip(t *testing.T) {
 	gitCommit(t, dir, "main-only change")
 	gitRun(t, dir, "checkout", "feature")
 
-	files, err := git.ChangedFiles(dir, "main")
+	files, err := git.ChangedFiles(dir, "main", "")
 	if err != nil {
 		t.Fatalf("ChangedFiles: %v", err)
 	}
@@ -61,6 +61,30 @@ func TestChangedFilesComparesAgainstMergeBaseNotBaseTip(t *testing.T) {
 	}
 	if slices.Contains(files, "onmain.txt") {
 		t.Errorf("ChangedFiles = %v, must not contain the base's divergent commit onmain.txt", files)
+	}
+}
+
+func TestChangedFilesBetweenTwoCommits(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "seed.txt", "1")
+	gitCommit(t, dir, "init")
+
+	gitRun(t, dir, "checkout", "-b", "feature")
+	writeFile(t, dir, "feature.txt", "1")
+	gitCommit(t, dir, "feature change")
+
+	// Back on main so HEAD is not the feature tip; the head argument must drive
+	// the diff, not the checked-out branch.
+	gitRun(t, dir, "checkout", "main")
+
+	files, err := git.ChangedFiles(dir, "main", "feature")
+	if err != nil {
+		t.Fatalf("ChangedFiles: %v", err)
+	}
+
+	if !slices.Contains(files, "feature.txt") {
+		t.Errorf("ChangedFiles = %v, want it to contain feature.txt", files)
 	}
 }
 
