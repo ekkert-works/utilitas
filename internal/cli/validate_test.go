@@ -48,3 +48,19 @@ func TestRunValidateRejectsUnknownKeyInRootConfig(t *testing.T) {
 		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
 	}
 }
+
+func TestRunValidateSurfacesUnknownDependsOnTarget(t *testing.T) {
+	fsys := fstest.MapFS{
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\ndepends_on:\n  - typo-service\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunValidate(nil, fsys, &out)
+	if err == nil {
+		t.Fatal("RunValidate() = nil error, want an error for the unknown depends_on target")
+	}
+	if !strings.Contains(err.Error(), "typo-service") {
+		t.Errorf("error %q should name the unknown dependency", err)
+	}
+}
