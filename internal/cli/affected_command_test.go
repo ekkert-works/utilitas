@@ -1,0 +1,49 @@
+package cli_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/ekkert/utilitas/internal/cli"
+)
+
+// TestAffectedCommandComparesTwoCommitsWithTo drives the affected command end to
+// end with --to, so the tip is an explicit commit rather than the working tree.
+// The project changed in the commit range is affected; a project changed only in
+// the working tree is not.
+func TestAffectedCommandComparesTwoCommitsWithTo(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	runGit(t, dir, "checkout", "-b", "feature")
+	writeRepoFile(t, dir, "alpha/service.go", "package alpha\n")
+	commitAll(t, dir, "feat: change alpha on the branch")
+
+	runGit(t, dir, "checkout", "main")
+	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // uncommitted working-tree change
+
+	out := runAffectedCommand(t, dir, "--to", "feature", "--all")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want example.com/alpha changed in the commit range", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("affected output = %q, must exclude example.com/beta changed only in the working tree", out)
+	}
+}
+
+func runAffectedCommand(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs(append([]string{"affected", "--root", dir}, args...))
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
+	}
+	return stdout.String()
+}

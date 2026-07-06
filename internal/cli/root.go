@@ -63,13 +63,14 @@ func NewRootCommand() *cobra.Command {
 		affectedAll  bool
 		base         string
 		since        string
+		to           string
 	)
 	affectedCmd := &cobra.Command{
 		Use:   "affected",
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ref := baseRef(since, base, func() string { return git.DetectBaseBranch(root) })
-			changed, err := git.ChangedFiles(root, ref, "")
+			changed, err := git.ChangedFiles(root, ref, to)
 			if err != nil {
 				return err
 			}
@@ -80,6 +81,7 @@ func NewRootCommand() *cobra.Command {
 	affectedCmd.Flags().BoolVar(&affectedAll, "all", false, "include projects without a utilitas.yaml")
 	affectedCmd.Flags().StringVar(&base, "base", "", "base branch to compare against (default: the repository's main or master)")
 	affectedCmd.Flags().StringVar(&since, "since", "", "compare against this ref instead of the base branch")
+	affectedCmd.Flags().StringVar(&to, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
 
 	var (
 		runJSON    bool
