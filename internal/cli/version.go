@@ -11,11 +11,16 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
 // configFile is the per-project config the version write-back rewrites.
 const configFile = "utilitas.yaml"
+
+// packageJSONFile is the Node manifest whose version is kept in step with the
+// config so npm publishes the released version.
+const packageJSONFile = "package.json"
 
 // RunVersion writes the version plan implied by the given commits for the managed
 // projects to out. By default only opted-in projects are managed; includeAll
@@ -61,22 +66,50 @@ func persistVersions(logger *slog.Logger, fsys fs.FS, entries []version.PlanEntr
 		if !e.Project.Configured {
 			continue
 		}
-		rel := path.Join(e.Project.Root, configFile)
-		existing, err := fs.ReadFile(fsys, rel)
-		if err != nil {
+		if err := writeConfigVersion(fsys, e, writeConfig); err != nil {
 			return err
 		}
-		updated, err := version.SetVersion(string(existing), e.Next)
-		if err != nil {
-			return err
+		written++
+
+		if e.Project.Language != project.Node {
+			continue
 		}
-		if err := writeConfig(rel, updated); err != nil {
+		if err := writeManifestVersion(fsys, e, writeConfig); err != nil {
 			return err
 		}
 		written++
 	}
 	logger.Info("wrote versions", "files", written, "durationMs", time.Since(start).Milliseconds())
 	return nil
+}
+
+// writeConfigVersion rewrites a project's utilitas.yaml with its Next version.
+func writeConfigVersion(fsys fs.FS, e version.PlanEntry, writeConfig func(path, content string) error) error {
+	rel := path.Join(e.Project.Root, configFile)
+	existing, err := fs.ReadFile(fsys, rel)
+	if err != nil {
+		return err
+	}
+	updated, err := version.SetVersion(string(existing), e.Next)
+	if err != nil {
+		return err
+	}
+	return writeConfig(rel, updated)
+}
+
+// writeManifestVersion rewrites a Node project's package.json with its Next
+// version, so the version npm publishes stays in step with the config.
+func writeManifestVersion(fsys fs.FS, e version.PlanEntry, writeConfig func(path, content string) error) error {
+	rel := path.Join(e.Project.Root, packageJSONFile)
+	existing, err := fs.ReadFile(fsys, rel)
+	if err != nil {
+		return err
+	}
+	updated, err := version.SetPackageJSONVersion(string(existing), e.Next)
+	if err != nil {
+		return err
+	}
+	return writeConfig(rel, updated)
 }
 
 func writeVersionText(out io.Writer, entries []version.PlanEntry) error {
