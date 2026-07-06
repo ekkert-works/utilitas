@@ -79,6 +79,28 @@ func TestVersionCommandPrintsPlan(t *testing.T) {
 	}
 }
 
+func TestVersionCommandHonorsBreakingChangeFooter(t *testing.T) {
+	commits := []version.Commit{
+		{
+			Subject: "feat: paginate lists",
+			Body:    "BREAKING CHANGE: list endpoints now require a cursor.",
+			Files:   []string{"api/main.go"},
+		},
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, versionWorkspace(), commits, &out, false, false, nil); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"2.0.0", "major"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("a breaking footer should bump major; output missing %q\n%s", want, text)
+		}
+	}
+}
+
 func TestVersionCommandJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
