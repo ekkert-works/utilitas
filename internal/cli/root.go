@@ -69,7 +69,7 @@ func NewRootCommand() *cobra.Command {
 		Short: "List projects affected by changes since the base branch",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ref := baseRef(since, base, func() string { return git.DetectBaseBranch(root) })
-			changed, err := git.ChangedFiles(root, ref)
+			changed, err := git.ChangedFiles(root, ref, "")
 			if err != nil {
 				return err
 			}
@@ -95,7 +95,7 @@ func NewRootCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref := baseRef(runSince, runBase, func() string { return git.DetectBaseBranch(root) })
-			changed, err := git.ChangedFiles(root, ref)
+			changed, err := git.ChangedFiles(root, ref, "")
 			if err != nil {
 				return err
 			}
