@@ -53,3 +53,33 @@ func TestResolveChangeSourceRejectsMultipleSelectors(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveChangeSourceValidatesBaseFlagCompatibility(t *testing.T) {
+	cases := []struct {
+		name    string
+		flags   changeSourceFlags
+		wantErr bool
+	}{
+		{"files with base", changeSourceFlags{files: []string{"a.go"}, base: "develop"}, true},
+		{"files with since", changeSourceFlags{files: []string{"a.go"}, since: "HEAD~1"}, true},
+		{"files with to", changeSourceFlags{files: []string{"a.go"}, to: "HEAD"}, true},
+		{"staged with base", changeSourceFlags{staged: true, base: "develop"}, true},
+		{"staged with to", changeSourceFlags{staged: true, to: "HEAD"}, true},
+		{"uncommitted with since", changeSourceFlags{uncommitted: true, since: "HEAD~1"}, true},
+		{"committed with to", changeSourceFlags{committed: true, to: "HEAD"}, true},
+		{"committed with base", changeSourceFlags{committed: true, base: "develop"}, false},
+		{"committed with since", changeSourceFlags{committed: true, since: "HEAD~3"}, false},
+		{"branch with base and to", changeSourceFlags{base: "develop", to: "HEAD"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := resolveChangeSource(c.flags)
+			if c.wantErr && err == nil {
+				t.Errorf("resolveChangeSource(%s) = nil error, want an error", c.name)
+			}
+			if !c.wantErr && err != nil {
+				t.Errorf("resolveChangeSource(%s) = %v, want no error", c.name, err)
+			}
+		})
+	}
+}

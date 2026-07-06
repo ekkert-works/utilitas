@@ -31,15 +31,32 @@ func resolveChangeSource(f changeSourceFlags) (changeSource, error) {
 	}
 	switch {
 	case len(f.files) > 0:
+		if hasBaseFlag(f) {
+			return 0, errors.New("--files supplies its own list and cannot be combined with --base, --since, or --to")
+		}
 		return sourceFiles, nil
 	case f.staged:
+		if hasBaseFlag(f) {
+			return 0, errors.New("--staged diffs the index against HEAD and cannot be combined with --base, --since, or --to")
+		}
 		return sourceStaged, nil
 	case f.uncommitted:
+		if hasBaseFlag(f) {
+			return 0, errors.New("--uncommitted diffs the working tree against HEAD and cannot be combined with --base, --since, or --to")
+		}
 		return sourceUncommitted, nil
 	case f.committed:
+		if f.to != "" {
+			return 0, errors.New("--committed compares up to HEAD and cannot be combined with --to")
+		}
 		return sourceCommitted, nil
 	}
 	return sourceBranch, nil
+}
+
+// hasBaseFlag reports whether any of the base-relative range flags is set.
+func hasBaseFlag(f changeSourceFlags) bool {
+	return f.base != "" || f.since != "" || f.to != ""
 }
 
 // selectorCount reports how many alternative changed-file sources the flags
