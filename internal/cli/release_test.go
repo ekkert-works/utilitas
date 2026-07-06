@@ -1,0 +1,81 @@
+package cli_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/ekkert/utilitas/internal/cli"
+	"github.com/ekkert/utilitas/internal/version"
+)
+
+// releaseRecorder captures every side effect RunRelease attempts, so a test can
+// assert both what was written and the order the effects ran in.
+type releaseRecorder struct {
+	writes      map[string]string
+	tags        []string
+	existing    map[string]bool
+	commitMsg   string
+	commitFiles []string
+	committed   bool
+	pushed      bool
+	order       []string
+}
+
+func newReleaseRecorder() *releaseRecorder {
+	return &releaseRecorder{writes: map[string]string{}, existing: map[string]bool{}}
+}
+
+func (r *releaseRecorder) effects() cli.ReleaseEffects {
+	return cli.ReleaseEffects{
+		WriteFile: func(path, content string) error {
+			r.writes[path] = content
+			r.order = append(r.order, "write:"+path)
+			return nil
+		},
+		TagExists: func(name string) (bool, error) {
+			return r.existing[name], nil
+		},
+		CreateTag: func(name, _ string) error {
+			r.tags = append(r.tags, name)
+			r.order = append(r.order, "tag:"+name)
+			return nil
+		},
+		Commit: func(message string, files []string) error {
+			r.commitMsg = message
+			r.commitFiles = files
+			r.committed = true
+			r.order = append(r.order, "commit")
+			return nil
+		},
+		Push: func() error {
+			r.pushed = true
+			r.order = append(r.order, "push")
+			return nil
+		},
+	}
+}
+
+func (r *releaseRecorder) touched() bool {
+	return len(r.writes) > 0 || len(r.tags) > 0 || r.committed || r.pushed
+}
+
+func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	text := out.String()
+	for _, want := range []string{"example.com/api", "1.0.0", "1.1.0", "minor"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("preview output missing %q\n%s", want, text)
+		}
+	}
+	if rec.touched() {
+		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
+	}
+}
