@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"io/fs"
 	"log/slog"
+	"path"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -30,6 +34,9 @@ type ReleaseEffects struct {
 // changes nothing; write applies it (version write-back, changelogs, one release
 // commit, then a tag per released project) and push publishes the result.
 func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, includeAll, write, push bool, effects ReleaseEffects) error {
+	logger = loggerOrDiscard(logger)
+	start := time.Now()
+
 	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
@@ -43,5 +50,43 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 		return err
 	}
 
-	return writeVersionText(out, entries)
+	if !write {
+		return writeVersionText(out, entries)
+	}
+
+	if err := persistVersions(logger, fsys, entries, effects.WriteFile, start); err != nil {
+		return err
+	}
+	return persistChangelogs(fsys, projects, entries, commits, effects.WriteFile)
+}
+
+// persistChangelogs prepends a release section to each released project's
+// CHANGELOG.md, reading any existing content through fsys and writing the merged
+// result through writeFile.
+func persistChangelogs(fsys fs.FS, projects []project.Project, entries []version.PlanEntry, commits []version.Commit, writeFile func(path, content string) error) error {
+	for _, c := range version.Changelog(projects, entries, commits) {
+		rel := path.Join(c.Project.Root, changelogFile)
+		existing, err := readChangelog(fsys, rel)
+		if err != nil {
+			return err
+		}
+		merged := version.MergeIntoChangelog(existing, c.Section)
+		if err := writeFile(rel, merged); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readChangelog returns the current CHANGELOG.md content, or the empty string
+// when the project has none yet.
+func readChangelog(fsys fs.FS, rel string) (string, error) {
+	data, err := fs.ReadFile(fsys, rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
