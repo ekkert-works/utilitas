@@ -25,7 +25,7 @@ func TestAffectedCommandComparesTwoCommitsWithTo(t *testing.T) {
 	runGit(t, dir, "checkout", "main")
 	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // uncommitted working-tree change
 
-	out := runAffectedCommand(t, dir, "--to", "feature", "--all")
+	out := runAffectedCommand(t, dir, "--to", "feature", "--include-unconfigured")
 
 	if !strings.Contains(out, "example.com/alpha") {
 		t.Errorf("affected output = %q, want example.com/alpha changed in the commit range", out)
@@ -45,7 +45,7 @@ func TestAffectedCommandUsesExplicitFileList(t *testing.T) {
 	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
 	commitAll(t, dir, "init projects")
 
-	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--all")
+	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--include-unconfigured")
 
 	if !strings.Contains(out, "example.com/alpha") {
 		t.Errorf("affected output = %q, want example.com/alpha from the supplied file list", out)
@@ -68,7 +68,7 @@ func TestAffectedCommandReadsFileListFromStdin(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetIn(strings.NewReader("alpha/service.go\n"))
-	cmd.SetArgs([]string{"affected", "--root", dir, "--files", "-", "--all"})
+	cmd.SetArgs([]string{"affected", "--root", dir, "--files", "-", "--include-unconfigured"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
 	}
@@ -97,7 +97,7 @@ func TestAffectedCommandScopesToCommittedChanges(t *testing.T) {
 	commitAll(t, dir, "feat: change alpha on the branch")
 	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // uncommitted working-tree change
 
-	out := runAffectedCommand(t, dir, "--committed", "--all")
+	out := runAffectedCommand(t, dir, "--committed", "--include-unconfigured")
 
 	if !strings.Contains(out, "example.com/alpha") {
 		t.Errorf("affected output = %q, want example.com/alpha committed on the branch", out)
@@ -120,7 +120,7 @@ func TestAffectedCommandScopesToStagedChanges(t *testing.T) {
 	runGit(t, dir, "add", "alpha/service.go")             // staged
 	writeRepoFile(t, dir, "beta/service.go", "package beta\n") // unstaged
 
-	out := runAffectedCommand(t, dir, "--staged", "--all")
+	out := runAffectedCommand(t, dir, "--staged", "--include-unconfigured")
 
 	if !strings.Contains(out, "example.com/alpha") {
 		t.Errorf("affected output = %q, want example.com/alpha with a staged change", out)
@@ -146,7 +146,7 @@ func TestAffectedCommandScopesToUncommittedChanges(t *testing.T) {
 
 	writeRepoFile(t, dir, "alpha/service.go", "package alpha // edited\n") // uncommitted modification
 
-	out := runAffectedCommand(t, dir, "--uncommitted", "--all")
+	out := runAffectedCommand(t, dir, "--uncommitted", "--include-unconfigured")
 
 	if !strings.Contains(out, "example.com/alpha") {
 		t.Errorf("affected output = %q, want example.com/alpha with an uncommitted change", out)
@@ -185,4 +185,35 @@ func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
 	}
 	return stdout.String()
+}
+
+// TestAffectedCommandIncludeUnconfiguredShowsUnconfiguredProject confirms the
+// renamed flag includes projects without a utilitas.yaml.
+func TestAffectedCommandIncludeUnconfiguredShowsUnconfiguredProject(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--include-unconfigured")
+
+	if !strings.Contains(out, "example.com/alpha") {
+		t.Errorf("affected output = %q, want unconfigured example.com/alpha under --include-unconfigured", out)
+	}
+}
+
+// TestAffectedCommandRejectsRenamedAllFlag confirms the old --all name is gone
+// after the rename to --include-unconfigured.
+func TestAffectedCommandRejectsRenamedAllFlag(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	commitAll(t, dir, "init projects")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"affected", "--root", dir, "--all"})
+	if err := cmd.Execute(); err == nil {
+		t.Error("affected --all = nil error, want an unknown-flag error after the rename")
+	}
 }
