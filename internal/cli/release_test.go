@@ -190,6 +190,23 @@ func TestReleaseCommitSubjectAndBodyForMultipleProjects(t *testing.T) {
 	}
 }
 
+func TestReleasePushPublishesAfterTagging(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, true, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !rec.pushed {
+		t.Fatal("--push must publish the release")
+	}
+	if rec.order[len(rec.order)-1] != "push" {
+		t.Errorf("push must run last, order = %v", rec.order)
+	}
+}
+
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
