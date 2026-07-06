@@ -97,6 +97,31 @@ func TestCommitsBodyEmptyWhenSubjectOnly(t *testing.T) {
 	}
 }
 
+func TestCommitsFullHistoryWhenRefEmpty(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "a.go", "1")
+	gitCommit(t, dir, "feat: add a")
+	writeFile(t, dir, "b.go", "1")
+	gitCommit(t, dir, "fix: fix b")
+
+	commits, err := git.Commits(dir, "")
+	if err != nil {
+		t.Fatalf("Commits: %v", err)
+	}
+
+	subjects := make(map[string]bool)
+	for _, c := range commits {
+		subjects[c.Subject] = true
+	}
+	if len(commits) != 2 {
+		t.Fatalf("got %d commits, want 2 for the full history: %+v", len(commits), commits)
+	}
+	if !subjects["feat: add a"] || !subjects["fix: fix b"] {
+		t.Errorf("subjects = %v, want both feat: add a and fix: fix b", subjects)
+	}
+}
+
 func TestCommitsComparesAgainstMergeBaseNotBaseTip(t *testing.T) {
 	dir := t.TempDir()
 	gitInit(t, dir)
