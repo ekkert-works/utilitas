@@ -22,15 +22,21 @@ type Commit struct {
 }
 
 // Commits returns the commits between the merge-base of ref and HEAD and HEAD,
-// each with its subject line and the files it changed.
+// each with its subject line and the files it changed. An empty ref returns the
+// full history reachable from HEAD, which the release commands use for an initial
+// release when the repository has no tags.
 func Commits(repoDir, ref string) ([]Commit, error) {
 	// "ref..HEAD" is the commits reachable from HEAD but not from ref, which
 	// equals merge-base(ref, HEAD)..HEAD: ref's divergent commits are unreachable
 	// from HEAD, so no separate merge-base call is needed.
+	revisions := ref + "..HEAD"
+	if ref == "" {
+		revisions = "HEAD"
+	}
 	format := recordSeparator + "%s" + unitSeparator + "%b" + unitSeparator
-	out, err := run(repoDir, "log", "--pretty=format:"+format, "--name-only", ref+"..HEAD")
+	out, err := run(repoDir, "log", "--pretty=format:"+format, "--name-only", revisions)
 	if err != nil {
-		return nil, fmt.Errorf("git log %s..HEAD: %w", ref, err)
+		return nil, fmt.Errorf("git log %s: %w", revisions, err)
 	}
 	return parseCommits(out), nil
 }
