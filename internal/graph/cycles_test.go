@@ -1,6 +1,7 @@
 package graph_test
 
 import (
+	"reflect"
 	"testing"
 	"testing/fstest"
 
@@ -33,5 +34,21 @@ func TestDetectCyclesReturnsNoneForAcyclicGraph(t *testing.T) {
 
 	if got := g.DetectCycles(); len(got) != 0 {
 		t.Errorf("DetectCycles() = %#v, want none", got)
+	}
+}
+
+func TestDetectCyclesReportsTwoNodeCycle(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{{"example.com/a", "example.com/b", "example.com/a"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
 	}
 }
