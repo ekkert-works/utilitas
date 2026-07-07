@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestRunCheckListsEveryCycleAndFails(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	err := cli.RunCheck(nil, fsys, &out)
+	err := cli.RunCheck(nil, fsys, &out, false)
 	if err == nil {
 		t.Fatal("RunCheck() = nil error, want a non-nil error for dependency cycles")
 	}
@@ -54,7 +55,7 @@ func TestRunCheckReportsCyclesAndViolationsTogether(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	err := cli.RunCheck(nil, fsys, &out)
+	err := cli.RunCheck(nil, fsys, &out, false)
 	if err == nil {
 		t.Fatal("RunCheck() = nil error, want a non-nil error for cycles and violations")
 	}
@@ -74,7 +75,7 @@ func TestRunCheckRejectsUnknownKeyInRootConfig(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	err := cli.RunCheck(nil, fsys, &out)
+	err := cli.RunCheck(nil, fsys, &out, false)
 	if err == nil {
 		t.Fatal("RunCheck() = nil error, want a ConfigError for the unknown root key")
 	}
@@ -87,6 +88,43 @@ func TestRunCheckRejectsUnknownKeyInRootConfig(t *testing.T) {
 	}
 }
 
+func TestRunCheckJSONEmitsCyclesAndViolations(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte(
+			"dependency_constraints:\n  - source: \"libs/**\"\n    deny: [\"apps/**\"]\n")},
+		"libs/auth/go.mod":        &fstest.MapFile{Data: []byte("module example.com/auth\n")},
+		"libs/auth/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/web\n")},
+		"apps/web/go.mod":         &fstest.MapFile{Data: []byte("module example.com/web\n")},
+		"apps/web/utilitas.yaml":  &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/api\n")},
+		"apps/api/go.mod":         &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"apps/api/utilitas.yaml":  &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/web\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunCheck(nil, fsys, &out, true)
+	if err == nil {
+		t.Fatal("RunCheck() = nil error, want a non-nil error for cycles and violations")
+	}
+
+	var got struct {
+		Cycles     [][]string `json:"cycles"`
+		Violations []struct {
+			Source string `json:"source"`
+			Target string `json:"target"`
+			Reason string `json:"reason"`
+		} `json:"violations"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v\n%s", err, out.String())
+	}
+	if len(got.Cycles) == 0 {
+		t.Errorf("JSON cycles = %#v, want at least one cycle", got.Cycles)
+	}
+	if len(got.Violations) == 0 {
+		t.Errorf("JSON violations = %#v, want at least one violation", got.Violations)
+	}
+}
+
 func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte(
@@ -96,7 +134,7 @@ func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	if err := cli.RunCheck(nil, fsys, &out); err != nil {
+	if err := cli.RunCheck(nil, fsys, &out, false); err != nil {
 		t.Fatalf("RunCheck() = %v, want success", err)
 	}
 	if !strings.Contains(strings.ToLower(out.String()), "no constraint violations") {
@@ -115,7 +153,7 @@ func TestRunCheckListsViolationsAndFails(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	err := cli.RunCheck(nil, fsys, &out)
+	err := cli.RunCheck(nil, fsys, &out, false)
 	if err == nil {
 		t.Fatal("RunCheck() = nil error, want a non-nil error for a broken rule")
 	}
