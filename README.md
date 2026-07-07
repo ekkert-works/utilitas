@@ -163,6 +163,12 @@ child processes they started, then reports the partial result.
 `--timeout` bounds how long each task may run, for example `--timeout 30s` or
 `--timeout 5m`; a task that exceeds it is stopped and reported as `failed` (the
 default, `0`, disables the timeout).
+`--continue` keeps a project's task running when a dependency's task failed. By
+default such a dependent is `skipped`, and the skip cascades down the chain; with
+`--continue` the dependent runs instead. Dependencies still run first, so ordering
+holds, and the flag lifts only the skip. The command still exits non-zero when any
+task failed, so a failure is never hidden. Use it to see every project's result in a
+single run, for example when checking tests or lint across the workspace.
 `--base`, `--to`, `--files`, and the `--committed`, `--staged`, and
 `--uncommitted` scope flags work as they do for `affected`.
 `--include-unconfigured` includes projects without a `utilitas.yaml`. By default the run manages
