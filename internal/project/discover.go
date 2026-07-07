@@ -420,9 +420,11 @@ func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
 	return manifestInfo{name: manifest.Name, deps: emptyToNil(deps)}, manifest.Name != "", nil
 }
 
-// parseMaven extracts the groupId:artifactId identity from a Maven pom.xml. A
-// module that omits its own groupId inherits it from its <parent>, the standard
-// multi-module layout.
+// parseMaven extracts the groupId:artifactId identity and dependencies from a
+// Maven pom.xml. A module that omits its own groupId inherits it from its
+// <parent>, the standard multi-module layout. Dependencies come from the direct
+// <dependencies> block only, so a parent pom's <dependencyManagement> entries are
+// not treated as edges.
 func parseMaven(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
 		GroupID    string `xml:"groupId"`
@@ -430,6 +432,10 @@ func parseMaven(content []byte) (manifestInfo, bool, error) {
 		Parent     struct {
 			GroupID string `xml:"groupId"`
 		} `xml:"parent"`
+		Dependencies []struct {
+			GroupID    string `xml:"groupId"`
+			ArtifactID string `xml:"artifactId"`
+		} `xml:"dependencies>dependency"`
 	}
 	if err := xml.Unmarshal(content, &manifest); err != nil {
 		return manifestInfo{}, false, err
@@ -441,7 +447,15 @@ func parseMaven(content []byte) (manifestInfo, bool, error) {
 	if groupID == "" {
 		groupID = manifest.Parent.GroupID
 	}
-	return manifestInfo{name: groupID + ":" + manifest.ArtifactID}, true, nil
+
+	var deps []string
+	for _, dep := range manifest.Dependencies {
+		if dep.ArtifactID == "" {
+			continue
+		}
+		deps = append(deps, dep.GroupID+":"+dep.ArtifactID)
+	}
+	return manifestInfo{name: groupID + ":" + manifest.ArtifactID, deps: deps}, true, nil
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.

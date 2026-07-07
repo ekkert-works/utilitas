@@ -79,6 +79,50 @@ func TestMavenModuleInheritsGroupIDFromParent(t *testing.T) {
 	}
 }
 
+func TestMavenDependenciesAreGroupIDArtifactID(t *testing.T) {
+	app := `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <groupId>com.example</groupId>
+  <artifactId>app</artifactId>
+  <version>1.0.0</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>lib</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-lang3</artifactId>
+      <version>3.12.0</version>
+    </dependency>
+  </dependencies>
+</project>
+`
+	lib := `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <groupId>com.example</groupId>
+  <artifactId>lib</artifactId>
+  <version>1.0.0</version>
+</project>
+`
+	fsys := fstest.MapFS{
+		"app/pom.xml": &fstest.MapFile{Data: []byte(app)},
+		"lib/pom.xml": &fstest.MapFile{Data: []byte(lib)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "com.example:app", Language: project.Maven, Root: "app", ManifestName: "com.example:app", ManifestDeps: []string{"com.example:lib", "org.apache.commons:commons-lang3"}},
+		{Name: "com.example:lib", Language: project.Maven, Root: "lib", ManifestName: "com.example:lib"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
