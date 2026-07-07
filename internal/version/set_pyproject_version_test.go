@@ -48,3 +48,14 @@ version = "1.0.0"
 		t.Errorf("the [project] version was not updated to 1.1.0:\n%s", got)
 	}
 }
+
+func TestSetPyprojectVersionErrorsWhenNoProjectVersion(t *testing.T) {
+	existing := `[project]
+name = "svc"
+dynamic = ["version"]
+`
+	_, err := version.SetPyprojectVersion(existing, "1.1.0")
+	if err == nil {
+		t.Fatal("expected an error when pyproject.toml has no [project] version, got nil")
+	}
+}
