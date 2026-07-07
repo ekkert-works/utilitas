@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -468,11 +469,31 @@ func parseMaven(content []byte) (manifestInfo, bool, error) {
 	return manifestInfo{name: groupID + ":" + manifest.ArtifactID, deps: deps}, true, nil
 }
 
+// gradleProjectRef matches a Gradle project(...) dependency in both the Groovy
+// form project(':lib') and the Kotlin form project(":lib"). The capture group is
+// the project path with its leading colon removed, so :libs:util becomes
+// libs:util.
+var gradleProjectRef = regexp.MustCompile(`project\(\s*["']:?([^"']+)["']\s*\)`)
+
 // parseGradle reads a Gradle build file. A Gradle build file records no module
 // name of its own, so identity comes from the directory (see manifestKind), and
-// any build file present marks the directory as a project.
+// any build file present marks the directory as a project. Dependencies are the
+// in-repo project(...) references; external group:artifact:version coordinates
+// are not extracted, since inferred dependencies pointing outside the workspace
+// are dropped anyway.
 func parseGradle(content []byte) (manifestInfo, bool, error) {
-	return manifestInfo{}, true, nil
+	seen := make(map[string]bool)
+	var deps []string
+	for _, match := range gradleProjectRef.FindAllSubmatch(content, -1) {
+		name := string(match[1])
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		deps = append(deps, name)
+	}
+	sort.Strings(deps)
+	return manifestInfo{deps: deps}, true, nil
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
