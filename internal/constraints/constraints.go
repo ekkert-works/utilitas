@@ -3,6 +3,9 @@
 package constraints
 
 import (
+	"fmt"
+
+	"github.com/ekkert/utilitas/internal/glob"
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -19,5 +22,46 @@ type Violation struct {
 // each rule, every project whose Root matches the rule's Source is checked
 // against the projects it transitively depends on.
 func Check(projects []project.Project, g *graph.Graph, rules []project.ConstraintRule) []Violation {
-	return nil
+	rootByName := make(map[string]string, len(projects))
+	for _, p := range projects {
+		rootByName[p.Name] = p.Root
+	}
+
+	var violations []Violation
+	for _, rule := range rules {
+		for _, source := range projects {
+			if !glob.Match(rule.Source, source.Root) {
+				continue
+			}
+			for _, target := range g.Dependencies(source.Name) {
+				if reason, forbidden := ruleForbids(rule, rootByName[target]); forbidden {
+					violations = append(violations, Violation{
+						Source: source.Name,
+						Target: target,
+						Reason: reason,
+					})
+				}
+			}
+		}
+	}
+	return violations
+}
+
+// ruleForbids reports whether a rule forbids depending on a target with the
+// given root, and why. A denied glob is a violation.
+func ruleForbids(rule project.ConstraintRule, targetRoot string) (string, bool) {
+	if pattern, matched := matchAny(rule.Deny, targetRoot); matched {
+		return fmt.Sprintf("matches denied pattern %q", pattern), true
+	}
+	return "", false
+}
+
+// matchAny returns the first pattern that matches the path, if any.
+func matchAny(patterns []string, filePath string) (string, bool) {
+	for _, pattern := range patterns {
+		if glob.Match(pattern, filePath) {
+			return pattern, true
+		}
+	}
+	return "", false
 }
