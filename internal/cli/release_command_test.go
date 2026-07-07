@@ -59,6 +59,34 @@ func TestReleaseCommandWriteCommitsAndTags(t *testing.T) {
 	}
 }
 
+func TestReleaseCommandLockstepConvergesAndTagsEveryProject(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "utilitas.yaml", "versioning: lockstep\n")
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "version: 2.0.0\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "version: 1.5.0\n")
+	commitAll(t, dir, "chore: scaffold")
+
+	writeRepoFile(t, dir, "alpha/feature.go", "package alpha\n")
+	commitAll(t, dir, "feat: alpha feature")
+
+	runReleaseCommand(t, "release", "--root", dir, "--write")
+
+	// The shared version is the highest current (2.0.0) plus the highest bump
+	// (minor). Every project is written to it, converging beta from 1.5.0.
+	for _, project := range []string{"alpha", "beta"} {
+		bumped, _ := readWorkspaceFile(t, dir, project+"/utilitas.yaml")
+		if !strings.Contains(bumped, "version: 2.1.0") {
+			t.Errorf("%s/utilitas.yaml =\n%q\nwant version 2.1.0 in lockstep", project, bumped)
+		}
+		tag := "example.com/" + project + "@2.1.0"
+		if typ := gitCapture(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/"+tag); typ != "tag" {
+			t.Errorf("tag %s was not created, got %q", tag, typ)
+		}
+	}
+}
+
 func subcommand(t *testing.T, name string) *cobra.Command {
 	t.Helper()
 	for _, c := range cli.NewRootCommand().Commands() {
