@@ -54,9 +54,14 @@ inferred dependencies pointing outside the workspace are dropped anyway.
 - Each build system gets correct default commands and correct within-system
   dependency matching. Because Maven and Gradle never cross-reference, keeping their
   identity spaces separate loses nothing.
-- The manifest parser gained a `nameFromDir` flag for the ecosystem (Gradle) whose
-  module name is not in its build file, and discovery gained a `gradleScope` threaded
-  through the walk to carry settings-derived identities.
+- Each ecosystem is a self-contained type implementing an `ecosystem` interface
+  that discovery drives, one file per ecosystem under `internal/project/`. The
+  generic walk names no language; it iterates the registered ecosystems and
+  assembles a uniform `[]Project`. An ecosystem whose identity is non-local, such
+  as Gradle, additionally implements a `scoped` interface: discovery calls it as it
+  descends to build a per-subtree scope, threaded like the `.gitignore` scopes,
+  that carries settings-derived identities. Adding a language is a new ecosystem
+  value, not a change to the walk.
 - Heuristic DSL parsing has boundaries. It does not resolve `projectDir`
   relocations, `project(':x').name` renames, or multi-line `include(...)` argument
   lists. A build using those constructs falls back to the directory base name, which
