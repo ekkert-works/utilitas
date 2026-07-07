@@ -86,6 +86,34 @@ func TestRunCommandScopesToStagedChanges(t *testing.T) {
 	}
 }
 
+// TestRunCommandContinuePastFailedDependency drives the run command with
+// --continue against a workspace where a dependency's task fails. web depends on
+// api and api's build exits non-zero; with --continue, web's build still runs
+// (its output appears) while the command still exits non-zero for api's failure.
+func TestRunCommandContinuePastFailedDependency(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "api/go.mod", "module example.com/api\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "api/utilitas.yaml", "tasks:\n  build: exit 1\n")
+	writeRepoFile(t, dir, "web/go.mod", "module example.com/web\n\ngo 1.21\n\nrequire example.com/api v0.0.0\n")
+	writeRepoFile(t, dir, "web/utilitas.yaml", "tasks:\n  build: echo web-built\n")
+	commitAll(t, dir, "init projects")
+
+	t.Chdir(dir)
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"run", "build", "--continue", "--files", "api/service.go"})
+	err := cmd.Execute()
+
+	if err == nil {
+		t.Fatalf("run --continue should exit non-zero because api's task failed\nstdout:\n%s", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "web-built") {
+		t.Errorf("web's task should run under --continue despite api failing\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+}
+
 func runRunCommand(t *testing.T, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
