@@ -46,17 +46,26 @@ func TestPlanRoutesGoToPublishedByTag(t *testing.T) {
 	}
 }
 
-func TestPlanRoutesPythonToUnsupported(t *testing.T) {
+func TestPlanRoutesPythonToPypiWithManifestVersion(t *testing.T) {
+	fsys := fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\nversion = \"3.0.0\"\n")},
+	}
 	projects := []project.Project{
 		{Name: "svc", Language: project.Python, Root: "svc"},
 	}
 
-	actions, err := publish.Plan(nil, projects)
+	actions, err := publish.Plan(fsys, projects)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
-	if len(actions) != 1 || actions[0].Kind != publish.Unsupported {
-		t.Errorf("want a single Unsupported action, got %+v", actions)
+	if len(actions) != 1 {
+		t.Fatalf("want 1 action, got %d: %+v", len(actions), actions)
+	}
+	if actions[0].Kind != publish.Pypi {
+		t.Errorf("kind = %v, want Pypi", actions[0].Kind)
+	}
+	if actions[0].Version != "3.0.0" {
+		t.Errorf("version = %q, want the pyproject.toml version 3.0.0", actions[0].Version)
 	}
 }
 
