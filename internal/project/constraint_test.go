@@ -98,3 +98,23 @@ func TestReadDependencyConstraintsRejectsEmptySource(t *testing.T) {
 		t.Errorf("error %q should name the missing source", err)
 	}
 }
+
+func TestReadDependencyConstraintsRejectsRuleWithoutAllowOrDeny(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte(
+			"dependency_constraints:\n  - source: \"libs/**\"\n")},
+	}
+
+	_, err := project.ReadDependencyConstraints(fsys)
+	if err == nil {
+		t.Fatal("ReadDependencyConstraints() = nil error, want a ConfigError for a rule with neither allow nor deny")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("error = %v, want a *project.ConfigError", err)
+	}
+	if !strings.Contains(err.Error(), "allow") || !strings.Contains(err.Error(), "deny") {
+		t.Errorf("error %q should mention allow or deny", err)
+	}
+}
