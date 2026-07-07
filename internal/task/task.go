@@ -26,6 +26,10 @@ var defaultCommands = map[project.Language]map[string]string{
 		"build": "mvn -q -B compile",
 		"test":  "mvn -q -B test",
 	},
+	project.Gradle: {
+		"build": "gradle -q assemble",
+		"test":  "gradle -q test",
+	},
 }
 
 // DefaultCommands returns a copy of the built-in task commands for a language.
