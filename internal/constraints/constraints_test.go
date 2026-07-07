@@ -46,3 +46,22 @@ func TestDenyRuleFlagsDirectDependency(t *testing.T) {
 		t.Errorf("violation = %+v, want source auth, target web", violations[0])
 	}
 }
+
+func TestDenyRuleFlagsTransitiveDependency(t *testing.T) {
+	projects := []project.Project{
+		{Name: "auth", Root: "libs/auth", DependsOn: []string{"shared"}},
+		{Name: "shared", Root: "vendor/shared", DependsOn: []string{"web"}},
+		{Name: "web", Root: "apps/web"},
+	}
+	g := mustBuild(t, projects)
+	rules := []project.ConstraintRule{{Source: "libs/**", Deny: []string{"apps/**"}}}
+
+	violations := constraints.Check(projects, g, rules)
+
+	if len(violations) != 1 {
+		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
+	}
+	if violations[0].Source != "auth" || violations[0].Target != "web" {
+		t.Errorf("violation = %+v, want source auth, target web (transitive)", violations[0])
+	}
+}
