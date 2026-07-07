@@ -1,0 +1,40 @@
+package cli
+
+import (
+	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/version"
+)
+
+// ReleaseOption refines how a release handler plans across the workspace. With no
+// option a handler plans independently from the single commit range it is given,
+// which is what a single-project workspace uses.
+type ReleaseOption func(*releaseConfig)
+
+type releaseConfig struct {
+	byProject map[string][]version.Commit
+}
+
+// WithPerProjectRanges plans each project from its own commit range, keyed by
+// project name. This is the independent per-project baseline.
+func WithPerProjectRanges(byProject map[string][]version.Commit) ReleaseOption {
+	return func(c *releaseConfig) { c.byProject = byProject }
+}
+
+func newReleaseConfig(opts []ReleaseOption) releaseConfig {
+	var cfg releaseConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	return cfg
+}
+
+// planEntries computes the version plan for a release, honoring any per-project
+// ranges. Without them it plans from the single commit range, which covers the
+// single-project workspace and an explicit --base override.
+func planEntries(projects []project.Project, g *graph.Graph, commits []version.Commit, cfg releaseConfig) ([]version.PlanEntry, error) {
+	if cfg.byProject != nil {
+		return version.PlanIndependent(projects, g, cfg.byProject)
+	}
+	return version.Plan(projects, g, commits)
+}

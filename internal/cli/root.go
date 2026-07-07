@@ -153,7 +153,7 @@ func NewRootCommand() *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, versionBase)
+			commits, opts, err := resolveRelease(root, versionBase, versionAll)
 			if err != nil {
 				return err
 			}
@@ -163,7 +163,7 @@ func NewRootCommand() *cobra.Command {
 					return os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(content), 0o644)
 				}
 			}
-			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON, versionAll, writeConfig)
+			return RunVersion(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, cmd.OutOrStdout(), versionJSON, versionAll, writeConfig, opts...)
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")

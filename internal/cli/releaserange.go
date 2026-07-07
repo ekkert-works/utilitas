@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -37,6 +39,13 @@ func releaseCommits(root, base string) ([]version.Commit, error) {
 		return nil, tagErr
 	}
 
+	return commitsFrom(root, ref)
+}
+
+// commitsFrom returns the commits in the range starting at ref, converting the
+// git adapter's commits into the version domain's. An empty ref is the full
+// history reachable from HEAD.
+func commitsFrom(root, ref string) ([]version.Commit, error) {
 	gitCommits, err := git.Commits(root, ref)
 	if err != nil {
 		return nil, err
@@ -46,4 +55,55 @@ func releaseCommits(root, base string) ([]version.Commit, error) {
 		commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
 	}
 	return commits, nil
+}
+
+// resolveRelease resolves the commits behind a release. It ranges each project
+// from its own last tag; an explicit base overrides that with one shared range.
+// It returns the shared range and any options that refine planning.
+func resolveRelease(root, base string, includeAll bool) ([]version.Commit, []ReleaseOption, error) {
+	if base != "" {
+		commits, err := releaseCommits(root, base)
+		return commits, nil, err
+	}
+	byProject, err := perProjectRanges(root, includeAll)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, []ReleaseOption{WithPerProjectRanges(byProject)}, nil
+}
+
+// perProjectRanges resolves each managed project's own commit range: from its
+// most recent <name>@<version> tag reachable from HEAD, or the full history when
+// it has no such tag yet.
+func perProjectRanges(root string, includeAll bool) (map[string][]version.Commit, error) {
+	projects, err := managedProjects(os.DirFS(root), includeAll)
+	if err != nil {
+		return nil, err
+	}
+	ranges := make(map[string][]version.Commit, len(projects))
+	for _, p := range projects {
+		ref, err := projectBaseline(root, p.Name)
+		if err != nil {
+			return nil, err
+		}
+		commits, err := commitsFrom(root, ref)
+		if err != nil {
+			return nil, err
+		}
+		ranges[p.Name] = commits
+	}
+	return ranges, nil
+}
+
+// projectBaseline returns the ref a project's range starts from: its most recent
+// <name>@<version> tag, or the empty string for the full history when it has none.
+func projectBaseline(root, name string) (string, error) {
+	tag, ok, err := git.MostRecentProjectTag(root, name)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", nil
+	}
+	return tag, nil
 }
