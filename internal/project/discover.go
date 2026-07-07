@@ -1,20 +1,13 @@
 package project
 
 import (
-	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
-	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 	"sync"
-	"unicode"
-
-	"github.com/BurntSushi/toml"
-	"golang.org/x/mod/modfile"
 )
 
 // configFile is the optional per-project config file name.
@@ -30,7 +23,7 @@ func Discover(fsys fs.FS) ([]Project, error) {
 	// that latency. The limit is set above the CPU count because the work waits
 	// on I/O rather than compute.
 	slots := make(chan struct{}, max(runtime.NumCPU()*2, 1))
-	projects, err := discoverDir(fsys, ".", nil, gradleScope{}, slots)
+	projects, err := discoverDir(fsys, ".", nil, nil, slots)
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +38,11 @@ func Discover(fsys fs.FS) ([]Project, error) {
 // probes for a manifest, config, or .gitignore only when the directory's entries
 // show one is present. Child subtrees are walked concurrently, bounded by slots,
 // and their results are concatenated in child order, so concurrency changes the
-// timing but not the result. scopes are the .gitignore scopes governing dir,
-// shallowest first; appendGitignore returns a fresh slice, so sibling subtrees
-// share nothing mutable.
-func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, slots chan struct{}) ([]Project, error) {
-	self, isProject, childScopes, childGradle, entries, err := readDir(fsys, dir, scopes, gs, slots)
+// timing but not the result. scopes are the .gitignore scopes governing dir, and
+// ecoScopes the per-ecosystem subtree scopes; both are copied on change, so
+// sibling subtrees share nothing mutable.
+func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, ecoScopes scopeSet, slots chan struct{}) ([]Project, error) {
+	self, isProject, childScopes, childEcoScopes, entries, err := readDir(fsys, dir, scopes, ecoScopes, slots)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +62,7 @@ func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, s
 	var wg sync.WaitGroup
 	for i, child := range childDirs {
 		wg.Go(func() {
-			subtrees[i], errs[i] = discoverDir(fsys, child, childScopes, childGradle, slots)
+			subtrees[i], errs[i] = discoverDir(fsys, child, childScopes, childEcoScopes, slots)
 		})
 	}
 	wg.Wait()
@@ -84,34 +77,35 @@ func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, s
 }
 
 // readDir does one directory's I/O under a slot: it reads the entries, loads any
-// .gitignore, and detects the project rooted there. Holding a slot only for this
-// I/O, and releasing it before the caller recurses, keeps the recursive fan-out
-// from deadlocking on the bounded slots.
-func readDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, slots chan struct{}) (Project, bool, []ignoreScope, gradleScope, []fs.DirEntry, error) {
+// .gitignore, establishes any ecosystem subtree scope, and detects the project
+// rooted there. Holding a slot only for this I/O, and releasing it before the
+// caller recurses, keeps the recursive fan-out from deadlocking on the bounded
+// slots.
+func readDir(fsys fs.FS, dir string, scopes []ignoreScope, ecoScopes scopeSet, slots chan struct{}) (Project, bool, []ignoreScope, scopeSet, []fs.DirEntry, error) {
 	slots <- struct{}{}
 	defer func() { <-slots }()
 
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
-		return Project{}, false, nil, gradleScope{}, nil, err
+		return Project{}, false, nil, nil, nil, err
 	}
 	names := entryNames(entries)
 
 	childScopes, err := appendGitignore(scopes, fsys, dir, names)
 	if err != nil {
-		return Project{}, false, nil, gradleScope{}, nil, err
+		return Project{}, false, nil, nil, nil, err
 	}
 
-	childGradle, err := appendGradleSettings(gs, fsys, dir, names)
+	childEcoScopes, err := enterEcosystems(ecoScopes, fsys, dir, names)
 	if err != nil {
-		return Project{}, false, nil, gradleScope{}, nil, err
+		return Project{}, false, nil, nil, nil, err
 	}
 
-	self, isProject, err := detectDir(fsys, dir, names, childGradle)
+	self, isProject, err := detectDir(fsys, dir, names, childEcoScopes)
 	if err != nil {
-		return Project{}, false, nil, gradleScope{}, nil, err
+		return Project{}, false, nil, nil, nil, err
 	}
-	return self, isProject, childScopes, childGradle, entries, nil
+	return self, isProject, childScopes, childEcoScopes, entries, nil
 }
 
 // childDirsToWalk returns the subdirectories of dir to descend into, in entry
@@ -266,8 +260,8 @@ func ancestorScopes(fsys fs.FS, root string) ([]ignoreScope, error) {
 // detectDir builds the project rooted at dirPath, merging its optional config,
 // or reports that the directory is not a project. names is the set of files in
 // dirPath, so an absent manifest or config costs no open.
-func detectDir(fsys fs.FS, dirPath string, names map[string]bool, gs gradleScope) (Project, bool, error) {
-	base, found, err := detectManifest(fsys, dirPath, names, gs)
+func detectDir(fsys fs.FS, dirPath string, names map[string]bool, ecoScopes scopeSet) (Project, bool, error) {
+	base, found, err := detectManifest(fsys, dirPath, names, ecoScopes)
 	if err != nil {
 		return Project{}, false, err
 	}
@@ -284,70 +278,129 @@ func detectDir(fsys fs.FS, dirPath string, names map[string]bool, gs gradleScope
 	return proj, true, nil
 }
 
-// manifestInfo is what a manifest parser extracts: the project's ecosystem
-// identity and the identities it requires within that ecosystem.
+// manifestInfo is what an ecosystem's parser extracts from a manifest: the
+// project's ecosystem identity and the identities it requires within that
+// ecosystem.
 type manifestInfo struct {
 	name string
 	deps []string
 }
 
-// manifestKind maps a manifest file to its language and a parser. When
-// nameFromDir is set, the project's identity comes from its directory rather than
-// the manifest content, because the ecosystem (Gradle) does not record a module's
-// own name in its build file.
-type manifestKind struct {
-	filename    string
-	language    Language
-	parse       func(content []byte) (manifestInfo, bool, error)
-	nameFromDir bool
+// ecosystem is one language's discovery rules: the manifest files it recognizes,
+// how it parses one into an identity and dependencies, and how it names the
+// project. Discover drives the registered ecosystems and assembles a uniform
+// []Project, so adding a language is a new ecosystem value rather than a change to
+// the walk.
+type ecosystem interface {
+	// manifests are the manifest filenames this ecosystem recognizes, in
+	// precedence order within the ecosystem.
+	manifests() []string
+	language() Language
+	parse(content []byte) (manifestInfo, bool, error)
+	// identity resolves the project identity from parsed info, its directory, and
+	// the scope governing the directory (nil for an ecosystem without one).
+	identity(info manifestInfo, dir string, s scope) string
 }
 
-// manifestKinds lists manifests in precedence order: the first present in a
-// directory determines the project's language.
-var manifestKinds = []manifestKind{
-	{filename: "go.mod", language: Go, parse: parseGoManifest},
-	{filename: "package.json", language: Node, parse: parsePackageJSON},
-	{filename: "pyproject.toml", language: Python, parse: parsePyproject},
-	{filename: "pom.xml", language: Maven, parse: parseMaven},
-	{filename: "build.gradle", language: Gradle, parse: parseGradle, nameFromDir: true},
-	{filename: "build.gradle.kts", language: Gradle, parse: parseGradle, nameFromDir: true},
+// scoped is implemented by an ecosystem whose project identity is non-local:
+// declared in an ancestor file rather than the module's own manifest. enter reads
+// that file as the walk descends and returns the scope governing the subtree.
+type scoped interface {
+	enter(fsys fs.FS, dir string, names map[string]bool, parent scope) (scope, error)
 }
 
-// detectManifest finds the first recognized manifest in dirPath and builds a
-// base project from it. It opens a manifest only when names shows it is present.
-func detectManifest(fsys fs.FS, dirPath string, names map[string]bool, gs gradleScope) (Project, bool, error) {
-	for _, kind := range manifestKinds {
-		if !names[kind.filename] {
-			continue
-		}
-		content, err := fs.ReadFile(fsys, path.Join(dirPath, kind.filename))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return Project{}, false, err
-		}
-		info, ok, err := kind.parse(content)
-		if err != nil {
-			return Project{}, false, err
-		}
+// scope is an opaque, per-ecosystem subtree context. The walk carries it without
+// interpreting it; only the ecosystem that produced it reads it back.
+type scope any
+
+// scopeSet holds the scope governing the current directory for each ecosystem
+// that establishes one, keyed by language.
+type scopeSet map[Language]scope
+
+// with returns a copy of the set with a language's scope replaced, so a subtree
+// carries its own scope without mutating a set shared with sibling subtrees.
+func (s scopeSet) with(language Language, value scope) scopeSet {
+	next := make(scopeSet, len(s)+1)
+	maps.Copy(next, s)
+	next[language] = value
+	return next
+}
+
+// contentIdentity supplies the default identity for an ecosystem whose project
+// name is recorded in the manifest content. An ecosystem whose name is non-local,
+// such as Gradle, resolves identity itself instead of embedding this.
+type contentIdentity struct{}
+
+func (contentIdentity) identity(info manifestInfo, _ string, _ scope) string {
+	return info.name
+}
+
+// ecosystems are the recognized languages in precedence order: the first with a
+// manifest present in a directory determines the project's language.
+var ecosystems = []ecosystem{
+	goEcosystem{},
+	nodeEcosystem{},
+	pythonEcosystem{},
+	mavenEcosystem{},
+	gradleEcosystem{},
+}
+
+// enterEcosystems asks each scoped ecosystem to establish the scope governing
+// dir's subtree, returning the updated set. A scope is replaced only when its
+// ecosystem produces a new one, so a directory that changes nothing keeps the
+// inherited set and allocates nothing.
+func enterEcosystems(current scopeSet, fsys fs.FS, dir string, names map[string]bool) (scopeSet, error) {
+	result := current
+	for _, eco := range ecosystems {
+		collector, ok := eco.(scoped)
 		if !ok {
 			continue
 		}
-		name := info.name
-		if kind.nameFromDir {
-			name = gs.identityFor(dirPath)
-			if name == "" {
-				name = path.Base(dirPath)
-			}
+		language := eco.language()
+		updated, err := collector.enter(fsys, dir, names, current[language])
+		if err != nil {
+			return nil, err
 		}
-		return Project{
-			Name:         name,
-			Language:     kind.language,
-			Root:         dirPath,
-			ManifestName: name,
-			ManifestDeps: info.deps,
-		}, true, nil
+		if updated != current[language] {
+			result = result.with(language, updated)
+		}
+	}
+	return result, nil
+}
+
+// detectManifest finds the first recognized manifest in dirPath and builds a base
+// project from it. It opens a manifest only when names shows it is present, and
+// resolves identity through the owning ecosystem, passing the scope governing the
+// directory.
+func detectManifest(fsys fs.FS, dirPath string, names map[string]bool, ecoScopes scopeSet) (Project, bool, error) {
+	for _, eco := range ecosystems {
+		for _, filename := range eco.manifests() {
+			if !names[filename] {
+				continue
+			}
+			content, err := fs.ReadFile(fsys, path.Join(dirPath, filename))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return Project{}, false, err
+			}
+			info, ok, err := eco.parse(content)
+			if err != nil {
+				return Project{}, false, err
+			}
+			if !ok {
+				continue
+			}
+			name := eco.identity(info, dirPath, ecoScopes[eco.language()])
+			return Project{
+				Name:         name,
+				Language:     eco.language(),
+				Root:         dirPath,
+				ManifestName: name,
+				ManifestDeps: info.deps,
+			}, true, nil
+		}
 	}
 	return Project{}, false, nil
 }
@@ -402,224 +455,4 @@ func readConfig(fsys fs.FS, dirPath string, names map[string]bool) (config, bool
 		return config{}, false, err
 	}
 	return cfg, true, nil
-}
-
-// parseGoManifest extracts the module path and required module paths from go.mod content.
-func parseGoManifest(content []byte) (manifestInfo, bool, error) {
-	parsed, err := modfile.Parse("go.mod", content, nil)
-	if err != nil {
-		return manifestInfo{}, false, err
-	}
-	if parsed.Module == nil {
-		return manifestInfo{}, false, nil
-	}
-
-	var deps []string
-	for _, req := range parsed.Require {
-		deps = append(deps, req.Mod.Path)
-	}
-	return manifestInfo{name: parsed.Module.Mod.Path, deps: deps}, true, nil
-}
-
-// parsePackageJSON extracts the name and dependency names from package.json content.
-func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
-	var manifest struct {
-		Name         string            `json:"name"`
-		Dependencies map[string]string `json:"dependencies"`
-	}
-	if err := json.Unmarshal(content, &manifest); err != nil {
-		return manifestInfo{}, false, err
-	}
-
-	deps := make([]string, 0, len(manifest.Dependencies))
-	for name := range manifest.Dependencies {
-		deps = append(deps, name)
-	}
-	sort.Strings(deps)
-	return manifestInfo{name: manifest.Name, deps: emptyToNil(deps)}, manifest.Name != "", nil
-}
-
-// parseMaven extracts the groupId:artifactId identity and dependencies from a
-// Maven pom.xml. A module that omits its own groupId inherits it from its
-// <parent>, the standard multi-module layout. Dependencies come from the direct
-// <dependencies> block only, so a parent pom's <dependencyManagement> entries are
-// not treated as edges.
-func parseMaven(content []byte) (manifestInfo, bool, error) {
-	var manifest struct {
-		GroupID    string `xml:"groupId"`
-		ArtifactID string `xml:"artifactId"`
-		Parent     struct {
-			GroupID string `xml:"groupId"`
-		} `xml:"parent"`
-		Dependencies []struct {
-			GroupID    string `xml:"groupId"`
-			ArtifactID string `xml:"artifactId"`
-		} `xml:"dependencies>dependency"`
-	}
-	if err := xml.Unmarshal(content, &manifest); err != nil {
-		return manifestInfo{}, false, err
-	}
-	if manifest.ArtifactID == "" {
-		return manifestInfo{}, false, nil
-	}
-	groupID := manifest.GroupID
-	if groupID == "" {
-		groupID = manifest.Parent.GroupID
-	}
-
-	var deps []string
-	for _, dep := range manifest.Dependencies {
-		if dep.ArtifactID == "" {
-			continue
-		}
-		deps = append(deps, dep.GroupID+":"+dep.ArtifactID)
-	}
-	return manifestInfo{name: groupID + ":" + manifest.ArtifactID, deps: deps}, true, nil
-}
-
-// gradleProjectRef matches a Gradle project(...) dependency in both the Groovy
-// form project(':lib') and the Kotlin form project(":lib"). The capture group is
-// the project path with its leading colon removed, so :libs:util becomes
-// libs:util.
-var gradleProjectRef = regexp.MustCompile(`project\(\s*["']:?([^"']+)["']\s*\)`)
-
-// parseGradle reads a Gradle build file. A Gradle build file records no module
-// name of its own, so identity comes from the directory (see manifestKind), and
-// any build file present marks the directory as a project. Dependencies are the
-// in-repo project(...) references; external group:artifact:version coordinates
-// are not extracted, since inferred dependencies pointing outside the workspace
-// are dropped anyway.
-func parseGradle(content []byte) (manifestInfo, bool, error) {
-	seen := make(map[string]bool)
-	var deps []string
-	for _, match := range gradleProjectRef.FindAllSubmatch(content, -1) {
-		name := string(match[1])
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		deps = append(deps, name)
-	}
-	sort.Strings(deps)
-	return manifestInfo{deps: deps}, true, nil
-}
-
-// gradleScope carries the module identities declared by a settings.gradle,
-// governing the build root's subtree. Gradle records a module's name in the
-// build's settings, not in the module's own build file, so a module's identity is
-// resolved from the settings that include it.
-type gradleScope struct {
-	// identity maps a module directory, relative to the workspace root, to its
-	// Gradle project identity (the include path with colons between segments, such
-	// as libs:util).
-	identity map[string]string
-}
-
-// identityFor returns the Gradle identity declared for the module directory, or
-// the empty string when no settings.gradle includes it.
-func (s gradleScope) identityFor(dirPath string) string {
-	return s.identity[dirPath]
-}
-
-// gradleSettingsFile returns the settings file present in a directory, if any:
-// settings.gradle (Groovy) or settings.gradle.kts (Kotlin).
-func gradleSettingsFile(names map[string]bool) (string, bool) {
-	for _, name := range []string{"settings.gradle", "settings.gradle.kts"} {
-		if names[name] {
-			return name, true
-		}
-	}
-	return "", false
-}
-
-// appendGradleSettings establishes the gradle scope for a directory's subtree
-// when it declares a settings file, replacing any inherited scope because a
-// settings file starts a new Gradle build. A directory without one keeps the
-// inherited scope.
-func appendGradleSettings(current gradleScope, fsys fs.FS, dir string, names map[string]bool) (gradleScope, error) {
-	filename, ok := gradleSettingsFile(names)
-	if !ok {
-		return current, nil
-	}
-	content, err := fs.ReadFile(fsys, path.Join(dir, filename))
-	if err != nil {
-		return current, err
-	}
-	return newGradleScope(dir, content), nil
-}
-
-// gradleIncludeLine captures the arguments of an include statement in a settings
-// file. \b after include excludes includeBuild, which names a separate build.
-var gradleIncludeLine = regexp.MustCompile(`(?m)^\s*include\b(.*)$`)
-
-// gradleModulePath captures a colon-prefixed Gradle project path, such as
-// :libs:util, dropping the leading colon.
-var gradleModulePath = regexp.MustCompile(`["']:([^"']+)["']`)
-
-// gradleRootName captures the rootProject.name assignment, which names the build
-// root project itself.
-var gradleRootName = regexp.MustCompile(`rootProject\.name\s*=\s*["']([^"']+)["']`)
-
-// newGradleScope builds a gradle scope from a settings file at root. Each include
-// path, such as :libs:util, names a module whose directory is the path segments
-// joined under root and whose identity is those segments joined by colons.
-// rootProject.name, when set, names the build root project itself.
-func newGradleScope(root string, content []byte) gradleScope {
-	identity := make(map[string]string)
-	if match := gradleRootName.FindSubmatch(content); match != nil {
-		identity[root] = string(match[1])
-	}
-	for _, include := range gradleIncludeLine.FindAllSubmatch(content, -1) {
-		for _, ref := range gradleModulePath.FindAllSubmatch(include[1], -1) {
-			modulePath := string(ref[1])
-			segments := strings.Split(modulePath, ":")
-			dir := path.Join(append([]string{root}, segments...)...)
-			identity[dir] = modulePath
-		}
-	}
-	return gradleScope{identity: identity}
-}
-
-// parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
-func parsePyproject(content []byte) (manifestInfo, bool, error) {
-	var manifest struct {
-		Project struct {
-			Name         string   `toml:"name"`
-			Dependencies []string `toml:"dependencies"`
-		} `toml:"project"`
-	}
-	if err := toml.Unmarshal(content, &manifest); err != nil {
-		return manifestInfo{}, false, err
-	}
-
-	var deps []string
-	for _, requirement := range manifest.Project.Dependencies {
-		if name := distributionName(requirement); name != "" {
-			deps = append(deps, name)
-		}
-	}
-	name := manifest.Project.Name
-	return manifestInfo{name: name, deps: deps}, name != "", nil
-}
-
-// distributionName extracts the distribution name from a PEP 508 requirement
-// string, dropping any version specifier, extras, or environment marker.
-func distributionName(requirement string) string {
-	requirement = strings.TrimSpace(requirement)
-	end := strings.IndexFunc(requirement, func(r rune) bool {
-		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '.' || r == '-' || r == '_')
-	})
-	if end == -1 {
-		return requirement
-	}
-	return requirement[:end]
-}
-
-// emptyToNil normalizes an empty slice to nil so projects without dependencies
-// compare equal to a zero-valued slice.
-func emptyToNil(s []string) []string {
-	if len(s) == 0 {
-		return nil
-	}
-	return s
 }
