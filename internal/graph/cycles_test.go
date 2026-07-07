@@ -52,3 +52,23 @@ func TestDetectCyclesReportsTwoNodeCycle(t *testing.T) {
 		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
 	}
 }
+
+func TestDetectCyclesReportsLongerCycleFromSmallestNode(t *testing.T) {
+	// a -> c -> b -> a: the representative follows the edges out of the smallest
+	// node, so the path order is a, c, b rather than the alphabetical a, b, c.
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/c\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+		"c/go.mod":        &fstest.MapFile{Data: []byte("module example.com/c\n")},
+		"c/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{{"example.com/a", "example.com/c", "example.com/b", "example.com/a"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
+	}
+}
