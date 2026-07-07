@@ -2,6 +2,7 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 )
 
@@ -36,5 +37,12 @@ func ReadVersioningMode(fsys fs.FS) (VersioningMode, error) {
 	if cfg.Versioning == "" {
 		return Independent, nil
 	}
-	return VersioningMode(cfg.Versioning), nil
+	mode := VersioningMode(cfg.Versioning)
+	if mode != Independent && mode != Lockstep {
+		return Independent, &ConfigError{
+			Path: configFile,
+			Err:  fmt.Errorf("unknown versioning %q, want %q or %q", cfg.Versioning, Independent, Lockstep),
+		}
+	}
+	return mode, nil
 }
