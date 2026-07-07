@@ -2,10 +2,12 @@
 
 ## Status
 
-accepted
+superseded by [0017](0017-versioning-mode-selects-the-release-baseline.md)
 
 The `--since` override was removed in [0014](0014-streamline-affected-run-flag-surface.md);
-`--base` is the sole override.
+`--base` is the sole override. The interim global baseline this ADR chose is superseded by
+[0017](0017-versioning-mode-selects-the-release-baseline.md): the per-project baseline is now
+the default under independent mode, and the global baseline is the lockstep mode.
 
 ## Context
 
