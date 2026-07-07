@@ -27,3 +27,24 @@ dependencies = ["requests>=2"]
 		t.Errorf("did not preserve everything but the version value\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestSetPyprojectVersionLeavesOtherTableVersionUntouched(t *testing.T) {
+	existing := `[tool.poetry]
+version = "0.0.1"
+
+[project]
+name = "svc"
+version = "1.0.0"
+`
+	got, err := version.SetPyprojectVersion(existing, "1.1.0")
+	if err != nil {
+		t.Fatalf("SetPyprojectVersion: %v", err)
+	}
+
+	if !strings.Contains(got, `version = "0.0.1"`) {
+		t.Errorf("the [tool.poetry] version was changed:\n%s", got)
+	}
+	if !strings.Contains(got, `version = "1.1.0"`) {
+		t.Errorf("the [project] version was not updated to 1.1.0:\n%s", got)
+	}
+}
