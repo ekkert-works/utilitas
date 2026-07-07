@@ -1,6 +1,7 @@
 package constraints_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/constraints"
@@ -108,5 +109,30 @@ func TestAllowRuleAllowsClosureWithinAllowlist(t *testing.T) {
 
 	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
 		t.Errorf("Check() = %v, want no violations", violations)
+	}
+}
+
+func TestDenyOverridesAllowWithinRule(t *testing.T) {
+	projects := []project.Project{
+		{Name: "auth", Root: "libs/auth", DependsOn: []string{"experimental"}},
+		{Name: "experimental", Root: "libs/experimental"},
+	}
+	g := mustBuild(t, projects)
+	rules := []project.ConstraintRule{{
+		Source: "libs/**",
+		Allow:  []string{"libs/**"},
+		Deny:   []string{"libs/experimental/**"},
+	}}
+
+	violations := constraints.Check(projects, g, rules)
+
+	if len(violations) != 1 {
+		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
+	}
+	if violations[0].Target != "experimental" {
+		t.Errorf("violation target = %q, want experimental", violations[0].Target)
+	}
+	if !strings.Contains(violations[0].Reason, "denied") {
+		t.Errorf("violation reason = %q, want it to cite the deny rule", violations[0].Reason)
 	}
 }
