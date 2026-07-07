@@ -247,6 +247,36 @@ func TestSettingsGradleRootProjectNameNamesTheRoot(t *testing.T) {
 	}
 }
 
+func TestSettingsGradleKtsParsedEquivalently(t *testing.T) {
+	settings := `rootProject.name = "demo"
+include(":app", ":libs:util")
+`
+	app := `dependencies {
+    implementation(project(":libs:util"))
+}
+`
+	fsys := fstest.MapFS{
+		"myapp/settings.gradle.kts":        &fstest.MapFile{Data: []byte(settings)},
+		"myapp/build.gradle.kts":           &fstest.MapFile{Data: []byte("")},
+		"myapp/app/build.gradle.kts":       &fstest.MapFile{Data: []byte(app)},
+		"myapp/libs/util/build.gradle.kts": &fstest.MapFile{Data: []byte("")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "demo", Language: project.Gradle, Root: "myapp", ManifestName: "demo"},
+		{Name: "app", Language: project.Gradle, Root: "myapp/app", ManifestName: "app", ManifestDeps: []string{"libs:util"}},
+		{Name: "libs:util", Language: project.Gradle, Root: "myapp/libs/util", ManifestName: "libs:util"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
