@@ -7,6 +7,29 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
+func TestPlanLockstepBasesTheBumpOnTheHighestCurrentVersion(t *testing.T) {
+	// Versions have drifted: api is ahead of web. A fix (patch) should bump from
+	// the highest current version, converging both to that plus a patch.
+	projects := []project.Project{
+		{Name: "api", Version: "2.0.0", Root: "api", Language: project.Go},
+		{Name: "web", Version: "1.5.0", Root: "web", Language: project.Go},
+	}
+	commits := []version.Commit{
+		{Subject: "fix: correct web layout", Files: []string{"web/page.go"}},
+	}
+
+	entries, err := version.PlanLockstep(projects, commits)
+	if err != nil {
+		t.Fatalf("PlanLockstep: %v", err)
+	}
+
+	for _, e := range entries {
+		if e.Next != "2.0.1" {
+			t.Errorf("%s next = %q, want 2.0.1 (highest current 2.0.0 + patch)", e.Project.Name, e.Next)
+		}
+	}
+}
+
 func TestPlanLockstepBumpsEveryProjectToOneVersion(t *testing.T) {
 	// A single feat touches api; web is untouched. In lockstep both move together.
 	projects := []project.Project{
