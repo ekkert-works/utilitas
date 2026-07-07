@@ -79,12 +79,16 @@ example.com/db   go        services/db
 
 ### graph
 
-Prints the dependency graph as Graphviz DOT. Pipe it to `dot` to render an image.
+Prints the dependency graph. The default format is Graphviz DOT; `--format` selects
+`dot`, `json`, or `tree`.
 
 ```sh
 utilitas graph
 utilitas graph | dot -Tsvg -o graph.svg
+utilitas graph --format=tree
 ```
+
+DOT is the default and renders to an image through `dot`:
 
 ```
 digraph utilitas {
@@ -94,7 +98,20 @@ digraph utilitas {
 }
 ```
 
-With `--json` it emits `{ "nodes": [...], "edges": [{"from": ..., "to": ...}] }`.
+`--format=tree` prints an indented ASCII tree, rooted at the projects nothing depends
+on and descending into each project's dependencies. A project reached by more than one
+path is expanded on each path:
+
+```
+web
+├── api
+│   └── db
+└── worker
+    └── db
+```
+
+`--format=json` emits `{ "nodes": [...], "edges": [{"from": ..., "to": ...}] }`. The
+older `--json` flag is a deprecated alias for `--format=json`.
 
 ### affected
 
