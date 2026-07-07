@@ -120,6 +120,17 @@ func TestGraphTreeRepeatsSharedSubtree(t *testing.T) {
 	}
 }
 
+func TestGraphTreeEmptyWorkspaceRendersNothing(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, fstest.MapFS{}, &out, "tree", false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	if out.String() != "" {
+		t.Errorf("tree output = %q, want empty", out.String())
+	}
+}
+
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {
