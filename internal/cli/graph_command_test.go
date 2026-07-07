@@ -67,3 +67,16 @@ func TestGraphCommandJSONFlagStillEmitsJSON(t *testing.T) {
 		t.Errorf("stderr should warn that --json is deprecated\n%s", stderr)
 	}
 }
+
+func TestGraphCommandJSONAndFormatAreMutuallyExclusive(t *testing.T) {
+	dir := t.TempDir()
+	writeChainWorkspace(t, dir)
+
+	_, _, err := runGraphCommand(t, dir, "--json", "--format", "tree")
+	if err == nil {
+		t.Fatal("graph --json --format=tree: got nil error, want a mutual-exclusion error")
+	}
+	if !strings.Contains(err.Error(), "json") || !strings.Contains(err.Error(), "format") {
+		t.Errorf("error %q should name the conflicting flags", err)
+	}
+}

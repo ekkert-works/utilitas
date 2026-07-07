@@ -71,6 +71,7 @@ func NewRootCommand() *cobra.Command {
 	// MarkDeprecated writes to stdout, which would corrupt piped JSON, so the
 	// deprecation warning is logged to stderr in RunE instead.
 	_ = graphCmd.Flags().MarkHidden("json")
+	graphCmd.MarkFlagsMutuallyExclusive("json", "format")
 	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 
 	var (
