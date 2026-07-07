@@ -198,6 +198,34 @@ func TestGradleProjectReferencesBecomeDependencies(t *testing.T) {
 	}
 }
 
+func TestSettingsGradleMapsNestedModuleToItsPath(t *testing.T) {
+	settings := `rootProject.name = 'demo'
+include ':app', ':libs:util'
+`
+	app := `dependencies {
+    implementation project(':libs:util')
+}
+`
+	fsys := fstest.MapFS{
+		"settings.gradle":        &fstest.MapFile{Data: []byte(settings)},
+		"app/build.gradle":       &fstest.MapFile{Data: []byte(app)},
+		"libs/util/build.gradle": &fstest.MapFile{Data: []byte("")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "app", Language: project.Gradle, Root: "app", ManifestName: "app", ManifestDeps: []string{"libs:util"}},
+		{Name: "libs:util", Language: project.Gradle, Root: "libs/util", ManifestName: "libs:util"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
