@@ -310,6 +310,14 @@ func NewRootCommand() *cobra.Command {
 		},
 	}
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, publishCmd, ownersCmd, onboardingCmd, validateCmd)
+	checkCmd := &cobra.Command{
+		Use:   "check",
+		Short: "Enforce the workspace's dependency-constraint rules",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunCheck(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout())
+		},
+	}
+
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, publishCmd, ownersCmd, onboardingCmd, validateCmd, checkCmd)
 	return rootCmd
 }
