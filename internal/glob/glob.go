@@ -1,15 +1,16 @@
-package affected
+// Package glob matches slash-separated paths against anchored glob patterns.
+package glob
 
 import (
 	"path"
 	"strings"
 )
 
-// matchesGlob reports whether filePath matches the glob pattern. Patterns are
-// anchored to the workspace root and split on "/"; within a segment path.Match
-// handles *, ?, and character classes, none of which cross a separator, and a
-// "**" segment matches zero or more path segments.
-func matchesGlob(pattern, filePath string) bool {
+// Match reports whether filePath matches the glob pattern. Patterns are anchored
+// to the workspace root and split on "/"; within a segment path.Match handles *,
+// ?, and character classes, none of which cross a separator, and a "**" segment
+// matches zero or more path segments.
+func Match(pattern, filePath string) bool {
 	return matchSegments(strings.Split(pattern, "/"), strings.Split(filePath, "/"))
 }
 
