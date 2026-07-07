@@ -30,7 +30,7 @@ const pyprojectFile = "pyproject.toml"
 // projects to out. By default only opted-in projects are managed; includeAll
 // considers every discovered project. When writeConfig is non-nil, each released
 // project's Next version is persisted through it to that project's utilitas.yaml.
-func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error) error {
+func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error, opts ...ReleaseOption) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -42,7 +42,7 @@ func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	if err != nil {
 		return err
 	}
-	entries, err := version.Plan(projects, g, commits)
+	entries, err := planEntries(projects, g, commits, newReleaseConfig(opts))
 	if err != nil {
 		return err
 	}

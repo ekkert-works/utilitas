@@ -52,6 +52,36 @@ func TestVersionCommandCountsOnlyCommitsSinceLastTag(t *testing.T) {
 	}
 }
 
+// TestVersionCommandUsesEachProjectsOwnBaseline proves the default independent
+// mode ranges each project from its own last tag. alpha was tagged before its
+// feat landed, so it must still bump; beta was tagged at HEAD. The old global
+// baseline (the single most recent tag, beta's) would miss alpha's feat entirely.
+func TestVersionCommandUsesEachProjectsOwnBaseline(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "version: 1.0.0\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "version: 1.0.0\n")
+	commitAll(t, dir, "chore: scaffold")
+	runGit(t, dir, "tag", "-a", "example.com/alpha@1.0.0", "-m", "Release alpha 1.0.0")
+
+	writeRepoFile(t, dir, "alpha/feature.go", "package alpha\n")
+	commitAll(t, dir, "feat: alpha feature")
+
+	writeRepoFile(t, dir, "beta/feature.go", "package beta\n")
+	commitAll(t, dir, "feat: beta feature")
+	runGit(t, dir, "tag", "-a", "example.com/beta@1.0.0", "-m", "Release beta 1.0.0")
+
+	out := runVersionCommand(t, dir)
+
+	if !strings.Contains(out, "example.com/alpha") || !strings.Contains(out, "1.1.0") {
+		t.Errorf("version output = %q, want alpha bumped to 1.1.0 from its own baseline", out)
+	}
+	if strings.Contains(out, "example.com/beta") {
+		t.Errorf("version output = %q, want beta absent (tagged at HEAD, empty range)", out)
+	}
+}
+
 func runVersionCommand(t *testing.T, dir string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
