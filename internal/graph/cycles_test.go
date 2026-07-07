@@ -137,3 +137,17 @@ func TestBuildAllowingCyclesRejectsUnknownDependsOn(t *testing.T) {
 		t.Errorf("error %q should name the unknown dependency", err)
 	}
 }
+
+func TestDetectCyclesReportsSelfDependency(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{{"example.com/a", "example.com/a"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
+	}
+}
