@@ -38,10 +38,7 @@ func Plan(projects []project.Project, g *graph.Graph, commits []Commit) ([]PlanE
 			continue
 		}
 
-		current := p.Version
-		if current == "" {
-			current = defaultVersion
-		}
+		current := currentVersion(p)
 		next, err := Increment(current, bump)
 		if err != nil {
 			return nil, err
