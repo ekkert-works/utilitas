@@ -38,20 +38,15 @@ const (
 // keeping an optional leading "v". A None bump returns the version unchanged.
 func Increment(current string, bump Bump) (string, error) {
 	prefix := ""
-	body := current
-	if strings.HasPrefix(body, "v") {
+	if strings.HasPrefix(current, "v") {
 		prefix = "v"
-		body = body[1:]
 	}
 
-	parts := strings.Split(body, ".")
-	if len(parts) != 3 {
-		return "", fmt.Errorf("invalid semver %q", current)
-	}
-	major, minor, patch, err := parseTriple(parts)
+	triple, err := semverTriple(current)
 	if err != nil {
-		return "", fmt.Errorf("invalid semver %q: %w", current, err)
+		return "", err
 	}
+	major, minor, patch := triple[0], triple[1], triple[2]
 
 	switch bump {
 	case Major:
