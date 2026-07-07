@@ -184,11 +184,15 @@ func NewRootCommand() *cobra.Command {
 		Use:   "changelog",
 		Short: "Write per-project CHANGELOG.md files from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, changelogBase)
+			mode, err := project.ReadVersioningMode(os.DirFS(root))
 			if err != nil {
 				return err
 			}
-			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll)
+			commits, opts, err := resolveRelease(root, changelogBase, mode, changelogAll)
+			if err != nil {
+				return err
+			}
+			return RunChangelog(newLogger(cmd.ErrOrStderr(), logLevel), root, commits, cmd.OutOrStdout(), changelogAll, opts...)
 		},
 	}
 	changelogCmd.Flags().BoolVar(&changelogAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
