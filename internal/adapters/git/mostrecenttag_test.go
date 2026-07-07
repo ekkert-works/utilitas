@@ -57,6 +57,22 @@ func TestMostRecentProjectTagReturnsLatestForThatProject(t *testing.T) {
 	}
 }
 
+func TestMostRecentProjectTagReportsAbsenceWhenOnlyOtherProjectsTagged(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "a.txt", "1")
+	gitCommit(t, dir, "init")
+	gitRun(t, dir, "tag", "-a", "web@1.0.0", "-m", "Release web 1.0.0")
+
+	tag, ok, err := git.MostRecentProjectTag(dir, "api")
+	if err != nil {
+		t.Fatalf("MostRecentProjectTag: %v", err)
+	}
+	if ok {
+		t.Errorf("MostRecentProjectTag ok = true (tag %q), want false when api has no tag", tag)
+	}
+}
+
 func TestMostRecentTagReportsAbsenceWhenNoTags(t *testing.T) {
 	dir := t.TempDir()
 	gitInit(t, dir)
