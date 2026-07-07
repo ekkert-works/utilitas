@@ -12,8 +12,10 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/adapters/npm"
+	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/onboarding"
+	"github.com/ekkert/utilitas/internal/publish"
 )
 
 // NewRootCommand builds the utilitas CLI.
@@ -232,7 +234,11 @@ func NewRootCommand() *cobra.Command {
 		Short: "Publish released projects to their package registries",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			logger := newLogger(cmd.ErrOrStderr(), logLevel)
-			return RunPublish(logger, os.DirFS(root), npm.Publisher{}, cmd.OutOrStdout(), publishAll, publishWrite)
+			publishers := map[publish.Kind]publish.Publisher{
+				publish.Npm:  npm.Publisher{},
+				publish.Pypi: pypi.Publisher{},
+			}
+			return RunPublish(logger, os.DirFS(root), publishers, cmd.OutOrStdout(), publishAll, publishWrite)
 		},
 	}
 	publishCmd.Flags().BoolVar(&publishAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
