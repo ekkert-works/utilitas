@@ -38,6 +38,31 @@ func graphMixedWorkspace() fstest.MapFS {
 	}
 }
 
+// graphChainWorkspace makes web depend on api and api on db, with short names so
+// the rendered tree reads clearly.
+func graphChainWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"web/go.mod":        &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("name: web\n")},
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n\nrequire example.com/db v0.0.0\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"db/go.mod":         &fstest.MapFile{Data: []byte("module example.com/db\n")},
+		"db/utilitas.yaml":  &fstest.MapFile{Data: []byte("name: db\n")},
+	}
+}
+
+func TestGraphTreeRendersChainAsNestedTree(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, graphChainWorkspace(), &out, "tree", false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	want := "web\n└── api\n    └── db\n"
+	if out.String() != want {
+		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
+	}
+}
+
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {

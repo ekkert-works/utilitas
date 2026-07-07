@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,10 +30,14 @@ func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, format string, inc
 	}
 	logger.Info("built dependency graph", "nodes", len(g.Nodes()), "durationMs", time.Since(start).Milliseconds())
 
-	if format == "json" {
+	switch format {
+	case "json":
 		return writeGraphJSON(out, g)
+	case "tree":
+		return writeGraphTree(out, g)
+	default:
+		return writeGraphDOT(out, g)
 	}
-	return writeGraphDOT(out, g)
 }
 
 func writeGraphDOT(out io.Writer, g *graph.Graph) error {
@@ -52,6 +57,46 @@ func writeGraphDOT(out io.Writer, g *graph.Graph) error {
 
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+// writeGraphTree renders the graph as an indented tree, one root per project that
+// nothing depends on, descending into each project's dependencies. A project
+// reached by more than one path is expanded in full on each path.
+func writeGraphTree(out io.Writer, g *graph.Graph) error {
+	var b strings.Builder
+	for _, root := range treeRoots(g) {
+		b.WriteString(root + "\n")
+		writeTreeChildren(&b, g, root, "")
+	}
+	_, err := io.WriteString(out, b.String())
+	return err
+}
+
+// treeRoots returns the projects that nothing depends on, sorted, which are the
+// entry points of the dependency tree.
+func treeRoots(g *graph.Graph) []string {
+	var roots []string
+	for _, node := range g.Nodes() {
+		if len(g.Dependents(node)) == 0 {
+			roots = append(roots, node)
+		}
+	}
+	sort.Strings(roots)
+	return roots
+}
+
+// writeTreeChildren renders the dependencies of node, each drawn under prefix,
+// the indentation carried down from the ancestors.
+func writeTreeChildren(b *strings.Builder, g *graph.Graph, node, prefix string) {
+	deps := g.Dependencies(node)
+	for i, dep := range deps {
+		connector, childIndent := "├── ", "│   "
+		if i == len(deps)-1 {
+			connector, childIndent = "└── ", "    "
+		}
+		b.WriteString(prefix + connector + dep + "\n")
+		writeTreeChildren(b, g, dep, prefix+childIndent)
+	}
 }
 
 // edgeView and graphView are the JSON shape of the dependency graph.
