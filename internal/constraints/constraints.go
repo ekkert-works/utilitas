@@ -51,10 +51,16 @@ func Check(projects []project.Project, g *graph.Graph, rules []project.Constrain
 }
 
 // ruleForbids reports whether a rule forbids depending on a target with the
-// given root, and why. A denied glob is a violation.
+// given root, and why. A target matching a denied glob is a violation; so is a
+// target matching none of a non-empty allow-list.
 func ruleForbids(rule project.ConstraintRule, targetRoot string) (string, bool) {
 	if pattern, matched := matchAny(rule.Deny, targetRoot); matched {
 		return fmt.Sprintf("matches denied pattern %q", pattern), true
+	}
+	if len(rule.Allow) > 0 {
+		if _, matched := matchAny(rule.Allow, targetRoot); !matched {
+			return fmt.Sprintf("outside allowed patterns %v", rule.Allow), true
+		}
 	}
 	return "", false
 }
