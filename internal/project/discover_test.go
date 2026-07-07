@@ -167,6 +167,37 @@ func TestDiscoversGradleProjectFromBuildGradleKts(t *testing.T) {
 	}
 }
 
+func TestGradleProjectReferencesBecomeDependencies(t *testing.T) {
+	groovyApp := `dependencies {
+    implementation project(':lib')
+    testImplementation project(':lib')
+}
+`
+	kotlinWeb := `dependencies {
+    implementation(project(":lib"))
+}
+`
+	fsys := fstest.MapFS{
+		"app/build.gradle":     &fstest.MapFile{Data: []byte(groovyApp)},
+		"lib/build.gradle":     &fstest.MapFile{Data: []byte("")},
+		"web/build.gradle.kts": &fstest.MapFile{Data: []byte(kotlinWeb)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "app", Language: project.Gradle, Root: "app", ManifestName: "app", ManifestDeps: []string{"lib"}},
+		{Name: "lib", Language: project.Gradle, Root: "lib", ManifestName: "lib"},
+		{Name: "web", Language: project.Gradle, Root: "web", ManifestName: "web", ManifestDeps: []string{"lib"}},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
