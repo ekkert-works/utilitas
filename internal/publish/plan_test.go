@@ -69,6 +69,23 @@ func TestPlanRoutesPythonToPypiWithManifestVersion(t *testing.T) {
 	}
 }
 
+func TestPlanErrorsOnPythonVersionMismatch(t *testing.T) {
+	fsys := fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\nversion = \"3.0.0\"\n")},
+	}
+	projects := []project.Project{
+		{Name: "svc", Language: project.Python, Root: "svc", Version: "9.9.9"},
+	}
+
+	_, err := publish.Plan(fsys, projects)
+	if err == nil {
+		t.Fatal("expected an error when pyproject.toml and utilitas.yaml versions disagree")
+	}
+	if !strings.Contains(err.Error(), "svc") {
+		t.Errorf("error should name the project, got: %v", err)
+	}
+}
+
 func TestPlanErrorsOnVersionMismatch(t *testing.T) {
 	fsys := fstest.MapFS{
 		"web/package.json": &fstest.MapFile{Data: []byte(`{"name":"@org/web","version":"1.2.3"}`)},
