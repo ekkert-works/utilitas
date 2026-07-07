@@ -16,42 +16,45 @@ type ProjectChangelog struct {
 // Changelog renders a markdown release section for each released project,
 // grouping the commits that changed its files by conventional-commit type.
 func Changelog(projects []project.Project, entries []PlanEntry, commits []Commit) []ProjectChangelog {
-	byProject := commitsByProject(projects, commits)
+	return ChangelogByRange(projects, entries, uniformRanges(projects, commits))
+}
+
+// ChangelogByRange renders each released project's section from the commits in its
+// own range, keyed by project name, so an independent release attributes only that
+// project's history. A commit outside a project's range does not appear in its
+// section even when the project owns the changed file.
+func ChangelogByRange(projects []project.Project, entries []PlanEntry, commitsByProject map[string][]Commit) []ProjectChangelog {
+	index := affected.NewOwnerIndex(projects)
 
 	var logs []ProjectChangelog
 	for _, e := range entries {
-		section := renderSection(e.Next, byProject[e.Project.Name])
+		owned := ownedCommits(index, e.Project.Name, commitsByProject[e.Project.Name])
+		section := renderSection(e.Next, owned)
 		logs = append(logs, ProjectChangelog{Project: e.Project, Section: section})
 	}
 	return logs
 }
 
-// commitsByProject groups commits under the name of each project that owns one
-// of their files, so a commit touching two projects appears under both.
-func commitsByProject(projects []project.Project, commits []Commit) map[string][]Commit {
-	index := affected.NewOwnerIndex(projects)
-	byProject := make(map[string][]Commit)
-	for _, c := range commits {
-		for _, name := range ownerNames(index, c.Files) {
-			byProject[name] = append(byProject[name], c)
-		}
+// uniformRanges maps every project to the same commit range, the shape a lockstep
+// or single-range release uses.
+func uniformRanges(projects []project.Project, commits []Commit) map[string][]Commit {
+	ranges := make(map[string][]Commit, len(projects))
+	for _, p := range projects {
+		ranges[p.Name] = commits
 	}
-	return byProject
+	return ranges
 }
 
-// ownerNames returns the distinct owning-project names for the files.
-func ownerNames(index affected.OwnerIndex, files []string) []string {
-	seen := make(map[string]bool)
-	var names []string
-	for _, file := range files {
-		owner, ok := index.Owner(file)
-		if !ok || seen[owner.Name] {
-			continue
+// ownedCommits returns the commits the project named name owns, in order. A commit
+// that touches two projects is owned by both.
+func ownedCommits(index affected.OwnerIndex, name string, commits []Commit) []Commit {
+	var owned []Commit
+	for _, c := range commits {
+		if owns(index, name, c.Files) {
+			owned = append(owned, c)
 		}
-		seen[owner.Name] = true
-		names = append(names, owner.Name)
 	}
-	return names
+	return owned
 }
 
 func renderSection(nextVersion string, commits []Commit) string {

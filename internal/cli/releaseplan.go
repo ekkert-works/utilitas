@@ -48,3 +48,13 @@ func planEntries(projects []project.Project, g *graph.Graph, commits []version.C
 	}
 	return version.Plan(projects, g, commits)
 }
+
+// changelogFor renders the release changelog sections, honoring per-project
+// ranges. Without them it renders from the single commit range, which covers
+// lockstep and the single-project workspace.
+func changelogFor(projects []project.Project, entries []version.PlanEntry, commits []version.Commit, cfg releaseConfig) []version.ProjectChangelog {
+	if cfg.byProject != nil {
+		return version.ChangelogByRange(projects, entries, cfg.byProject)
+	}
+	return version.Changelog(projects, entries, commits)
+}

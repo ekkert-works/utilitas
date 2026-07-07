@@ -18,10 +18,11 @@ const changelogFile = "CHANGELOG.md"
 // projects and prepends a release section to each released project's CHANGELOG.md
 // under root. By default only opted-in projects are managed; includeAll considers
 // every discovered project.
-func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer, includeAll bool) error {
+func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer, includeAll bool, opts ...ReleaseOption) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
+	cfg := newReleaseConfig(opts)
 	fsys := os.DirFS(root)
 	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
@@ -31,12 +32,12 @@ func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, ou
 	if err != nil {
 		return err
 	}
-	entries, err := version.Plan(projects, g, commits)
+	entries, err := planEntries(projects, g, commits, cfg)
 	if err != nil {
 		return err
 	}
 
-	changelogs := version.Changelog(projects, entries, commits)
+	changelogs := changelogFor(projects, entries, commits, cfg)
 	for _, c := range changelogs {
 		if err := writeChangelog(out, root, c); err != nil {
 			return err
