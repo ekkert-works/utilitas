@@ -30,6 +30,28 @@ func TestPlanLockstepBasesTheBumpOnTheHighestCurrentVersion(t *testing.T) {
 	}
 }
 
+func TestPlanLockstepMajorBumpFromBreakingChange(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Version: "1.2.0", Root: "api", Language: project.Go},
+		{Name: "web", Version: "1.2.0", Root: "web", Language: project.Go},
+	}
+	commits := []version.Commit{
+		{Subject: "fix: small web fix", Files: []string{"web/page.go"}},
+		{Subject: "feat!: drop the legacy api", Files: []string{"api/handler.go"}},
+	}
+
+	entries, err := version.PlanLockstep(projects, commits)
+	if err != nil {
+		t.Fatalf("PlanLockstep: %v", err)
+	}
+
+	for _, e := range entries {
+		if e.Next != "2.0.0" || e.Bump != version.Major {
+			t.Errorf("%s plan = %s (%s), want 2.0.0 (major)", e.Project.Name, e.Next, e.Bump)
+		}
+	}
+}
+
 func TestPlanLockstepBumpsEveryProjectToOneVersion(t *testing.T) {
 	// A single feat touches api; web is untouched. In lockstep both move together.
 	projects := []project.Project{
