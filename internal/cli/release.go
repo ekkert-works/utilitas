@@ -133,14 +133,31 @@ func plannedReleaseFiles(entries []version.PlanEntry) []string {
 		}
 	}
 	for _, e := range entries {
-		if e.Project.Configured && e.Project.Language == project.Node {
-			files = append(files, path.Join(e.Project.Root, packageJSONFile))
+		if !e.Project.Configured {
+			continue
+		}
+		if manifest, ok := nativeManifestFile(e.Project.Language); ok {
+			files = append(files, path.Join(e.Project.Root, manifest))
 		}
 	}
 	for _, e := range entries {
 		files = append(files, path.Join(e.Project.Root, changelogFile))
 	}
 	return files
+}
+
+// nativeManifestFile returns the manifest a release rewrites for language, and
+// whether that ecosystem has one to stage. Go publishes from its tag, so it has
+// none.
+func nativeManifestFile(language project.Language) (string, bool) {
+	switch language {
+	case project.Node:
+		return packageJSONFile, true
+	case project.Python:
+		return pyprojectFile, true
+	default:
+		return "", false
+	}
 }
 
 // writeReleasePreview prints the version plan followed by the concrete actions a
