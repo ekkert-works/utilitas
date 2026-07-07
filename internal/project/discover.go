@@ -285,20 +285,25 @@ type manifestInfo struct {
 	deps []string
 }
 
-// manifestKind maps a manifest file to its language and a parser.
+// manifestKind maps a manifest file to its language and a parser. When
+// nameFromDir is set, the project's identity comes from its directory rather than
+// the manifest content, because the ecosystem (Gradle) does not record a module's
+// own name in its build file.
 type manifestKind struct {
-	filename string
-	language Language
-	parse    func(content []byte) (manifestInfo, bool, error)
+	filename    string
+	language    Language
+	parse       func(content []byte) (manifestInfo, bool, error)
+	nameFromDir bool
 }
 
 // manifestKinds lists manifests in precedence order: the first present in a
 // directory determines the project's language.
 var manifestKinds = []manifestKind{
-	{"go.mod", Go, parseGoManifest},
-	{"package.json", Node, parsePackageJSON},
-	{"pyproject.toml", Python, parsePyproject},
-	{"pom.xml", Maven, parseMaven},
+	{filename: "go.mod", language: Go, parse: parseGoManifest},
+	{filename: "package.json", language: Node, parse: parsePackageJSON},
+	{filename: "pyproject.toml", language: Python, parse: parsePyproject},
+	{filename: "pom.xml", language: Maven, parse: parseMaven},
+	{filename: "build.gradle", language: Gradle, parse: parseGradle, nameFromDir: true},
 }
 
 // detectManifest finds the first recognized manifest in dirPath and builds a
@@ -322,11 +327,15 @@ func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project,
 		if !ok {
 			continue
 		}
+		name := info.name
+		if kind.nameFromDir {
+			name = path.Base(dirPath)
+		}
 		return Project{
-			Name:         info.name,
+			Name:         name,
 			Language:     kind.language,
 			Root:         dirPath,
-			ManifestName: info.name,
+			ManifestName: name,
 			ManifestDeps: info.deps,
 		}, true, nil
 	}
@@ -456,6 +465,13 @@ func parseMaven(content []byte) (manifestInfo, bool, error) {
 		deps = append(deps, dep.GroupID+":"+dep.ArtifactID)
 	}
 	return manifestInfo{name: groupID + ":" + manifest.ArtifactID, deps: deps}, true, nil
+}
+
+// parseGradle reads a Gradle build file. A Gradle build file records no module
+// name of its own, so identity comes from the directory (see manifestKind), and
+// any build file present marks the directory as a project.
+func parseGradle(content []byte) (manifestInfo, bool, error) {
+	return manifestInfo{}, true, nil
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
