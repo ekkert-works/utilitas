@@ -4,6 +4,10 @@
 
 accepted
 
+The `validate` command described below is removed by
+[0019](0019-check-is-the-workspace-linter.md); the strict decoding this ADR introduces still
+runs on every command that reads a config, and the workspace-wide checks moved to `check`.
+
 ## Context
 
 `utilitas.yaml` was decoded with `yaml.Unmarshal` and no `KnownFields`, so an unknown or

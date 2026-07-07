@@ -4,6 +4,10 @@
 
 accepted
 
+The validate/check command split described below is revised by
+[0019](0019-check-is-the-workspace-linter.md), which merges the two and removes `validate`. The
+path-glob selection decision here stands.
+
 ## Context
 
 The graph placed no boundary rules between projects. Any project could depend on any other,
