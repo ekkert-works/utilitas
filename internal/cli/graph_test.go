@@ -63,6 +63,34 @@ func TestGraphTreeRendersChainAsNestedTree(t *testing.T) {
 	}
 }
 
+// graphTwoRootWorkspace has two independent roots whose names (web, api) are the
+// reverse of their discovery order (a-svc, z-svc), so a correct render proves the
+// roots are sorted by name rather than left in discovery order.
+func graphTwoRootWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"a-svc/go.mod":        &fstest.MapFile{Data: []byte("module example.com/asvc\n\nrequire example.com/lib-one v0.0.0\n")},
+		"a-svc/utilitas.yaml": &fstest.MapFile{Data: []byte("name: web\n")},
+		"z-svc/go.mod":        &fstest.MapFile{Data: []byte("module example.com/zsvc\n\nrequire example.com/lib-two v0.0.0\n")},
+		"z-svc/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+		"liba/go.mod":         &fstest.MapFile{Data: []byte("module example.com/lib-one\n")},
+		"liba/utilitas.yaml":  &fstest.MapFile{Data: []byte("name: lib1\n")},
+		"libb/go.mod":         &fstest.MapFile{Data: []byte("module example.com/lib-two\n")},
+		"libb/utilitas.yaml":  &fstest.MapFile{Data: []byte("name: lib2\n")},
+	}
+}
+
+func TestGraphTreeRootsAtProjectsWithNoDependents(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, graphTwoRootWorkspace(), &out, "tree", false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	want := "api\n└── lib2\nweb\n└── lib1\n"
+	if out.String() != want {
+		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
+	}
+}
+
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {
