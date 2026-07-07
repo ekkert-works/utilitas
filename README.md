@@ -426,6 +426,30 @@ that caused it:
 Error: services/api/utilitas.yaml: line 2: unknown field "task"
 ```
 
+### check
+
+Enforces the workspace's dependency-constraint rules. It reads `dependency_constraints`
+from the workspace-root `utilitas.yaml`, builds the dependency graph, and reports every
+rule a project's transitive dependencies break. On success it prints a one-line summary;
+otherwise it lists every violation and exits non-zero.
+
+```sh
+utilitas check
+```
+
+```
+no constraint violations: 2 rule(s), 5 project(s)
+```
+
+A violation names the source project, the dependency that breaks the rule, and why:
+
+```
+constraint violation: auth depends on web, which matches denied pattern "apps/**"
+Error: 1 constraint violation(s)
+```
+
+See [Dependency constraints](#dependency-constraints) for the rule format.
+
 ## Project configuration
 
 Projects are auto-detected by convention from native manifests:
@@ -457,9 +481,9 @@ managed by default; see [Opt-in projects](#opt-in-projects).
 
 `utilitas.yaml` is parsed strictly: an unknown or misspelled key is an error rather
 than a silently ignored field, so a typo fails loudly instead of changing nothing.
-`global_dependencies` is a workspace-level key and belongs only in the root file;
-it is rejected in a project's config. Run [`utilitas validate`](#validate) to check
-every config across the workspace at once.
+`global_dependencies`, `versioning`, and `dependency_constraints` are workspace-level
+keys and belong only in the root file; they are rejected in a project's config. Run
+[`utilitas validate`](#validate) to check every config across the workspace at once.
 
 ### Opt-in projects
 
@@ -510,6 +534,40 @@ segment, and `**` matches across segments, so `.github/workflows/**` covers that
 whole directory tree. This mirrors Turborepo's `globalDependencies` and Nx's
 `sharedGlobals`. Versioning, changelog, and tagging are unaffected: a shared-file
 change does not bump every project's version.
+
+### Dependency constraints
+
+Boundary rules restrict which projects may depend on which. Declare them as
+`dependency_constraints` at the top level of the workspace-root `utilitas.yaml`. A rule
+selects source projects by a path glob over their directory and constrains what those
+projects may depend on, transitively, with an `allow` list, a `deny` list, or both:
+
+```yaml
+# utilitas.yaml (workspace root)
+dependency_constraints:
+  - source: "libs/**"          # projects whose directory matches this glob
+    allow:                     # may depend only on projects matching these globs
+      - "libs/**"
+      - "utils/**"
+  - source: "apps/**"
+    deny:                      # must not depend on projects matching these globs
+      - "apps/**"
+```
+
+Each rule sets `source` and at least one of `allow` and `deny`. The globs are anchored to
+the workspace root and matched against a project's directory, with the same syntax as
+`global_dependencies`: `*`, `?`, and character classes match within a path segment, and
+`**` matches across segments. A path with no wildcard names a single directory.
+
+For every project matching `source`, [`utilitas check`](#check) inspects every project it
+transitively depends on. A dependency is a violation when it matches a `deny` glob, or when
+`allow` is set and it matches none of the `allow` globs. `deny` takes precedence within a
+rule, so a dependency matching both is a violation. A project matching several `source`
+globs is checked against each matching rule.
+
+This mirrors Nx's `depConstraints`, with projects selected by a path glob over their
+directory rather than a per-project tag. The reasoning is recorded in
+[ADR 0018](docs/adr/0018-path-glob-dependency-constraints.md).
 
 ### Tasks
 
