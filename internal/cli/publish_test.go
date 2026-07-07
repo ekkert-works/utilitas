@@ -207,3 +207,17 @@ func TestPublishLogsSummary(t *testing.T) {
 		t.Errorf("missing the publish summary log\n%s", logs.String())
 	}
 }
+
+func TestPublishLogsPypiCount(t *testing.T) {
+	npmRec := &publishRecorder{}
+	pypiRec := &publishRecorder{}
+
+	var logs, out bytes.Buffer
+	if err := cli.RunPublish(infoLogger(&logs), publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true); err != nil {
+		t.Fatalf("RunPublish: %v", err)
+	}
+
+	if !strings.Contains(logs.String(), "pypi=1") {
+		t.Errorf("summary log should count the pypi publish\n%s", logs.String())
+	}
+}
