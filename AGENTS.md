@@ -75,7 +75,14 @@ stays testable without real I/O.
 ## Domain model and correctness constraints
 
 - A project is any directory containing a recognized manifest (`go.mod`, `package.json`,
-  `pyproject.toml`). Identity and same-ecosystem dependencies come from the manifest. An
+  `pyproject.toml`, `pom.xml`, `build.gradle`, or `build.gradle.kts`). Identity and
+  same-ecosystem dependencies come from the manifest. Maven and Gradle are separate
+  `Language` values (`maven`, `gradle`), each with its own identity and default commands.
+  A Maven project's identity is `groupId:artifactId`, with `groupId` inherited from `<parent>`
+  when absent. A Gradle module records no name of its own, so its identity is the directory
+  base name, overridden by the Gradle project path from `settings.gradle`
+  (`include` and `rootProject.name`); its in-repo dependencies are `project(':name')`
+  references (see `parseGradle` and `newGradleScope` in `internal/project/discover.go`). An
   optional `utilitas.yaml` overrides the name and adds `version`, `depends_on` (the only way
   to express cross-language edges), and per-task command overrides. `Project.ManifestName` is
   the ecosystem identity used for dependency resolution and is kept stable even when `Name` is

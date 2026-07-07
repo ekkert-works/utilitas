@@ -460,6 +460,8 @@ Projects are auto-detected by convention from native manifests:
 - Go: `go.mod`
 - Node.js: `package.json`
 - Python: `pyproject.toml`
+- Java (Maven): `pom.xml`
+- Java (Gradle): `build.gradle`, `build.gradle.kts`
 
 A directory containing one of these is a project. Its name and dependencies come
 from the manifest. Discovery skips paths matched by `.gitignore` (root or nested),
@@ -508,8 +510,10 @@ matter of keeping or deleting its scaffolded file.
 
 Dependencies are inferred from native manifests within a single ecosystem: a
 `go.mod` require that resolves to another in-repo Go module, a `package.json`
-dependency whose name matches an in-repo Node project, and the equivalent for
-Python. Dependencies outside the repository are ignored.
+dependency whose name matches an in-repo Node project, the equivalent for Python,
+a Maven `<dependency>` matched by `groupId:artifactId`, and a Gradle
+`project(':name')` reference matched by module path. Dependencies outside the
+repository are ignored.
 
 Edges that cross language boundaries cannot be inferred and are declared with
 `depends_on`. A `depends_on` entry that names a project that does not exist is an
@@ -577,11 +581,13 @@ directory rather than a per-project tag. The reasoning is recorded in
 
 Each language has default task commands:
 
-| Language | `build`          | `test`          |
-| -------- | ---------------- | --------------- |
-| Go       | `go build ./...` | `go test ./...` |
-| Node.js  | `npm run build`  | `npm test`      |
-| Python   | `python -m build`| `pytest`        |
+| Language      | `build`             | `test`           |
+| ------------- | ------------------- | ---------------- |
+| Go            | `go build ./...`    | `go test ./...`  |
+| Node.js       | `npm run build`     | `npm test`       |
+| Python        | `python -m build`   | `pytest`         |
+| Java (Maven)  | `mvn -q -B compile` | `mvn -q -B test` |
+| Java (Gradle) | `gradle -q assemble`| `gradle -q test` |
 
 A project's `tasks` map is its complete task set: when present, it replaces the
 language defaults rather than merging with them. A project that lists some tasks
@@ -683,6 +689,12 @@ This is a proof of concept. Known boundaries:
 - A project rooted at the repository root hashes nested projects' files into its
   cache key, so its key is broader than strictly necessary.
 - Python dependency matching is exact and does not apply PEP 503 name normalization.
+- Gradle discovery parses the build DSL heuristically. It resolves module identity
+  from `settings.gradle`/`settings.gradle.kts` (`include` paths and
+  `rootProject.name`) and reads `project(':name')` references as in-repo
+  dependencies. It does not resolve `projectDir` relocations, `project(':x').name`
+  renames, or multi-line `include(...)` argument lists, and it ignores external
+  `group:artifact:version` coordinates, which point outside the repository.
 - Cache writes are best-effort: a failed write does not fail the task, and there is
   no cache eviction.
 - `.gitignore` handling reads the root and nested files, each governing its own
@@ -691,7 +703,8 @@ This is a proof of concept. Known boundaries:
   for any depth, globs within a segment, and negation (`!`) with last-match-wins.
   A `**` in the middle of a pattern matches a single path segment rather than any
   number of them.
-- Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
+- Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`, `mvn`,
+  `gradle`) is installed.
 - In `lockstep` mode the release commands compute the range from the single most recent tag
   reachable from HEAD, so a project released before that tag has its earlier commits omitted.
   This is by design for lockstep, which versions the workspace as a unit; use the default
