@@ -45,6 +45,9 @@ func validateConstraintRules(rules []ConstraintRule) error {
 		if strings.TrimSpace(rule.Source) == "" {
 			return &ConfigError{Path: configFile, Err: errors.New("dependency_constraints rule must set a source")}
 		}
+		if len(rule.Allow) == 0 && len(rule.Deny) == 0 {
+			return &ConfigError{Path: configFile, Err: errors.New("dependency_constraints rule must set allow or deny")}
+		}
 	}
 	return nil
 }
