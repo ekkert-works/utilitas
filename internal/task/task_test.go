@@ -17,6 +17,20 @@ func TestResolvesLanguageDefaultCommand(t *testing.T) {
 	}
 }
 
+func TestResolvesMavenDefaultCommands(t *testing.T) {
+	p := project.Project{Language: project.Maven}
+
+	build, buildOK := task.ResolveCommand(p, "build")
+	if !buildOK || build != "mvn -q -B compile" {
+		t.Errorf("ResolveCommand(maven, build) = (%q, %v), want (%q, true)", build, buildOK, "mvn -q -B compile")
+	}
+
+	test, testOK := task.ResolveCommand(p, "test")
+	if !testOK || test != "mvn -q -B test" {
+		t.Errorf("ResolveCommand(maven, test) = (%q, %v), want (%q, true)", test, testOK, "mvn -q -B test")
+	}
+}
+
 func TestConfigCommandOverridesDefault(t *testing.T) {
 	p := project.Project{
 		Language: project.Go,

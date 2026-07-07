@@ -22,6 +22,10 @@ var defaultCommands = map[project.Language]map[string]string{
 		"build": "python -m build",
 		"test":  "pytest",
 	},
+	project.Maven: {
+		"build": "mvn -q -B compile",
+		"test":  "mvn -q -B test",
+	},
 }
 
 // DefaultCommands returns a copy of the built-in task commands for a language.
