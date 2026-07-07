@@ -31,6 +31,20 @@ func TestResolvesMavenDefaultCommands(t *testing.T) {
 	}
 }
 
+func TestResolvesGradleDefaultCommands(t *testing.T) {
+	p := project.Project{Language: project.Gradle}
+
+	build, buildOK := task.ResolveCommand(p, "build")
+	if !buildOK || build != "gradle -q assemble" {
+		t.Errorf("ResolveCommand(gradle, build) = (%q, %v), want (%q, true)", build, buildOK, "gradle -q assemble")
+	}
+
+	test, testOK := task.ResolveCommand(p, "test")
+	if !testOK || test != "gradle -q test" {
+		t.Errorf("ResolveCommand(gradle, test) = (%q, %v), want (%q, true)", test, testOK, "gradle -q test")
+	}
+}
+
 func TestConfigCommandOverridesDefault(t *testing.T) {
 	p := project.Project{
 		Language: project.Go,
