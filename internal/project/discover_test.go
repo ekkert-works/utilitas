@@ -226,6 +226,27 @@ include ':app', ':libs:util'
 	}
 }
 
+func TestSettingsGradleRootProjectNameNamesTheRoot(t *testing.T) {
+	settings := `rootProject.name = 'my-application'
+`
+	fsys := fstest.MapFS{
+		"myapp/settings.gradle": &fstest.MapFile{Data: []byte(settings)},
+		"myapp/build.gradle":    &fstest.MapFile{Data: []byte("")},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "my-application", Language: project.Gradle, Root: "myapp", ManifestName: "my-application"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
