@@ -120,6 +120,17 @@ func TestGraphTreeRepeatsSharedSubtree(t *testing.T) {
 	}
 }
 
+func TestGraphUnknownFormatReturnsError(t *testing.T) {
+	var out bytes.Buffer
+	err := cli.RunGraph(nil, graphChainWorkspace(), &out, "bogus", false)
+	if err == nil {
+		t.Fatalf("RunGraph with unknown format: got nil error, want an error")
+	}
+	if !strings.Contains(err.Error(), "bogus") {
+		t.Errorf("error %q should name the unknown format", err)
+	}
+}
+
 func TestGraphTreeEmptyWorkspaceRendersNothing(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunGraph(nil, fstest.MapFS{}, &out, "tree", false); err != nil {
