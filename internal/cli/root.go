@@ -302,14 +302,6 @@ func NewRootCommand() *cobra.Command {
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 
-	validateCmd := &cobra.Command{
-		Use:   "validate",
-		Short: "Check every utilitas.yaml and the dependency graph they form",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunValidate(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout())
-		},
-	}
-
 	var checkJSON bool
 	checkCmd := &cobra.Command{
 		Use:   "check",
@@ -320,6 +312,6 @@ func NewRootCommand() *cobra.Command {
 	}
 	checkCmd.Flags().BoolVar(&checkJSON, "json", false, "emit JSON")
 
-	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, publishCmd, ownersCmd, onboardingCmd, validateCmd, checkCmd)
+	rootCmd.AddCommand(listCmd, graphCmd, affectedCmd, runCmd, versionCmd, changelogCmd, tagCmd, releaseCmd, publishCmd, ownersCmd, onboardingCmd, checkCmd)
 	return rootCmd
 }
