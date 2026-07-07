@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -15,9 +16,10 @@ import (
 
 // RunCheck lints the workspace and writes the outcome to out. It discovers the
 // managed projects, builds the dependency graph tolerating cycles, and reports
-// every dependency cycle and every dependency-constraint violation. A non-empty
-// set of problems is returned as an error so the command exits non-zero.
-func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer) error {
+// every dependency cycle and every dependency-constraint violation, as JSON when
+// asJSON is set. A non-empty set of problems is returned as an error so the
+// command exits non-zero.
+func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -41,6 +43,9 @@ func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer) error {
 		"cycles", len(cycles), "violations", len(violations),
 		"durationMs", time.Since(start).Milliseconds())
 
+	if asJSON {
+		return writeCheckJSON(out, cycles, violations)
+	}
 	return writeCheckText(out, cycles, violations, len(projects), len(rules))
 }
 
@@ -61,6 +66,49 @@ func writeCheckText(out io.Writer, cycles [][]string, violations []constraints.V
 			violation.Source, violation.Target, violation.Reason); err != nil {
 			return err
 		}
+	}
+	return checkProblemsError(cycles, violations)
+}
+
+// violationView is the JSON shape of a single constraint violation.
+type violationView struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+	Reason string `json:"reason"`
+}
+
+// checkView is the JSON shape of the whole lint outcome.
+type checkView struct {
+	Cycles     [][]string      `json:"cycles"`
+	Violations []violationView `json:"violations"`
+}
+
+// writeCheckJSON renders the lint outcome as JSON and returns an error when any
+// cycle or violation was found, so the command still exits non-zero.
+func writeCheckJSON(out io.Writer, cycles [][]string, violations []constraints.Violation) error {
+	view := checkView{Cycles: cycles, Violations: []violationView{}}
+	if view.Cycles == nil {
+		view.Cycles = [][]string{}
+	}
+	for _, violation := range violations {
+		view.Violations = append(view.Violations, violationView(violation))
+	}
+
+	encoded, err := json.MarshalIndent(view, "", "  ")
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(out, string(encoded)); err != nil {
+		return err
+	}
+	return checkProblemsError(cycles, violations)
+}
+
+// checkProblemsError returns a non-nil error naming the problem counts when any
+// cycle or violation was found, and nil otherwise.
+func checkProblemsError(cycles [][]string, violations []constraints.Violation) error {
+	if len(cycles) == 0 && len(violations) == 0 {
+		return nil
 	}
 	return fmt.Errorf("%d cycle(s), %d constraint violation(s)", len(cycles), len(violations))
 }
