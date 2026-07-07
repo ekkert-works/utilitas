@@ -22,6 +22,10 @@ const configFile = "utilitas.yaml"
 // config so npm publishes the released version.
 const packageJSONFile = "package.json"
 
+// pyprojectFile is the Python manifest whose version is kept in step with the
+// config so PyPI publishes the released version.
+const pyprojectFile = "pyproject.toml"
+
 // RunVersion writes the version plan implied by the given commits for the managed
 // projects to out. By default only opted-in projects are managed; includeAll
 // considers every discovered project. When writeConfig is non-nil, each released
@@ -71,16 +75,31 @@ func persistVersions(logger *slog.Logger, fsys fs.FS, entries []version.PlanEntr
 		}
 		written++
 
-		if e.Project.Language != project.Node {
-			continue
-		}
-		if err := writeManifestVersion(fsys, e, writeConfig); err != nil {
+		wrote, err := writeNativeManifest(fsys, e, writeConfig)
+		if err != nil {
 			return err
 		}
-		written++
+		if wrote {
+			written++
+		}
 	}
 	logger.Info("wrote versions", "files", written, "durationMs", time.Since(start).Milliseconds())
 	return nil
+}
+
+// writeNativeManifest rewrites a released project's native manifest version so the
+// version its ecosystem publishes stays in step with the config. It reports
+// whether a manifest was written; a project whose ecosystem has no manifest to
+// sync (Go) writes nothing.
+func writeNativeManifest(fsys fs.FS, e version.PlanEntry, writeConfig func(path, content string) error) (bool, error) {
+	switch e.Project.Language {
+	case project.Node:
+		return true, writeManifestVersion(fsys, e, writeConfig)
+	case project.Python:
+		return true, writePyprojectVersion(fsys, e, writeConfig)
+	default:
+		return false, nil
+	}
 }
 
 // writeConfigVersion rewrites a project's utilitas.yaml with its Next version.
@@ -106,6 +125,21 @@ func writeManifestVersion(fsys fs.FS, e version.PlanEntry, writeConfig func(path
 		return err
 	}
 	updated, err := version.SetPackageJSONVersion(string(existing), e.Next)
+	if err != nil {
+		return err
+	}
+	return writeConfig(rel, updated)
+}
+
+// writePyprojectVersion rewrites a Python project's pyproject.toml with its Next
+// version, so the version PyPI publishes stays in step with the config.
+func writePyprojectVersion(fsys fs.FS, e version.PlanEntry, writeConfig func(path, content string) error) error {
+	rel := path.Join(e.Project.Root, pyprojectFile)
+	existing, err := fs.ReadFile(fsys, rel)
+	if err != nil {
+		return err
+	}
+	updated, err := version.SetPyprojectVersion(string(existing), e.Next)
 	if err != nil {
 		return err
 	}
