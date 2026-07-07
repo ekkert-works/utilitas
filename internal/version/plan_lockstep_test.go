@@ -52,6 +52,24 @@ func TestPlanLockstepMajorBumpFromBreakingChange(t *testing.T) {
 	}
 }
 
+func TestPlanLockstepIsEmptyWithoutABump(t *testing.T) {
+	projects := []project.Project{
+		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
+	}
+	commits := []version.Commit{
+		{Subject: "docs: tidy the readme", Files: []string{"api/README.md"}},
+		{Subject: "chore: bump ci", Files: []string{"api/ci.yml"}},
+	}
+
+	entries, err := version.PlanLockstep(projects, commits)
+	if err != nil {
+		t.Fatalf("PlanLockstep: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("PlanLockstep = %+v, want an empty plan (no bump)", entries)
+	}
+}
+
 func TestPlanLockstepBumpsEveryProjectToOneVersion(t *testing.T) {
 	// A single feat touches api; web is untouched. In lockstep both move together.
 	projects := []project.Project{
