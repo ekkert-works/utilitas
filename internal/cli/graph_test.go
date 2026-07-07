@@ -13,7 +13,7 @@ import (
 
 func TestGraphLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, false, true); err != nil {
+	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, "dot", true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 	if !strings.Contains(logs.String(), "built dependency graph") || !strings.Contains(logs.String(), "nodes=") {
@@ -40,7 +40,7 @@ func graphMixedWorkspace() fstest.MapFS {
 
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, false, false); err != nil {
+	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -55,7 +55,7 @@ func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 
 func TestGraphAllIncludesUnconfiguredProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, false, true); err != nil {
+	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -67,7 +67,7 @@ func TestGraphAllIncludesUnconfiguredProjects(t *testing.T) {
 
 func TestGraphDOTEmitsEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphWorkspace(), &out, false, true); err != nil {
+	if err := cli.RunGraph(nil, graphWorkspace(), &out, "dot", true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
@@ -82,7 +82,7 @@ func TestGraphDOTEmitsEdges(t *testing.T) {
 
 func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphWorkspace(), &out, true, true); err != nil {
+	if err := cli.RunGraph(nil, graphWorkspace(), &out, "json", true); err != nil {
 		t.Fatalf("RunGraph: %v", err)
 	}
 
