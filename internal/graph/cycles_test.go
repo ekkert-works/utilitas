@@ -72,3 +72,28 @@ func TestDetectCyclesReportsLongerCycleFromSmallestNode(t *testing.T) {
 		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
 	}
 }
+
+func TestDetectCyclesReportsIndependentCyclesSorted(t *testing.T) {
+	// The x-y cycle is discovered first (its directories sort earlier), so a
+	// sorted result proves the ordering does not depend on discovery order.
+	fsys := fstest.MapFS{
+		"1/go.mod":        &fstest.MapFile{Data: []byte("module example.com/x\n")},
+		"1/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/y\n")},
+		"2/go.mod":        &fstest.MapFile{Data: []byte("module example.com/y\n")},
+		"2/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/x\n")},
+		"3/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"3/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+		"4/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"4/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{
+		{"example.com/a", "example.com/b", "example.com/a"},
+		{"example.com/x", "example.com/y", "example.com/x"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
+	}
+}
