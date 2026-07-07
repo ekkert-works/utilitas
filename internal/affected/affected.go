@@ -4,6 +4,7 @@ package affected
 import (
 	"path"
 
+	"github.com/ekkert/utilitas/internal/glob"
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -42,7 +43,7 @@ func Affected(projects []project.Project, g *graph.Graph, changedFiles, globalDe
 func changedFilesMatchGlobalDependency(changedFiles, globalDependencies []string) bool {
 	for _, file := range changedFiles {
 		for _, pattern := range globalDependencies {
-			if matchesGlob(pattern, file) {
+			if glob.Match(pattern, file) {
 				return true
 			}
 		}
