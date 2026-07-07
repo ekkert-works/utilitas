@@ -78,3 +78,23 @@ func TestDependencyConstraintsInNonRootConfigIsRejected(t *testing.T) {
 		t.Errorf("error %q should explain dependency_constraints is root-only", err)
 	}
 }
+
+func TestReadDependencyConstraintsRejectsEmptySource(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte(
+			"dependency_constraints:\n  - deny: [\"apps/**\"]\n")},
+	}
+
+	_, err := project.ReadDependencyConstraints(fsys)
+	if err == nil {
+		t.Fatal("ReadDependencyConstraints() = nil error, want a ConfigError for an empty source")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("error = %v, want a *project.ConfigError", err)
+	}
+	if !strings.Contains(err.Error(), "source") {
+		t.Errorf("error %q should name the missing source", err)
+	}
+}
