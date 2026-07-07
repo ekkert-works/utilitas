@@ -55,7 +55,11 @@ func NewRootCommand() *cobra.Command {
 		Use:   "graph",
 		Short: "Print the dependency graph as Graphviz DOT",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), graphJSON, graphAll)
+			format := "dot"
+			if graphJSON {
+				format = "json"
+			}
+			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), format, graphAll)
 		},
 	}
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")

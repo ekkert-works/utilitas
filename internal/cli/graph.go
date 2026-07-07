@@ -13,9 +13,9 @@ import (
 )
 
 // RunGraph builds the dependency graph over the managed projects and writes it to
-// out. By default only opted-in projects are managed; includeAll considers every
-// discovered project.
-func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON, includeAll bool) error {
+// out in the given format. By default only opted-in projects are managed;
+// includeAll considers every discovered project.
+func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, format string, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -29,7 +29,7 @@ func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON, includeAll
 	}
 	logger.Info("built dependency graph", "nodes", len(g.Nodes()), "durationMs", time.Since(start).Milliseconds())
 
-	if asJSON {
+	if format == "json" {
 		return writeGraphJSON(out, g)
 	}
 	return writeGraphDOT(out, g)
