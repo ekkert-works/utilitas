@@ -8,6 +8,7 @@ const (
 	Go     Language = "go"
 	Node   Language = "node"
 	Python Language = "python"
+	Maven  Language = "maven"
 )
 
 // Project is a single project discovered in the workspace.
