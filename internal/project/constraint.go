@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"io/fs"
+	"strings"
 )
 
 // ConstraintRule is a dependency boundary rule declared in the root utilitas.yaml.
@@ -31,5 +32,19 @@ func ReadDependencyConstraints(fsys fs.FS) ([]ConstraintRule, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := validateConstraintRules(cfg.DependencyConstraints); err != nil {
+		return nil, err
+	}
 	return cfg.DependencyConstraints, nil
+}
+
+// validateConstraintRules rejects rules the decoder cannot catch: a rule must
+// name a source to select projects.
+func validateConstraintRules(rules []ConstraintRule) error {
+	for _, rule := range rules {
+		if strings.TrimSpace(rule.Source) == "" {
+			return &ConfigError{Path: configFile, Err: errors.New("dependency_constraints rule must set a source")}
+		}
+	}
+	return nil
 }
