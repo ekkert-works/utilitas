@@ -220,8 +220,9 @@ utilitas version --write
 Only opted-in projects (those that already declare a `utilitas.yaml`) are
 rewritten, so `--write` never creates a config file for a project that has none,
 even under `--include-unconfigured`. For a Node project the same version is also
-written into its `package.json`, so the version npm publishes stays in step with
-the config.
+written into its `package.json`, and for a Python project into its
+`pyproject.toml`, so the version npm or PyPI publishes stays in step with the
+config.
 
 ### changelog
 
@@ -337,8 +338,8 @@ utilitas publish
 
 ```
 would publish @org/web@1.1.0 to npm
+would publish svc@3.0.0 to PyPI
 example.com/api is published via its tag
-would skip svc: publishing python is not yet supported
 ```
 
 Pass `--write` to publish:
@@ -349,17 +350,19 @@ utilitas publish --write
 
 ```
 published @org/web@1.1.0
+published svc@3.0.0
 example.com/api published via tag
-skipped svc: publishing python is not yet supported
 ```
 
 A Node project is published by running `npm publish` in its directory;
-authentication comes from npm's own configuration (`.npmrc`, `NPM_TOKEN`). Before
-publishing, the version in `package.json` is checked against any `version` in the
-project's `utilitas.yaml`, and a mismatch aborts the run before anything is
-uploaded. A Go module is already published by the tag `release --push` sends, so it
-is reported as published via its tag and nothing is uploaded. Publishing Python
-projects to PyPI is not yet supported ([#83](https://github.com/ekkert-works/utilitas/issues/83)).
+authentication comes from npm's own configuration (`.npmrc`, `NPM_TOKEN`). A Python
+project is published by building a distribution (`python -m build`) and uploading
+it (`twine upload`); authentication comes from twine's own configuration
+(`~/.pypirc`, `TWINE_*`). Before publishing, the version in `package.json` or
+`pyproject.toml` is checked against any `version` in the project's `utilitas.yaml`,
+and a mismatch aborts the run before anything is uploaded. A Go module is already
+published by the tag `release --push` sends, so it is reported as published via its
+tag and nothing is uploaded.
 
 A version already on the registry is not re-published: the registry rejects the
 duplicate and the command surfaces that error. `--include-unconfigured` includes
@@ -586,7 +589,7 @@ This is a proof of concept. Known boundaries:
   independent cadences, a project released before that tag has its earlier commits omitted
   and is under-bumped. See [ADR 0012](docs/adr/0012-release-commands-compare-against-the-last-tag.md)
   and issue #43.
-- `publish` uploads npm packages only; Go modules are published by their pushed tag and PyPI is
-  not yet supported (#83). It does not query the registry first, so a version already published
-  is re-attempted and the registry's duplicate-version error is surfaced. See
+- `publish` uploads npm and PyPI packages; Go modules are published by their pushed tag. It does
+  not query the registry first, so a version already published is re-attempted and the registry's
+  duplicate-version error is surfaced. See
   [ADR 0016](docs/adr/0016-publish-to-registries-and-sync-native-manifest-versions.md).

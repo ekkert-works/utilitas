@@ -38,9 +38,10 @@ by a test, not by convention alone.
   place that constructs concrete adapters and reads the real filesystem. Each command's `RunE`
   delegates to a `RunX` handler (for example `RunRun`, `RunVersion`) defined in its own file.
 - `internal/adapters/` holds the outbound adapters: `git` (shells out to `git`), `shell`
-  (the command `Runner`), and `cache` (the on-disk `CacheStore`).
+  (the command `Runner`), `cache` (the on-disk `CacheStore`), `npm` (the npm `Publisher`), and
+  `pypi` (the PyPI `Publisher`).
 - Every other package under `internal/` is domain: `project`, `graph`, `affected`, `version`,
-  `task`, `owners`, `onboarding`. These are pure and framework-free.
+  `task`, `owners`, `onboarding`, `publish`. These are pure and framework-free.
 - `internal/architecture/boundary_test.go` walks the domain packages and fails the build if
   any of them imports an adapter, the CLI, or cobra/pflag. When adding a package under
   `internal/`, it is treated as domain unless its top directory is listed in `adapterPackages`
