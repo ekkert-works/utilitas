@@ -52,6 +52,10 @@ type RunRequest struct {
 	Limit    int
 	// Timeout bounds how long each project's task may run. Zero means no limit.
 	Timeout time.Duration
+	// ContinueOnFailure keeps running a project's task even when a dependency
+	// failed or was skipped, instead of skipping the dependent. Dependencies still
+	// finish first; only the short-circuit is lifted.
+	ContinueOnFailure bool
 	// Cache and Keys are optional. When Cache is nil, every project runs.
 	Cache CacheStore
 	Keys  map[string]string
@@ -92,7 +96,7 @@ func Run(ctx context.Context, req RunRequest) []ProjectResult {
 		wg.Go(func() {
 			waitForDependencies(req.Graph, p, done)
 
-			if dependencyBroke(req.Graph, p, &mu, outcomes, done) {
+			if !req.ContinueOnFailure && dependencyBroke(req.Graph, p, &mu, outcomes, done) {
 				results[i] = ProjectResult{Project: p, Skipped: true}
 				record(&mu, outcomes, p.Name, skipped)
 				report(req, results[i])
