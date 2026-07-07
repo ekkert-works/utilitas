@@ -1,0 +1,37 @@
+package graph_test
+
+import (
+	"testing"
+	"testing/fstest"
+
+	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
+)
+
+// buildAllowingCycles discovers the workspace and builds a graph that tolerates
+// cycles, failing the test on any error.
+func buildAllowingCycles(t *testing.T, fsys fstest.MapFS) *graph.Graph {
+	t.Helper()
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	g, err := graph.BuildAllowingCycles(projects)
+	if err != nil {
+		t.Fatalf("BuildAllowingCycles: %v", err)
+	}
+	return g
+}
+
+func TestDetectCyclesReturnsNoneForAcyclicGraph(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	if got := g.DetectCycles(); len(got) != 0 {
+		t.Errorf("DetectCycles() = %#v, want none", got)
+	}
+}

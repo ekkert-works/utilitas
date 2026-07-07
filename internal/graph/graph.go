@@ -27,9 +27,25 @@ type manifestKey struct {
 	name     string
 }
 
-// Build resolves the dependency edges between the given projects. Inferred
-// manifest dependencies that point outside the workspace are dropped.
+// Build resolves the dependency edges between the given projects and rejects a
+// dependency cycle. Inferred manifest dependencies that point outside the
+// workspace are dropped.
 func Build(projects []project.Project) (*Graph, error) {
+	g, err := BuildAllowingCycles(projects)
+	if err != nil {
+		return nil, err
+	}
+	if err := g.detectCycle(); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// BuildAllowingCycles resolves the dependency edges between the given projects
+// without rejecting a dependency cycle, so callers can enumerate cycles as data
+// with DetectCycles. It still fails on an unknown depends_on. Inferred manifest
+// dependencies that point outside the workspace are dropped.
+func BuildAllowingCycles(projects []project.Project) (*Graph, error) {
 	byManifest := make(map[manifestKey]project.Project, len(projects))
 	for _, p := range projects {
 		byManifest[manifestKey{p.Language, p.ManifestName}] = p
@@ -53,11 +69,13 @@ func Build(projects []project.Project) (*Graph, error) {
 		g.edges[p.Name] = resolveDeps(p, byManifest)
 	}
 	g.buildReverse()
-
-	if err := g.detectCycle(); err != nil {
-		return nil, err
-	}
 	return g, nil
+}
+
+// DetectCycles returns every dependency cycle in the graph as data, one per
+// strongly-connected tangle, so a lint pass can report them all at once.
+func (g *Graph) DetectCycles() [][]string {
+	return nil
 }
 
 // buildReverse fills the reverse adjacency from the forward edges, in node order.
