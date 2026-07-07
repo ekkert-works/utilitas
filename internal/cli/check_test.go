@@ -45,3 +45,23 @@ func TestRunCheckListsViolationsAndFails(t *testing.T) {
 		t.Errorf("RunCheck output = %q, want it to name the violating projects", out.String())
 	}
 }
+
+func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	writeRepoFile(t, dir, "utilitas.yaml", "dependency_constraints:\n  - source: \"libs/**\"\n    deny: [\"apps/**\"]\n")
+	writeRepoFile(t, dir, "libs/auth/go.mod", "module example.com/auth\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "libs/auth/utilitas.yaml", "name: auth\n")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"check", "--root", dir})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("check command: %v\nstderr:\n%s", err, stderr.String())
+	}
+
+	if !strings.Contains(stdout.String(), "no constraint violations") {
+		t.Errorf("check output = %q, want a success message", stdout.String())
+	}
+}
