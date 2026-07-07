@@ -136,3 +136,15 @@ func TestDenyOverridesAllowWithinRule(t *testing.T) {
 		t.Errorf("violation reason = %q, want it to cite the deny rule", violations[0].Reason)
 	}
 }
+
+func TestSourceExcludedFromOwnClosure(t *testing.T) {
+	projects := []project.Project{
+		{Name: "web", Root: "apps/web"},
+	}
+	g := mustBuild(t, projects)
+	rules := []project.ConstraintRule{{Source: "apps/**", Deny: []string{"apps/**"}}}
+
+	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
+		t.Errorf("Check() = %v, want no self-violation", violations)
+	}
+}
