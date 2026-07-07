@@ -53,7 +53,7 @@ func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error
 // when any cycle or violation was found.
 func writeCheckText(out io.Writer, cycles [][]string, violations []constraints.Violation, projectCount, ruleCount int) error {
 	if len(cycles) == 0 && len(violations) == 0 {
-		_, err := fmt.Fprintf(out, "no constraint violations: %d rule(s), %d project(s)\n", ruleCount, projectCount)
+		_, err := fmt.Fprintf(out, "no cycles or constraint violations: %d rule(s), %d project(s)\n", ruleCount, projectCount)
 		return err
 	}
 	for _, cycle := range cycles {
