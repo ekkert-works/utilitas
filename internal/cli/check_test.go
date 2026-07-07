@@ -200,3 +200,30 @@ func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
 		t.Errorf("check output = %q, want a success message", stdout.String())
 	}
 }
+
+func TestCheckCommandJSONReportsCycles(t *testing.T) {
+	dir := t.TempDir()
+	writeRepoFile(t, dir, "a/go.mod", "module example.com/a\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "a/utilitas.yaml", "depends_on:\n  - example.com/b\n")
+	writeRepoFile(t, dir, "b/go.mod", "module example.com/b\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "b/utilitas.yaml", "depends_on:\n  - example.com/a\n")
+
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"check", "--root", dir, "--json"})
+	if err := cmd.Execute(); err == nil {
+		t.Fatal("check --json with a cycle: got nil error, want a non-zero exit")
+	}
+
+	var got struct {
+		Cycles [][]string `json:"cycles"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout.String())
+	}
+	if len(got.Cycles) == 0 {
+		t.Errorf("check --json cycles = %#v, want at least one cycle", got.Cycles)
+	}
+}
