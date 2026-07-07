@@ -404,48 +404,51 @@ utilitas owners services/api/main.go
 services/api/main.go	@org/backend
 ```
 
-### validate
-
-Checks the workspace configuration: every `utilitas.yaml` is parsed strictly and
-the dependency graph they form is built. On success it prints a one-line summary;
-otherwise it reports the first problem and exits non-zero.
-
-```sh
-utilitas validate
-```
-
-```
-utilitas.yaml valid: 3 project(s)
-```
-
-An unknown or misspelled key, a `global_dependencies` outside the workspace root, a
-blank or unresolvable `depends_on`, or a dependency cycle is reported with the file
-that caused it:
-
-```
-Error: services/api/utilitas.yaml: line 2: unknown field "task"
-```
-
 ### check
 
-Enforces the workspace's dependency-constraint rules. It reads `dependency_constraints`
-from the workspace-root `utilitas.yaml`, builds the dependency graph, and reports every
-rule a project's transitive dependencies break. On success it prints a one-line summary;
-otherwise it lists every violation and exits non-zero.
+Lints the workspace and reports every problem at once. It parses every `utilitas.yaml`
+strictly, builds the dependency graph, and reports every dependency cycle and every
+`dependency_constraints` rule a project's transitive dependencies break. On success it
+prints a one-line summary; otherwise it lists every cycle and violation and exits
+non-zero. Pass `--json` for structured output.
 
 ```sh
 utilitas check
 ```
 
 ```
-no constraint violations: 2 rule(s), 5 project(s)
+no cycles or constraint violations: 2 rule(s), 5 project(s)
 ```
 
-A violation names the source project, the dependency that breaks the rule, and why:
+A dependency cycle names the projects in the loop, started at the smallest; a violation
+names the source project, the dependency that breaks the rule, and why:
 
 ```
+dependency cycle: api -> web -> api
 constraint violation: auth depends on web, which matches denied pattern "apps/**"
-Error: 1 constraint violation(s)
+Error: 1 cycle(s), 1 constraint violation(s)
+```
+
+Each strongly-connected tangle of projects is reported as one cycle, so a knot of
+mutual dependencies produces a single line rather than one per internal loop.
+
+A malformed config (an unknown or misspelled key, a workspace-level key in a project
+file, an unresolvable `depends_on`) is reported with the file that caused it and stops
+the check before it lints the graph:
+
+```
+Error: services/api/utilitas.yaml: line 2: unknown field "task"
+```
+
+With `--json`, the cycles and violations are emitted as data:
+
+```json
+{
+  "cycles": [["api", "web", "api"]],
+  "violations": [
+    { "source": "auth", "target": "web", "reason": "matches denied pattern \"apps/**\"" }
+  ]
+}
 ```
 
 See [Dependency constraints](#dependency-constraints) for the rule format.
@@ -483,7 +486,7 @@ managed by default; see [Opt-in projects](#opt-in-projects).
 than a silently ignored field, so a typo fails loudly instead of changing nothing.
 `global_dependencies`, `versioning`, and `dependency_constraints` are workspace-level
 keys and belong only in the root file; they are rejected in a project's config. Run
-[`utilitas validate`](#validate) to check every config across the workspace at once.
+[`utilitas check`](#check) to check every config across the workspace at once.
 
 ### Opt-in projects
 
@@ -510,7 +513,8 @@ Python. Dependencies outside the repository are ignored.
 
 Edges that cross language boundaries cannot be inferred and are declared with
 `depends_on`. A `depends_on` entry that names a project that does not exist is an
-error, and a dependency cycle is reported as an error.
+error, and a dependency cycle is rejected by the project-oriented commands.
+[`utilitas check`](#check) lists every cycle at once.
 
 ### Global dependencies
 
