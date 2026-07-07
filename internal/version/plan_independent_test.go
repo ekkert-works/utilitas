@@ -35,6 +35,36 @@ func TestPlanIndependentIgnoresCommitsInRangeThatTouchAnotherProject(t *testing.
 	}
 }
 
+func TestPlanIndependentCascadesToADependentWithAnEmptyRange(t *testing.T) {
+	// web depends on api and has no commits in its own range. api's feat must
+	// still cascade a minor bump to web.
+	projects := []project.Project{
+		{Name: "web", Version: "2.0.0", Root: "web", Language: project.Go, DependsOn: []string{"api"}},
+		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	commitsByProject := map[string][]version.Commit{
+		"api": {{Subject: "feat: new endpoint", Files: []string{"api/handler.go"}}},
+		"web": nil,
+	}
+
+	entries, err := version.PlanIndependent(projects, g, commitsByProject)
+	if err != nil {
+		t.Fatalf("PlanIndependent: %v", err)
+	}
+
+	byName := make(map[string]version.PlanEntry, len(entries))
+	for _, e := range entries {
+		byName[e.Project.Name] = e
+	}
+	if e := byName["web"]; e.Next != "2.1.0" {
+		t.Errorf("web next = %q, want 2.1.0 (cascaded from api)", e.Next)
+	}
+}
+
 func TestPlanIndependentBumpsEachProjectFromItsOwnRange(t *testing.T) {
 	// Each project carries its own commit range. api saw a feat, web a fix, so
 	// they bump by different amounts from their own current versions.
