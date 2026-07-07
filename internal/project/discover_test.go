@@ -52,6 +52,33 @@ func TestDiscoversMavenProjectFromPom(t *testing.T) {
 	}
 }
 
+func TestMavenModuleInheritsGroupIDFromParent(t *testing.T) {
+	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <parent>
+    <groupId>com.example</groupId>
+    <artifactId>parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>core</artifactId>
+</project>
+`
+	fsys := fstest.MapFS{
+		"core/pom.xml": &fstest.MapFile{Data: []byte(pom)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "com.example:core", Language: project.Maven, Root: "core", ManifestName: "com.example:core"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
