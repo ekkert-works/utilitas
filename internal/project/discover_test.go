@@ -123,6 +123,28 @@ func TestMavenDependenciesAreGroupIDArtifactID(t *testing.T) {
 	}
 }
 
+func TestDiscoversGradleProjectFromBuildGradle(t *testing.T) {
+	build := `plugins {
+    id 'java'
+}
+`
+	fsys := fstest.MapFS{
+		"services/api/build.gradle": &fstest.MapFile{Data: []byte(build)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "api", Language: project.Gradle, Root: "services/api", ManifestName: "api"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},

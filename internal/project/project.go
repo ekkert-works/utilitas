@@ -9,6 +9,7 @@ const (
 	Node   Language = "node"
 	Python Language = "python"
 	Maven  Language = "maven"
+	Gradle Language = "gradle"
 )
 
 // Project is a single project discovered in the workspace.
