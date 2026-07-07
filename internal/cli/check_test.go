@@ -38,6 +38,32 @@ func TestRunCheckListsEveryCycleAndFails(t *testing.T) {
 	}
 }
 
+func TestRunCheckReportsCyclesAndViolationsTogether(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte(
+			"dependency_constraints:\n  - source: \"libs/**\"\n    deny: [\"apps/**\"]\n")},
+		"libs/auth/go.mod":        &fstest.MapFile{Data: []byte("module example.com/auth\n")},
+		"libs/auth/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/web\n")},
+		// web <-> api is a cycle, and auth -> web breaks the libs -> apps rule.
+		"apps/web/go.mod":        &fstest.MapFile{Data: []byte("module example.com/web\n")},
+		"apps/web/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/api\n")},
+		"apps/api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"apps/api/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/web\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunCheck(nil, fsys, &out)
+	if err == nil {
+		t.Fatal("RunCheck() = nil error, want a non-nil error for cycles and violations")
+	}
+	if !strings.Contains(out.String(), "dependency cycle") {
+		t.Errorf("RunCheck output = %q, want it to report the cycle", out.String())
+	}
+	if !strings.Contains(out.String(), "constraint violation") {
+		t.Errorf("RunCheck output = %q, want it to report the constraint violation", out.String())
+	}
+}
+
 func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte(
