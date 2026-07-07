@@ -31,12 +31,14 @@ func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, format string, inc
 	logger.Info("built dependency graph", "nodes", len(g.Nodes()), "durationMs", time.Since(start).Milliseconds())
 
 	switch format {
+	case "dot":
+		return writeGraphDOT(out, g)
 	case "json":
 		return writeGraphJSON(out, g)
 	case "tree":
 		return writeGraphTree(out, g)
 	default:
-		return writeGraphDOT(out, g)
+		return fmt.Errorf("unknown graph format %q (want dot, json, or tree)", format)
 	}
 }
 
