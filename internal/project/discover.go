@@ -336,12 +336,13 @@ func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project,
 // in the root file; it is part of this struct so the root file, which is the
 // union of both schemas, decodes without rejecting a valid key.
 type config struct {
-	Name               string            `yaml:"name"`
-	Version            string            `yaml:"version"`
-	DependsOn          []string          `yaml:"depends_on"`
-	Tasks              map[string]string `yaml:"tasks"`
-	GlobalDependencies []string          `yaml:"global_dependencies"`
-	Versioning         string            `yaml:"versioning"`
+	Name                  string            `yaml:"name"`
+	Version               string            `yaml:"version"`
+	DependsOn             []string          `yaml:"depends_on"`
+	Tasks                 map[string]string `yaml:"tasks"`
+	GlobalDependencies    []string          `yaml:"global_dependencies"`
+	Versioning            string            `yaml:"versioning"`
+	DependencyConstraints []ConstraintRule  `yaml:"dependency_constraints"`
 }
 
 // applyTo merges the config onto a base project: a non-empty name overrides the
