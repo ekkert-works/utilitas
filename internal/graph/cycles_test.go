@@ -97,3 +97,23 @@ func TestDetectCyclesReportsIndependentCyclesSorted(t *testing.T) {
 		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
 	}
 }
+
+func TestDetectCyclesCollapsesTangleIntoOneCycle(t *testing.T) {
+	// A complete triangle: every node depends on the other two. It holds many
+	// elementary cycles but forms one strongly-connected tangle, so it is
+	// reported as a single representative cycle.
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n  - example.com/c\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n  - example.com/c\n")},
+		"c/go.mod":        &fstest.MapFile{Data: []byte("module example.com/c\n")},
+		"c/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n  - example.com/b\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	if len(got) != 1 {
+		t.Fatalf("DetectCycles() = %#v, want a single cycle for one tangle", got)
+	}
+}
