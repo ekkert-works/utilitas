@@ -138,6 +138,36 @@ func TestBuildAllowingCyclesRejectsUnknownDependsOn(t *testing.T) {
 	}
 }
 
+func TestDetectCyclesReportsNodeCycle(t *testing.T) {
+	// Edges inferred from package.json dependencies, same-ecosystem.
+	fsys := fstest.MapFS{
+		"a/package.json": &fstest.MapFile{Data: []byte(`{"name":"@org/a","dependencies":{"@org/b":"1.0.0"}}`)},
+		"b/package.json": &fstest.MapFile{Data: []byte(`{"name":"@org/b","dependencies":{"@org/a":"1.0.0"}}`)},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{{"@org/a", "@org/b", "@org/a"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
+	}
+}
+
+func TestDetectCyclesReportsPythonCycle(t *testing.T) {
+	// Edges inferred from pyproject.toml dependencies, same-ecosystem.
+	fsys := fstest.MapFS{
+		"a/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"pkg-a\"\ndependencies = [\"pkg-b\"]\n")},
+		"b/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"pkg-b\"\ndependencies = [\"pkg-a\"]\n")},
+	}
+	g := buildAllowingCycles(t, fsys)
+
+	got := g.DetectCycles()
+	want := [][]string{{"pkg-a", "pkg-b", "pkg-a"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
+	}
+}
+
 func TestDetectCyclesReportsSelfDependency(t *testing.T) {
 	fsys := fstest.MapFS{
 		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
