@@ -152,6 +152,23 @@ func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
 	}
 }
 
+func TestReleasePreviewListsPythonPyproject(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: svc feature", Files: []string{"svc/main.py"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, releasePythonWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "svc/pyproject.toml") {
+		t.Errorf("preview should list the pyproject.toml it would write\n%s", out.String())
+	}
+	if rec.touched() {
+		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
+	}
+}
+
 func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 	rec := newReleaseRecorder()
