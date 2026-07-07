@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"io/fs"
 	"path"
@@ -297,6 +298,7 @@ var manifestKinds = []manifestKind{
 	{"go.mod", Go, parseGoManifest},
 	{"package.json", Node, parsePackageJSON},
 	{"pyproject.toml", Python, parsePyproject},
+	{"pom.xml", Maven, parseMaven},
 }
 
 // detectManifest finds the first recognized manifest in dirPath and builds a
@@ -416,6 +418,21 @@ func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
 	}
 	sort.Strings(deps)
 	return manifestInfo{name: manifest.Name, deps: emptyToNil(deps)}, manifest.Name != "", nil
+}
+
+// parseMaven extracts the groupId:artifactId identity from a Maven pom.xml.
+func parseMaven(content []byte) (manifestInfo, bool, error) {
+	var manifest struct {
+		GroupID    string `xml:"groupId"`
+		ArtifactID string `xml:"artifactId"`
+	}
+	if err := xml.Unmarshal(content, &manifest); err != nil {
+		return manifestInfo{}, false, err
+	}
+	if manifest.ArtifactID == "" {
+		return manifestInfo{}, false, nil
+	}
+	return manifestInfo{name: manifest.GroupID + ":" + manifest.ArtifactID}, true, nil
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.

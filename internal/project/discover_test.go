@@ -28,6 +28,30 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 	}
 }
 
+func TestDiscoversMavenProjectFromPom(t *testing.T) {
+	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <groupId>com.example</groupId>
+  <artifactId>api</artifactId>
+  <version>1.0.0</version>
+</project>
+`
+	fsys := fstest.MapFS{
+		"services/api/pom.xml": &fstest.MapFile{Data: []byte(pom)},
+	}
+
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover returned error: %v", err)
+	}
+
+	want := []project.Project{
+		{Name: "com.example:api", Language: project.Maven, Root: "services/api", ManifestName: "com.example:api"},
+	}
+	if !reflect.DeepEqual(projects, want) {
+		t.Errorf("Discover() = %#v, want %#v", projects, want)
+	}
+}
+
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
