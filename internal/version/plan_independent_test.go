@@ -8,6 +8,33 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
+func TestPlanIndependentIgnoresCommitsInRangeThatTouchAnotherProject(t *testing.T) {
+	// web's range happens to include a commit that only touches api's files.
+	// Since web owns none of them, it must not be bumped.
+	projects := []project.Project{
+		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
+		{Name: "web", Version: "1.0.0", Root: "web", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	apiFeat := version.Commit{Subject: "feat: new endpoint", Files: []string{"api/handler.go"}}
+	commitsByProject := map[string][]version.Commit{
+		"api": {apiFeat},
+		"web": {apiFeat},
+	}
+
+	entries, err := version.PlanIndependent(projects, g, commitsByProject)
+	if err != nil {
+		t.Fatalf("PlanIndependent: %v", err)
+	}
+
+	if len(entries) != 1 || entries[0].Project.Name != "api" {
+		t.Errorf("plan = %+v, want only api bumped", entries)
+	}
+}
+
 func TestPlanIndependentBumpsEachProjectFromItsOwnRange(t *testing.T) {
 	// Each project carries its own commit range. api saw a feat, web a fix, so
 	// they bump by different amounts from their own current versions.
