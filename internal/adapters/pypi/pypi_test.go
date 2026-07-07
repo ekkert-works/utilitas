@@ -60,3 +60,12 @@ func TestPublishBuildsAndUploadsInProjectDir(t *testing.T) {
 		t.Errorf("twine args = %q, want an upload of the built artifact", ran)
 	}
 }
+
+func TestPublishErrorsWhenAToolExitsNonZero(t *testing.T) {
+	fakeTools(t, 1)
+	proj := project.Project{Name: "svc", Root: t.TempDir()}
+
+	if err := (pypi.Publisher{}).Publish(proj, "1.2.3"); err == nil {
+		t.Fatal("expected an error when a build or upload step exits non-zero")
+	}
+}
