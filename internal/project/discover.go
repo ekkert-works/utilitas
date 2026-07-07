@@ -556,11 +556,19 @@ var gradleIncludeLine = regexp.MustCompile(`(?m)^\s*include\b(.*)$`)
 // :libs:util, dropping the leading colon.
 var gradleModulePath = regexp.MustCompile(`["']:([^"']+)["']`)
 
+// gradleRootName captures the rootProject.name assignment, which names the build
+// root project itself.
+var gradleRootName = regexp.MustCompile(`rootProject\.name\s*=\s*["']([^"']+)["']`)
+
 // newGradleScope builds a gradle scope from a settings file at root. Each include
 // path, such as :libs:util, names a module whose directory is the path segments
 // joined under root and whose identity is those segments joined by colons.
+// rootProject.name, when set, names the build root project itself.
 func newGradleScope(root string, content []byte) gradleScope {
 	identity := make(map[string]string)
+	if match := gradleRootName.FindSubmatch(content); match != nil {
+		identity[root] = string(match[1])
+	}
 	for _, include := range gradleIncludeLine.FindAllSubmatch(content, -1) {
 		for _, ref := range gradleModulePath.FindAllSubmatch(include[1], -1) {
 			modulePath := string(ref[1])
