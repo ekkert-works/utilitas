@@ -44,6 +44,28 @@ func TestVersionWriteBumpsNodePackageJSON(t *testing.T) {
 	}
 }
 
+func TestVersionWriteBumpsPythonPyproject(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: svc feature", Files: []string{"svc/main.py"}}}
+	writes := map[string]string{}
+	writeConfig := func(path, content string) error {
+		writes[path] = content
+		return nil
+	}
+
+	var out bytes.Buffer
+	if err := cli.RunVersion(nil, releasePythonWorkspace(), commits, &out, false, false, writeConfig); err != nil {
+		t.Fatalf("RunVersion: %v", err)
+	}
+
+	got, ok := writes["svc/pyproject.toml"]
+	if !ok {
+		t.Fatalf("svc/pyproject.toml was not written; writes=%v", writes)
+	}
+	if !strings.Contains(got, `version = "1.1.0"`) {
+		t.Errorf("pyproject.toml version not bumped to 1.1.0:\n%s", got)
+	}
+}
+
 func versionWorkspace() fstest.MapFS {
 	return fstest.MapFS{
 		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},

@@ -75,6 +75,18 @@ func releaseNodeWorkspace() fstest.MapFS {
 	}
 }
 
+// releasePythonWorkspace is a single configured Python project whose pyproject.toml
+// carries a version, so a release must keep it in sync with utilitas.yaml.
+func releasePythonWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte(`[project]
+name = "svc"
+version = "1.0.0"
+`)},
+		"svc/utilitas.yaml": &fstest.MapFile{Data: []byte("version: 1.0.0\n")},
+	}
+}
+
 func TestReleaseWriteBumpsNodePackageJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
 	rec := newReleaseRecorder()
