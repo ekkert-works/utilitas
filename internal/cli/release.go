@@ -36,13 +36,14 @@ type ReleaseEffects struct {
 // drives every release output from it. By default it previews the plan and
 // changes nothing; write applies it (version write-back, changelogs, one release
 // commit, then a tag per released project) and push publishes the result.
-func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, includeAll, write, push bool, effects ReleaseEffects) error {
+func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, includeAll, write, push bool, effects ReleaseEffects, opts ...ReleaseOption) error {
 	if push && !write {
 		return errors.New("release --push requires --write")
 	}
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
+	cfg := newReleaseConfig(opts)
 	projects, err := managedProjects(fsys, includeAll)
 	if err != nil {
 		return err
@@ -51,7 +52,7 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	if err != nil {
 		return err
 	}
-	entries, err := version.Plan(projects, g, commits)
+	entries, err := planEntries(projects, g, commits, cfg)
 	if err != nil {
 		return err
 	}
@@ -71,7 +72,7 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out i
 	if err := persistVersions(logger, fsys, entries, effects.WriteFile, start); err != nil {
 		return err
 	}
-	if err := persistChangelogs(fsys, projects, entries, commits, effects.WriteFile); err != nil {
+	if err := persistChangelogs(fsys, changelogFor(projects, entries, commits, cfg), effects.WriteFile); err != nil {
 		return err
 	}
 	files := plannedReleaseFiles(entries)
@@ -200,8 +201,8 @@ func ensureTagsAbsent(tags []version.Tag, tagExists func(name string) (bool, err
 // persistChangelogs prepends a release section to each released project's
 // CHANGELOG.md, reading any existing content through fsys and writing the merged
 // result through writeFile.
-func persistChangelogs(fsys fs.FS, projects []project.Project, entries []version.PlanEntry, commits []version.Commit, writeFile func(path, content string) error) error {
-	for _, c := range version.Changelog(projects, entries, commits) {
+func persistChangelogs(fsys fs.FS, changelogs []version.ProjectChangelog, writeFile func(path, content string) error) error {
+	for _, c := range changelogs {
 		rel := path.Join(c.Project.Root, changelogFile)
 		existing, err := readChangelog(fsys, rel)
 		if err != nil {

@@ -15,7 +15,7 @@ import (
 // projects and creates a git tag for each released project through createTag. By
 // default only opted-in projects are managed; includeAll considers every
 // discovered project.
-func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool) error {
+func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool, opts ...ReleaseOption) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -27,7 +27,7 @@ func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag
 	if err != nil {
 		return err
 	}
-	entries, err := version.Plan(projects, g, commits)
+	entries, err := planEntries(projects, g, commits, newReleaseConfig(opts))
 	if err != nil {
 		return err
 	}

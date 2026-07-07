@@ -206,12 +206,16 @@ func NewRootCommand() *cobra.Command {
 		Use:   "tag",
 		Short: "Create an annotated git tag for each released project",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, tagBase)
+			mode, err := project.ReadVersioningMode(os.DirFS(root))
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(root, tagBase, mode, tagAll)
 			if err != nil {
 				return err
 			}
 			createTag := func(name, message string) error { return git.CreateTag(root, name, message) }
-			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll)
+			return RunTag(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), commits, createTag, cmd.OutOrStdout(), tagAll, opts...)
 		},
 	}
 	tagCmd.Flags().BoolVar(&tagAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
@@ -227,7 +231,11 @@ func NewRootCommand() *cobra.Command {
 		Use:   "release",
 		Short: "Release affected projects: bump versions, write changelogs, commit, and tag",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, err := releaseCommits(root, releaseBase)
+			mode, err := project.ReadVersioningMode(os.DirFS(root))
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(root, releaseBase, mode, releaseAll)
 			if err != nil {
 				return err
 			}
@@ -241,7 +249,7 @@ func NewRootCommand() *cobra.Command {
 				Push:      func() error { return git.Push(root) },
 			}
 			logger := newLogger(cmd.ErrOrStderr(), logLevel)
-			return RunRelease(logger, os.DirFS(root), commits, cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, effects)
+			return RunRelease(logger, os.DirFS(root), commits, cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, effects, opts...)
 		},
 	}
 	releaseCmd.Flags().BoolVar(&releaseAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
