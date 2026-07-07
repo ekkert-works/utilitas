@@ -56,15 +56,21 @@ func NewRootCommand() *cobra.Command {
 		Use:   "graph",
 		Short: "Print the dependency graph as Graphviz DOT",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			logger := newLogger(cmd.ErrOrStderr(), logLevel)
 			format := graphFormat
 			if graphJSON {
+				logger.Warn("the --json flag is deprecated, use --format=json")
 				format = "json"
 			}
-			return RunGraph(newLogger(cmd.ErrOrStderr(), logLevel), os.DirFS(root), cmd.OutOrStdout(), format, graphAll)
+			return RunGraph(logger, os.DirFS(root), cmd.OutOrStdout(), format, graphAll)
 		},
 	}
 	graphCmd.Flags().StringVar(&graphFormat, "format", "dot", "output format: dot, json, or tree")
 	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
+	// --json predates --format; keep it working as a hidden alias. pflag's own
+	// MarkDeprecated writes to stdout, which would corrupt piped JSON, so the
+	// deprecation warning is logged to stderr in RunE instead.
+	_ = graphCmd.Flags().MarkHidden("json")
 	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
 
 	var (

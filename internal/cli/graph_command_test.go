@@ -2,6 +2,8 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/ekkert/utilitas/internal/cli"
@@ -43,5 +45,25 @@ func TestGraphCommandFormatTreeEmitsTree(t *testing.T) {
 	want := "web\n└── api\n    └── db\n"
 	if stdout != want {
 		t.Errorf("stdout:\n%q\nwant:\n%q", stdout, want)
+	}
+}
+
+func TestGraphCommandJSONFlagStillEmitsJSON(t *testing.T) {
+	dir := t.TempDir()
+	writeChainWorkspace(t, dir)
+
+	stdout, stderr, err := runGraphCommand(t, dir, "--json")
+	if err != nil {
+		t.Fatalf("graph command: %v\nstderr:\n%s", err, stderr)
+	}
+
+	var got struct {
+		Nodes []string `json:"nodes"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout)
+	}
+	if !strings.Contains(stderr, "deprecated") {
+		t.Errorf("stderr should warn that --json is deprecated\n%s", stderr)
 	}
 }
