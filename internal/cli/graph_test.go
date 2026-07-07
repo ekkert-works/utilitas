@@ -91,6 +91,35 @@ func TestGraphTreeRootsAtProjectsWithNoDependents(t *testing.T) {
 	}
 }
 
+// graphDiamondWorkspace makes web depend on both api and worker, each of which
+// depends on db, which depends on base. The db subtree is reached by two paths.
+func graphDiamondWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"web/go.mod":         &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\nrequire example.com/worker v0.0.0\n")},
+		"web/utilitas.yaml":  &fstest.MapFile{Data: []byte("name: web\n")},
+		"api/go.mod":         &fstest.MapFile{Data: []byte("module example.com/api\n\nrequire example.com/db v0.0.0\n")},
+		"api/utilitas.yaml":  &fstest.MapFile{Data: []byte("name: api\n")},
+		"work/go.mod":        &fstest.MapFile{Data: []byte("module example.com/worker\n\nrequire example.com/db v0.0.0\n")},
+		"work/utilitas.yaml": &fstest.MapFile{Data: []byte("name: worker\n")},
+		"db/go.mod":          &fstest.MapFile{Data: []byte("module example.com/db\n\nrequire example.com/base v0.0.0\n")},
+		"db/utilitas.yaml":   &fstest.MapFile{Data: []byte("name: db\n")},
+		"base/go.mod":        &fstest.MapFile{Data: []byte("module example.com/base\n")},
+		"base/utilitas.yaml": &fstest.MapFile{Data: []byte("name: base\n")},
+	}
+}
+
+func TestGraphTreeRepeatsSharedSubtree(t *testing.T) {
+	var out bytes.Buffer
+	if err := cli.RunGraph(nil, graphDiamondWorkspace(), &out, "tree", false); err != nil {
+		t.Fatalf("RunGraph: %v", err)
+	}
+
+	want := "web\n├── api\n│   └── db\n│       └── base\n└── worker\n    └── db\n        └── base\n"
+	if out.String() != want {
+		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
+	}
+}
+
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
 	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {
