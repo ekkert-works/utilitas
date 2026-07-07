@@ -45,6 +45,8 @@ func writePublishPreview(out io.Writer, actions []publish.Action) error {
 		switch a.Kind {
 		case publish.Npm:
 			fmt.Fprintf(out, "would publish %s@%s to npm\n", a.Project.Name, a.Version)
+		case publish.Pypi:
+			fmt.Fprintf(out, "would publish %s@%s to PyPI\n", a.Project.Name, a.Version)
 		case publish.GoTag:
 			fmt.Fprintf(out, "%s is published via its tag\n", a.Project.Name)
 		default:
