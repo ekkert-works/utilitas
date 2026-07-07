@@ -2,11 +2,13 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/ekkert/utilitas/internal/cli"
+	"github.com/ekkert/utilitas/internal/project"
 )
 
 func TestRunCheckListsEveryCycleAndFails(t *testing.T) {
@@ -61,6 +63,27 @@ func TestRunCheckReportsCyclesAndViolationsTogether(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "constraint violation") {
 		t.Errorf("RunCheck output = %q, want it to report the constraint violation", out.String())
+	}
+}
+
+func TestRunCheckRejectsUnknownKeyInRootConfig(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml":     &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\nbogus: true\n")},
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunCheck(nil, fsys, &out)
+	if err == nil {
+		t.Fatal("RunCheck() = nil error, want a ConfigError for the unknown root key")
+	}
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("RunCheck() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
 	}
 }
 
