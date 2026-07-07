@@ -66,6 +66,23 @@ func TestPublishPreviewListsActionsWithoutPublishing(t *testing.T) {
 	}
 }
 
+func TestPublishPreviewDescribesPyPIPublish(t *testing.T) {
+	npmRec := &publishRecorder{}
+	pypiRec := &publishRecorder{}
+
+	var out bytes.Buffer
+	if err := cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, false); err != nil {
+		t.Fatalf("RunPublish: %v", err)
+	}
+
+	if !strings.Contains(out.String(), "svc@3.0.0") || !strings.Contains(out.String(), "PyPI") {
+		t.Errorf("preview should describe the PyPI publish\n%s", out.String())
+	}
+	if len(pypiRec.published) != 0 || len(npmRec.published) != 0 {
+		t.Errorf("preview must not publish, but did: npm=%v pypi=%v", npmRec.published, pypiRec.published)
+	}
+}
+
 func TestPublishWritePublishesNodeProject(t *testing.T) {
 	rec := &publishRecorder{}
 
