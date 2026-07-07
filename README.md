@@ -590,6 +590,29 @@ On release the same version is written into a Node project's `package.json`, and
 [publish](#publish) uploads each released project to its registry. That design is
 recorded in [ADR 0016](docs/adr/0016-publish-to-registries-and-sync-native-manifest-versions.md).
 
+A `versioning` key at the top level of the workspace-root `utilitas.yaml` selects how
+the release commands (`version`, `changelog`, `tag`, `release`) version the workspace.
+It is `independent` by default, or `lockstep`:
+
+```yaml
+# utilitas.yaml (workspace root)
+versioning: lockstep   # default: independent
+```
+
+- `independent` versions each project on its own. Its commit range runs from its own
+  most recent `<name>@<version>` tag reachable from HEAD, or its full history when it
+  has none yet, so each project is bumped from its own last release. Bumps cascade to
+  dependents through the graph.
+- `lockstep` versions the whole workspace together. The commit range is the single
+  most recent tag reachable from HEAD. The next version is the highest current version
+  among the managed projects, incremented by the highest bump across that range; every
+  managed project is written to that one version, converging any drift, and each is
+  tagged at it.
+
+Both modes tag per project as `<name>@<version>` and write per-project changelogs. An
+explicit `--base` overrides the range with one shared baseline in either mode. This is
+recorded in [ADR 0017](docs/adr/0017-versioning-mode-selects-the-release-baseline.md).
+
 ## Limitations
 
 This is a proof of concept. Known boundaries:
@@ -607,11 +630,11 @@ This is a proof of concept. Known boundaries:
   A `**` in the middle of a pattern matches a single path segment rather than any
   number of them.
 - Default tasks assume the relevant toolchain (`go`, `npm`, `pytest`) is installed.
-- The release commands (`version`, `tag`, `changelog`, `release`) compute the range from the
-  single most recent tag reachable from HEAD. In a repository with several projects released on
-  independent cadences, a project released before that tag has its earlier commits omitted
-  and is under-bumped. See [ADR 0012](docs/adr/0012-release-commands-compare-against-the-last-tag.md)
-  and issue #43.
+- In `lockstep` mode the release commands compute the range from the single most recent tag
+  reachable from HEAD, so a project released before that tag has its earlier commits omitted.
+  This is by design for lockstep, which versions the workspace as a unit; use the default
+  `independent` mode for per-project baselines. See
+  [ADR 0017](docs/adr/0017-versioning-mode-selects-the-release-baseline.md).
 - `publish` uploads npm and PyPI packages; Go modules are published by their pushed tag. It does
   not query the registry first, so a version already published is re-attempted and the registry's
   duplicate-version error is surfaced. See
