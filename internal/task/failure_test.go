@@ -63,3 +63,29 @@ func TestFailedTaskSkipsDependents(t *testing.T) {
 		t.Error("web's task must not run when its dependency failed")
 	}
 }
+
+func TestContinueRunsDependentOfFailedDependency(t *testing.T) {
+	// web depends on api; api's task fails.
+	projects := []project.Project{
+		{Name: "web", Root: "web", Language: project.Go, DependsOn: []string{"api"}},
+		{Name: "api", Root: "api", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	runner := &failingRunner{failWorkdir: "api", ran: map[string]bool{}}
+	results := task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 2, ContinueOnFailure: true})
+
+	byName := indexResults(results)
+	if byName["web"].Skipped {
+		t.Error("web should run, not be skipped: ContinueOnFailure keeps going past a failed dependency")
+	}
+
+	runner.mu.Lock()
+	defer runner.mu.Unlock()
+	if !runner.ran["web"] {
+		t.Error("web's task must run when ContinueOnFailure is set, even though its dependency failed")
+	}
+}
