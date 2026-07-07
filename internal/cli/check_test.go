@@ -9,6 +9,35 @@ import (
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
+func TestRunCheckListsEveryCycleAndFails(t *testing.T) {
+	fsys := fstest.MapFS{
+		// cycle 1: a <-> b
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/b\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
+		// cycle 2: x <-> y
+		"x/go.mod":        &fstest.MapFile{Data: []byte("module example.com/x\n")},
+		"x/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/y\n")},
+		"y/go.mod":        &fstest.MapFile{Data: []byte("module example.com/y\n")},
+		"y/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/x\n")},
+	}
+	var out bytes.Buffer
+
+	err := cli.RunCheck(nil, fsys, &out)
+	if err == nil {
+		t.Fatal("RunCheck() = nil error, want a non-nil error for dependency cycles")
+	}
+	for _, name := range []string{"example.com/a", "example.com/b", "example.com/x", "example.com/y"} {
+		if !strings.Contains(out.String(), name) {
+			t.Errorf("RunCheck output = %q, want it to name cycle member %s", out.String(), name)
+		}
+	}
+	if !strings.Contains(out.String(), "cycle") {
+		t.Errorf("RunCheck output = %q, want it to mention the cycles", out.String())
+	}
+}
+
 func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte(
