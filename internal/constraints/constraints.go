@@ -33,7 +33,10 @@ func Check(projects []project.Project, g *graph.Graph, rules []project.Constrain
 			if !glob.Match(rule.Source, source.Root) {
 				continue
 			}
-			for _, target := range g.Dependencies(source.Name) {
+			for _, target := range g.DependencyClosure([]string{source.Name}) {
+				if target == source.Name {
+					continue
+				}
 				if reason, forbidden := ruleForbids(rule, rootByName[target]); forbidden {
 					violations = append(violations, Violation{
 						Source: source.Name,
