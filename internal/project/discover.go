@@ -341,6 +341,7 @@ type config struct {
 	DependsOn          []string          `yaml:"depends_on"`
 	Tasks              map[string]string `yaml:"tasks"`
 	GlobalDependencies []string          `yaml:"global_dependencies"`
+	Versioning         string            `yaml:"versioning"`
 }
 
 // applyTo merges the config onto a base project: a non-empty name overrides the
