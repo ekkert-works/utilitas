@@ -35,8 +35,8 @@ func Build(projects []project.Project) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := g.detectCycle(); err != nil {
-		return nil, err
+	if cycles := g.DetectCycles(); len(cycles) > 0 {
+		return nil, fmt.Errorf("dependency cycle: %s", strings.Join(cycles[0], " -> "))
 	}
 	return g, nil
 }
@@ -72,12 +72,6 @@ func BuildAllowingCycles(projects []project.Project) (*Graph, error) {
 	return g, nil
 }
 
-// DetectCycles returns every dependency cycle in the graph as data, one per
-// strongly-connected tangle, so a lint pass can report them all at once.
-func (g *Graph) DetectCycles() [][]string {
-	return nil
-}
-
 // buildReverse fills the reverse adjacency from the forward edges, in node order.
 func (g *Graph) buildReverse() {
 	for _, node := range g.nodes {
@@ -85,65 +79,6 @@ func (g *Graph) buildReverse() {
 			g.reverse[dep] = append(g.reverse[dep], node)
 		}
 	}
-}
-
-// node colors for cycle detection.
-const (
-	unvisited = iota
-	visiting
-	done
-)
-
-// detectCycle reports the first dependency cycle found via depth-first search.
-func (g *Graph) detectCycle() error {
-	color := make(map[string]int, len(g.nodes))
-	var path []string
-
-	var visit func(name string) error
-	visit = func(name string) error {
-		color[name] = visiting
-		path = append(path, name)
-
-		for _, dep := range g.edges[name] {
-			switch color[dep] {
-			case visiting:
-				return fmt.Errorf("dependency cycle: %s", formatCycle(path, dep))
-			case unvisited:
-				if err := visit(dep); err != nil {
-					return err
-				}
-			}
-		}
-
-		path = path[:len(path)-1]
-		color[name] = done
-		return nil
-	}
-
-	for _, name := range g.nodes {
-		if color[name] == unvisited {
-			if err := visit(name); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// formatCycle renders the cycle that closes when an edge points back to repeat.
-func formatCycle(path []string, repeat string) string {
-	start := 0
-	for i, name := range path {
-		if name == repeat {
-			start = i
-			break
-		}
-	}
-
-	cycle := make([]string, 0, len(path)-start+1)
-	cycle = append(cycle, path[start:]...)
-	cycle = append(cycle, repeat)
-	return strings.Join(cycle, " -> ")
 }
 
 // validateDependsOn rejects explicit dependencies on projects that do not exist,
