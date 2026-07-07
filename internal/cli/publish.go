@@ -11,11 +11,11 @@ import (
 )
 
 // RunPublish publishes the managed projects to their ecosystem registries. By
-// default it previews and publishes nothing; write applies it. A Node project is
-// published through the Publisher port, a Go project is reported as already
-// published by its pushed tag, and any other ecosystem is reported as not yet
-// supported.
-func RunPublish(logger *slog.Logger, fsys fs.FS, publisher publish.Publisher, out io.Writer, includeAll, write bool) error {
+// default it previews and publishes nothing; write applies it. A Node or Python
+// project is published through the Publisher port for its ecosystem, a Go project
+// is reported as already published by its pushed tag, and any other ecosystem is
+// reported as not yet supported.
+func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]publish.Publisher, out io.Writer, includeAll, write bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
@@ -35,7 +35,7 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publisher publish.Publisher, ou
 	if !write {
 		return writePublishPreview(out, actions)
 	}
-	return applyPublish(logger, publisher, out, actions, start)
+	return applyPublish(logger, publishers, out, actions, start)
 }
 
 // writePublishPreview describes what a --write run would do for each action,
@@ -54,25 +54,25 @@ func writePublishPreview(out io.Writer, actions []publish.Action) error {
 	return nil
 }
 
-// applyPublish carries out each action: a Node project is published through the
-// port, a Go project is reported as already published by its tag, and any other
-// ecosystem is reported as skipped.
-func applyPublish(logger *slog.Logger, publisher publish.Publisher, out io.Writer, actions []publish.Action, start time.Time) error {
-	published := 0
+// applyPublish carries out each action: a Node or Python project is published
+// through its ecosystem's port, a Go project is reported as already published by
+// its tag, and any other ecosystem is reported as skipped.
+func applyPublish(logger *slog.Logger, publishers map[publish.Kind]publish.Publisher, out io.Writer, actions []publish.Action, start time.Time) error {
+	counts := map[publish.Kind]int{}
 	for _, a := range actions {
 		switch a.Kind {
-		case publish.Npm:
-			if err := publisher.Publish(a.Project, a.Version); err != nil {
+		case publish.Npm, publish.Pypi:
+			if err := publishers[a.Kind].Publish(a.Project, a.Version); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "published %s@%s\n", a.Project.Name, a.Version)
-			published++
+			counts[a.Kind]++
 		case publish.GoTag:
 			fmt.Fprintf(out, "%s published via tag\n", a.Project.Name)
 		default:
 			fmt.Fprintf(out, "skipped %s: publishing %s is not yet supported\n", a.Project.Name, a.Project.Language)
 		}
 	}
-	logger.Info("published", "npm", published, "durationMs", time.Since(start).Milliseconds())
+	logger.Info("published", "npm", counts[publish.Npm], "pypi", counts[publish.Pypi], "durationMs", time.Since(start).Milliseconds())
 	return nil
 }

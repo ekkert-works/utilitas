@@ -9,6 +9,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/publish"
 )
 
 // publishRecorder is a fake publish.Publisher that records each project it was
@@ -21,6 +22,19 @@ type publishRecorder struct {
 func (r *publishRecorder) Publish(p project.Project, version string) error {
 	r.published = append(r.published, p.Name+"@"+version)
 	return r.err
+}
+
+// npmOnly wires a single recorder as the npm publisher, for the Node-only tests.
+func npmOnly(rec *publishRecorder) map[publish.Kind]publish.Publisher {
+	return map[publish.Kind]publish.Publisher{publish.Npm: rec}
+}
+
+// publishers wires a recorder per ecosystem that publishes through a port.
+func publishers(npm, pypi *publishRecorder) map[publish.Kind]publish.Publisher {
+	return map[publish.Kind]publish.Publisher{
+		publish.Npm:  npm,
+		publish.Pypi: pypi,
+	}
 }
 
 // publishMixedWorkspace pairs a configured Node, Go, and Python project, so a
@@ -40,7 +54,7 @@ func TestPublishPreviewListsActionsWithoutPublishing(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, releaseNodeWorkspace(), rec, &out, false, false); err != nil {
+	if err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, false); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 
@@ -56,7 +70,7 @@ func TestPublishWritePublishesNodeProject(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, releaseNodeWorkspace(), rec, &out, false, true); err != nil {
+	if err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, true); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 
@@ -68,23 +82,27 @@ func TestPublishWritePublishesNodeProject(t *testing.T) {
 	}
 }
 
-func TestPublishWriteReportsNonNpmWithoutPublishing(t *testing.T) {
-	rec := &publishRecorder{}
+func TestPublishWriteRoutesEachEcosystem(t *testing.T) {
+	npmRec := &publishRecorder{}
+	pypiRec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, publishMixedWorkspace(), rec, &out, false, true); err != nil {
+	if err := cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 
-	if len(rec.published) != 1 || rec.published[0] != "@org/web@1.0.0" {
-		t.Errorf("only the Node project should go through the port, got %v", rec.published)
+	if len(npmRec.published) != 1 || npmRec.published[0] != "@org/web@1.0.0" {
+		t.Errorf("the Node project should publish through the npm publisher, got %v", npmRec.published)
+	}
+	if len(pypiRec.published) != 1 || pypiRec.published[0] != "svc@3.0.0" {
+		t.Errorf("the Python project should publish through the Pypi publisher, got %v", pypiRec.published)
 	}
 	text := out.String()
+	if !strings.Contains(text, "published svc@3.0.0") {
+		t.Errorf("should report the PyPI publish\n%s", text)
+	}
 	if !strings.Contains(text, "example.com/api") || !strings.Contains(strings.ToLower(text), "tag") {
 		t.Errorf("the Go project should be reported as published via tag\n%s", text)
-	}
-	if !strings.Contains(text, "svc") || !strings.Contains(strings.ToLower(text), "not yet supported") {
-		t.Errorf("the Python project should be reported as not yet supported\n%s", text)
 	}
 }
 
@@ -96,7 +114,7 @@ func TestPublishAbortsOnVersionMismatch(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	err := cli.RunPublish(nil, fsys, rec, &out, false, true)
+	err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true)
 	if err == nil {
 		t.Fatal("a version mismatch must abort the publish")
 	}
@@ -112,7 +130,7 @@ func TestPublishNothingToPublish(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, rec, &out, false, true); err != nil {
+	if err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 
@@ -133,7 +151,7 @@ func TestPublishDefaultsToConfiguredThenIncludesUnconfigured(t *testing.T) {
 
 	rec := &publishRecorder{}
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, rec, &out, false, true); err != nil {
+	if err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 	if len(rec.published) != 1 || rec.published[0] != "@org/web@1.0.0" {
@@ -142,7 +160,7 @@ func TestPublishDefaultsToConfiguredThenIncludesUnconfigured(t *testing.T) {
 
 	recAll := &publishRecorder{}
 	var outAll bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, recAll, &outAll, true, true); err != nil {
+	if err := cli.RunPublish(nil, fsys, npmOnly(recAll), &outAll, true, true); err != nil {
 		t.Fatalf("RunPublish --include-unconfigured: %v", err)
 	}
 	if len(recAll.published) != 2 {
@@ -154,7 +172,7 @@ func TestPublishSurfacesPublisherError(t *testing.T) {
 	rec := &publishRecorder{err: errors.New("npm publish failed")}
 
 	var out bytes.Buffer
-	err := cli.RunPublish(nil, releaseNodeWorkspace(), rec, &out, false, true)
+	err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, true)
 	if err == nil {
 		t.Fatal("a failed publish must be surfaced as an error")
 	}
@@ -164,7 +182,7 @@ func TestPublishLogsSummary(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var logs, out bytes.Buffer
-	if err := cli.RunPublish(infoLogger(&logs), releaseNodeWorkspace(), rec, &out, false, true); err != nil {
+	if err := cli.RunPublish(infoLogger(&logs), releaseNodeWorkspace(), npmOnly(rec), &out, false, true); err != nil {
 		t.Fatalf("RunPublish: %v", err)
 	}
 
