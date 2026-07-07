@@ -125,6 +125,25 @@ func TestRunCheckJSONEmitsCyclesAndViolations(t *testing.T) {
 	}
 }
 
+func TestRunCheckSucceedsOnCleanWorkspace(t *testing.T) {
+	// web -> api is an acyclic edge, so the success line confirms cycles were
+	// checked and none were found.
+	fsys := fstest.MapFS{
+		"web/go.mod":        &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+		"web/utilitas.yaml": &fstest.MapFile{Data: []byte("name: web\n")},
+		"api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\n")},
+	}
+	var out bytes.Buffer
+
+	if err := cli.RunCheck(nil, fsys, &out, false); err != nil {
+		t.Fatalf("RunCheck() = %v, want success", err)
+	}
+	if !strings.Contains(strings.ToLower(out.String()), "no cycles or constraint violations") {
+		t.Errorf("RunCheck output = %q, want it to report no cycles or violations", out.String())
+	}
+}
+
 func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte(
@@ -137,7 +156,7 @@ func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	if err := cli.RunCheck(nil, fsys, &out, false); err != nil {
 		t.Fatalf("RunCheck() = %v, want success", err)
 	}
-	if !strings.Contains(strings.ToLower(out.String()), "no constraint violations") {
+	if !strings.Contains(strings.ToLower(out.String()), "no cycles or constraint violations") {
 		t.Errorf("RunCheck output = %q, want a success message", out.String())
 	}
 }
@@ -177,7 +196,7 @@ func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
 		t.Fatalf("check command: %v\nstderr:\n%s", err, stderr.String())
 	}
 
-	if !strings.Contains(stdout.String(), "no constraint violations") {
+	if !strings.Contains(stdout.String(), "no cycles or constraint violations") {
 		t.Errorf("check output = %q, want a success message", stdout.String())
 	}
 }
