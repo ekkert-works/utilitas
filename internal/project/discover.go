@@ -420,11 +420,16 @@ func parsePackageJSON(content []byte) (manifestInfo, bool, error) {
 	return manifestInfo{name: manifest.Name, deps: emptyToNil(deps)}, manifest.Name != "", nil
 }
 
-// parseMaven extracts the groupId:artifactId identity from a Maven pom.xml.
+// parseMaven extracts the groupId:artifactId identity from a Maven pom.xml. A
+// module that omits its own groupId inherits it from its <parent>, the standard
+// multi-module layout.
 func parseMaven(content []byte) (manifestInfo, bool, error) {
 	var manifest struct {
 		GroupID    string `xml:"groupId"`
 		ArtifactID string `xml:"artifactId"`
+		Parent     struct {
+			GroupID string `xml:"groupId"`
+		} `xml:"parent"`
 	}
 	if err := xml.Unmarshal(content, &manifest); err != nil {
 		return manifestInfo{}, false, err
@@ -432,7 +437,11 @@ func parseMaven(content []byte) (manifestInfo, bool, error) {
 	if manifest.ArtifactID == "" {
 		return manifestInfo{}, false, nil
 	}
-	return manifestInfo{name: manifest.GroupID + ":" + manifest.ArtifactID}, true, nil
+	groupID := manifest.GroupID
+	if groupID == "" {
+		groupID = manifest.Parent.GroupID
+	}
+	return manifestInfo{name: groupID + ":" + manifest.ArtifactID}, true, nil
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
