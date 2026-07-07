@@ -2,6 +2,7 @@ package graph_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -115,5 +116,24 @@ func TestDetectCyclesCollapsesTangleIntoOneCycle(t *testing.T) {
 	got := g.DetectCycles()
 	if len(got) != 1 {
 		t.Fatalf("DetectCycles() = %#v, want a single cycle for one tangle", got)
+	}
+}
+
+func TestBuildAllowingCyclesRejectsUnknownDependsOn(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - typo-service\n")},
+	}
+	projects, err := project.Discover(fsys)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+
+	_, err = graph.BuildAllowingCycles(projects)
+	if err == nil {
+		t.Fatal("BuildAllowingCycles() = nil error, want an error for unknown depends_on")
+	}
+	if !strings.Contains(err.Error(), "typo-service") {
+		t.Errorf("error %q should name the unknown dependency", err)
 	}
 }
