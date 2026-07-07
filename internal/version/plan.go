@@ -30,7 +30,12 @@ type PlanEntry struct {
 // dependents. Projects with no effective bump are omitted.
 func Plan(projects []project.Project, g *graph.Graph, commits []Commit) ([]PlanEntry, error) {
 	effective := CascadeBumps(g, DirectBumps(projects, commits))
+	return buildEntries(projects, effective)
+}
 
+// buildEntries turns effective bumps into plan entries, incrementing each
+// project's current version. Projects with no effective bump are omitted.
+func buildEntries(projects []project.Project, effective map[string]Bump) ([]PlanEntry, error) {
 	var entries []PlanEntry
 	for _, p := range projects {
 		bump := effective[p.Name]
