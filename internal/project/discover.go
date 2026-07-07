@@ -30,7 +30,7 @@ func Discover(fsys fs.FS) ([]Project, error) {
 	// that latency. The limit is set above the CPU count because the work waits
 	// on I/O rather than compute.
 	slots := make(chan struct{}, max(runtime.NumCPU()*2, 1))
-	projects, err := discoverDir(fsys, ".", nil, slots)
+	projects, err := discoverDir(fsys, ".", nil, gradleScope{}, slots)
 	if err != nil {
 		return nil, err
 	}
@@ -48,8 +48,8 @@ func Discover(fsys fs.FS) ([]Project, error) {
 // timing but not the result. scopes are the .gitignore scopes governing dir,
 // shallowest first; appendGitignore returns a fresh slice, so sibling subtrees
 // share nothing mutable.
-func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct{}) ([]Project, error) {
-	self, isProject, childScopes, entries, err := readDir(fsys, dir, scopes, slots)
+func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, slots chan struct{}) ([]Project, error) {
+	self, isProject, childScopes, childGradle, entries, err := readDir(fsys, dir, scopes, gs, slots)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct
 	var wg sync.WaitGroup
 	for i, child := range childDirs {
 		wg.Go(func() {
-			subtrees[i], errs[i] = discoverDir(fsys, child, childScopes, slots)
+			subtrees[i], errs[i] = discoverDir(fsys, child, childScopes, childGradle, slots)
 		})
 	}
 	wg.Wait()
@@ -87,26 +87,31 @@ func discoverDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct
 // .gitignore, and detects the project rooted there. Holding a slot only for this
 // I/O, and releasing it before the caller recurses, keeps the recursive fan-out
 // from deadlocking on the bounded slots.
-func readDir(fsys fs.FS, dir string, scopes []ignoreScope, slots chan struct{}) (Project, bool, []ignoreScope, []fs.DirEntry, error) {
+func readDir(fsys fs.FS, dir string, scopes []ignoreScope, gs gradleScope, slots chan struct{}) (Project, bool, []ignoreScope, gradleScope, []fs.DirEntry, error) {
 	slots <- struct{}{}
 	defer func() { <-slots }()
 
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
-		return Project{}, false, nil, nil, err
+		return Project{}, false, nil, gradleScope{}, nil, err
 	}
 	names := entryNames(entries)
 
 	childScopes, err := appendGitignore(scopes, fsys, dir, names)
 	if err != nil {
-		return Project{}, false, nil, nil, err
+		return Project{}, false, nil, gradleScope{}, nil, err
 	}
 
-	self, isProject, err := detectDir(fsys, dir, names)
+	childGradle, err := appendGradleSettings(gs, fsys, dir, names)
 	if err != nil {
-		return Project{}, false, nil, nil, err
+		return Project{}, false, nil, gradleScope{}, nil, err
 	}
-	return self, isProject, childScopes, entries, nil
+
+	self, isProject, err := detectDir(fsys, dir, names, childGradle)
+	if err != nil {
+		return Project{}, false, nil, gradleScope{}, nil, err
+	}
+	return self, isProject, childScopes, childGradle, entries, nil
 }
 
 // childDirsToWalk returns the subdirectories of dir to descend into, in entry
@@ -261,8 +266,8 @@ func ancestorScopes(fsys fs.FS, root string) ([]ignoreScope, error) {
 // detectDir builds the project rooted at dirPath, merging its optional config,
 // or reports that the directory is not a project. names is the set of files in
 // dirPath, so an absent manifest or config costs no open.
-func detectDir(fsys fs.FS, dirPath string, names map[string]bool) (Project, bool, error) {
-	base, found, err := detectManifest(fsys, dirPath, names)
+func detectDir(fsys fs.FS, dirPath string, names map[string]bool, gs gradleScope) (Project, bool, error) {
+	base, found, err := detectManifest(fsys, dirPath, names, gs)
 	if err != nil {
 		return Project{}, false, err
 	}
@@ -310,7 +315,7 @@ var manifestKinds = []manifestKind{
 
 // detectManifest finds the first recognized manifest in dirPath and builds a
 // base project from it. It opens a manifest only when names shows it is present.
-func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project, bool, error) {
+func detectManifest(fsys fs.FS, dirPath string, names map[string]bool, gs gradleScope) (Project, bool, error) {
 	for _, kind := range manifestKinds {
 		if !names[kind.filename] {
 			continue
@@ -331,7 +336,10 @@ func detectManifest(fsys fs.FS, dirPath string, names map[string]bool) (Project,
 		}
 		name := info.name
 		if kind.nameFromDir {
-			name = path.Base(dirPath)
+			name = gs.identityFor(dirPath)
+			if name == "" {
+				name = path.Base(dirPath)
+			}
 		}
 		return Project{
 			Name:         name,
@@ -494,6 +502,74 @@ func parseGradle(content []byte) (manifestInfo, bool, error) {
 	}
 	sort.Strings(deps)
 	return manifestInfo{deps: deps}, true, nil
+}
+
+// gradleScope carries the module identities declared by a settings.gradle,
+// governing the build root's subtree. Gradle records a module's name in the
+// build's settings, not in the module's own build file, so a module's identity is
+// resolved from the settings that include it.
+type gradleScope struct {
+	// identity maps a module directory, relative to the workspace root, to its
+	// Gradle project identity (the include path with colons between segments, such
+	// as libs:util).
+	identity map[string]string
+}
+
+// identityFor returns the Gradle identity declared for the module directory, or
+// the empty string when no settings.gradle includes it.
+func (s gradleScope) identityFor(dirPath string) string {
+	return s.identity[dirPath]
+}
+
+// gradleSettingsFile returns the settings file present in a directory, if any:
+// settings.gradle (Groovy) or settings.gradle.kts (Kotlin).
+func gradleSettingsFile(names map[string]bool) (string, bool) {
+	for _, name := range []string{"settings.gradle", "settings.gradle.kts"} {
+		if names[name] {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// appendGradleSettings establishes the gradle scope for a directory's subtree
+// when it declares a settings file, replacing any inherited scope because a
+// settings file starts a new Gradle build. A directory without one keeps the
+// inherited scope.
+func appendGradleSettings(current gradleScope, fsys fs.FS, dir string, names map[string]bool) (gradleScope, error) {
+	filename, ok := gradleSettingsFile(names)
+	if !ok {
+		return current, nil
+	}
+	content, err := fs.ReadFile(fsys, path.Join(dir, filename))
+	if err != nil {
+		return current, err
+	}
+	return newGradleScope(dir, content), nil
+}
+
+// gradleIncludeLine captures the arguments of an include statement in a settings
+// file. \b after include excludes includeBuild, which names a separate build.
+var gradleIncludeLine = regexp.MustCompile(`(?m)^\s*include\b(.*)$`)
+
+// gradleModulePath captures a colon-prefixed Gradle project path, such as
+// :libs:util, dropping the leading colon.
+var gradleModulePath = regexp.MustCompile(`["']:([^"']+)["']`)
+
+// newGradleScope builds a gradle scope from a settings file at root. Each include
+// path, such as :libs:util, names a module whose directory is the path segments
+// joined under root and whose identity is those segments joined by colons.
+func newGradleScope(root string, content []byte) gradleScope {
+	identity := make(map[string]string)
+	for _, include := range gradleIncludeLine.FindAllSubmatch(content, -1) {
+		for _, ref := range gradleModulePath.FindAllSubmatch(include[1], -1) {
+			modulePath := string(ref[1])
+			segments := strings.Split(modulePath, ":")
+			dir := path.Join(append([]string{root}, segments...)...)
+			identity[dir] = modulePath
+		}
+	}
+	return gradleScope{identity: identity}
 }
 
 // parsePyproject extracts the [project] name and dependency distribution names from pyproject.toml.
