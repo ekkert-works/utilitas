@@ -96,3 +96,17 @@ func TestAllowRuleFlagsDependencyOutsideAllowlist(t *testing.T) {
 		t.Errorf("violation = %+v, want source auth, target web", violations[0])
 	}
 }
+
+func TestAllowRuleAllowsClosureWithinAllowlist(t *testing.T) {
+	projects := []project.Project{
+		{Name: "auth", Root: "libs/auth", DependsOn: []string{"core"}},
+		{Name: "core", Root: "libs/core", DependsOn: []string{"util"}},
+		{Name: "util", Root: "utils/util"},
+	}
+	g := mustBuild(t, projects)
+	rules := []project.ConstraintRule{{Source: "libs/**", Allow: []string{"libs/**", "utils/**"}}}
+
+	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
+		t.Errorf("Check() = %v, want no violations", violations)
+	}
+}
