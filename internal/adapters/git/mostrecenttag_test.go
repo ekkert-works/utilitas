@@ -29,6 +29,34 @@ func TestMostRecentTagReturnsLatestReachable(t *testing.T) {
 	}
 }
 
+func TestMostRecentProjectTagReturnsLatestForThatProject(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir)
+	writeFile(t, dir, "a.txt", "1")
+	gitCommit(t, dir, "init")
+	gitRun(t, dir, "tag", "-a", "api@1.0.0", "-m", "Release api 1.0.0")
+
+	writeFile(t, dir, "a.txt", "2")
+	gitCommit(t, dir, "feat: more api")
+	gitRun(t, dir, "tag", "-a", "api@1.1.0", "-m", "Release api 1.1.0")
+
+	// A more recent tag for a different project must not be chosen.
+	writeFile(t, dir, "b.txt", "1")
+	gitCommit(t, dir, "feat: web")
+	gitRun(t, dir, "tag", "-a", "web@3.0.0", "-m", "Release web 3.0.0")
+
+	tag, ok, err := git.MostRecentProjectTag(dir, "api")
+	if err != nil {
+		t.Fatalf("MostRecentProjectTag: %v", err)
+	}
+	if !ok {
+		t.Fatal("MostRecentProjectTag ok = false, want api's latest tag")
+	}
+	if tag != "api@1.1.0" {
+		t.Errorf("MostRecentProjectTag = %q, want api@1.1.0", tag)
+	}
+}
+
 func TestMostRecentTagReportsAbsenceWhenNoTags(t *testing.T) {
 	dir := t.TempDir()
 	gitInit(t, dir)
