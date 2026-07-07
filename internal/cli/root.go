@@ -102,6 +102,7 @@ func NewRootCommand() *cobra.Command {
 		runTo          string
 		runJobs        int
 		runTimeout     time.Duration
+		runContinue    bool
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -114,7 +115,7 @@ func NewRootCommand() *cobra.Command {
 			}
 			store := cache.New(filepath.Join(root, ".utilitas", "cache"))
 			logger := newLogger(cmd.ErrOrStderr(), logLevel)
-			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, cmd.OutOrStdout(), runJSON, runAll)
+			return RunRun(cmd.Context(), logger, os.DirFS(root), changed, shell.Runner{}, store, args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll)
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
@@ -127,6 +128,7 @@ func NewRootCommand() *cobra.Command {
 	runCmd.Flags().BoolVar(&runUncommitted, "uncommitted", false, "scope to uncommitted changes in the working tree (compared against HEAD)")
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
+	runCmd.Flags().BoolVar(&runContinue, "continue", false, "keep running a project's task even when a dependency's task failed, instead of skipping it")
 
 	var (
 		versionJSON  bool

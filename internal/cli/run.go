@@ -23,7 +23,7 @@ import (
 // By default only opted-in projects (those that declare a utilitas.yaml) are
 // managed; the rest are neither hashed nor run. includeAll manages every
 // discovered project.
-func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, out io.Writer, asJSON, includeAll bool) error {
+func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, continueOnFailure bool, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 
 	projects, err := managedProjects(fsys, includeAll)
@@ -60,9 +60,10 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		Graph:    g,
 		Projects: toRun,
 		Task:     taskName,
-		Limit:    limit,
-		Timeout:  timeout,
-		Cache:    store,
+		Limit:             limit,
+		Timeout:           timeout,
+		ContinueOnFailure: continueOnFailure,
+		Cache:             store,
 		Keys:     keys,
 		Start:    func(p project.Project) { logStart(logger, taskName, p) },
 		Report:   func(r task.ProjectResult) { logProject(logger, taskName, r) },
