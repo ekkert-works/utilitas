@@ -13,12 +13,19 @@ type ReleaseOption func(*releaseConfig)
 
 type releaseConfig struct {
 	byProject map[string][]version.Commit
+	lockstep  bool
 }
 
 // WithPerProjectRanges plans each project from its own commit range, keyed by
 // project name. This is the independent per-project baseline.
 func WithPerProjectRanges(byProject map[string][]version.Commit) ReleaseOption {
 	return func(c *releaseConfig) { c.byProject = byProject }
+}
+
+// WithLockstep plans one shared version across the whole workspace from the single
+// commit range, bumping every managed project together.
+func WithLockstep() ReleaseOption {
+	return func(c *releaseConfig) { c.lockstep = true }
 }
 
 func newReleaseConfig(opts []ReleaseOption) releaseConfig {
@@ -33,6 +40,9 @@ func newReleaseConfig(opts []ReleaseOption) releaseConfig {
 // ranges. Without them it plans from the single commit range, which covers the
 // single-project workspace and an explicit --base override.
 func planEntries(projects []project.Project, g *graph.Graph, commits []version.Commit, cfg releaseConfig) ([]version.PlanEntry, error) {
+	if cfg.lockstep {
+		return version.PlanLockstep(projects, commits)
+	}
 	if cfg.byProject != nil {
 		return version.PlanIndependent(projects, g, cfg.byProject)
 	}
