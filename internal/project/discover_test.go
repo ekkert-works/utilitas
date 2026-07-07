@@ -420,10 +420,18 @@ func TestNestedGitignoreNegatesAParentRule(t *testing.T) {
 }
 
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
+	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <groupId>com.example</groupId>
+  <artifactId>core</artifactId>
+  <version>1.0.0</version>
+</project>
+`
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
 		"web/package.json":           &fstest.MapFile{Data: []byte(`{"name": "@org/web", "version": "1.0.0"}`)},
 		"jobs/worker/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"worker\"\nversion = \"0.1.0\"\n")},
+		"libs/core/pom.xml":          &fstest.MapFile{Data: []byte(pom)},
+		"apps/gateway/build.gradle":  &fstest.MapFile{Data: []byte("plugins { id 'java' }\n")},
 	}
 
 	projects, err := project.Discover(fsys)
@@ -431,9 +439,11 @@ func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 		t.Fatalf("Discover returned error: %v", err)
 	}
 
-	// fs.WalkDir visits paths in lexical order: jobs, services, web.
+	// fs.WalkDir visits paths in lexical order: apps, jobs, libs, services, web.
 	want := []project.Project{
+		{Name: "gateway", Language: project.Gradle, Root: "apps/gateway", ManifestName: "gateway"},
 		{Name: "worker", Language: project.Python, Root: "jobs/worker", ManifestName: "worker"},
+		{Name: "com.example:core", Language: project.Maven, Root: "libs/core", ManifestName: "com.example:core"},
 		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api", ManifestName: "github.com/org/repo/services/api"},
 		{Name: "@org/web", Language: project.Node, Root: "web", ManifestName: "@org/web"},
 	}
