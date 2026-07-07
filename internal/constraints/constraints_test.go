@@ -1,6 +1,7 @@
 package constraints_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -146,5 +147,26 @@ func TestSourceExcludedFromOwnClosure(t *testing.T) {
 
 	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
 		t.Errorf("Check() = %v, want no self-violation", violations)
+	}
+}
+
+func TestSourceGlobFlagsEachMatchingProject(t *testing.T) {
+	projects := []project.Project{
+		{Name: "authlib", Root: "libs/auth", DependsOn: []string{"web"}},
+		{Name: "corelib", Root: "libs/core", DependsOn: []string{"web"}},
+		{Name: "web", Root: "apps/web"},
+	}
+	g := mustBuild(t, projects)
+	rules := []project.ConstraintRule{{Source: "libs/**", Deny: []string{"apps/**"}}}
+
+	violations := constraints.Check(projects, g, rules)
+
+	var got []string
+	for _, v := range violations {
+		got = append(got, v.Source+"->"+v.Target)
+	}
+	want := []string{"authlib->web", "corelib->web"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("violations = %v, want %v in order", got, want)
 	}
 }
