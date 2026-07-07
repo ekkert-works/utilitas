@@ -89,3 +89,35 @@ func TestContinueRunsDependentOfFailedDependency(t *testing.T) {
 		t.Error("web's task must run when ContinueOnFailure is set, even though its dependency failed")
 	}
 }
+
+func TestContinueLiftsTheWholeSkipCascade(t *testing.T) {
+	// c depends on b, b depends on a; a's task fails. Without ContinueOnFailure the
+	// skip would cascade from a down through b to c.
+	projects := []project.Project{
+		{Name: "c", Root: "c", Language: project.Go, DependsOn: []string{"b"}},
+		{Name: "b", Root: "b", Language: project.Go, DependsOn: []string{"a"}},
+		{Name: "a", Root: "a", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	runner := &failingRunner{failWorkdir: "a", ran: map[string]bool{}}
+	results := task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 3, ContinueOnFailure: true})
+
+	byName := indexResults(results)
+	for _, name := range []string{"b", "c"} {
+		if byName[name].Skipped {
+			t.Errorf("%s should run, not be skipped: ContinueOnFailure lifts the whole skip cascade", name)
+		}
+	}
+
+	runner.mu.Lock()
+	defer runner.mu.Unlock()
+	for _, workdir := range []string{"b", "c"} {
+		if !runner.ran[workdir] {
+			t.Errorf("%s's task must run under ContinueOnFailure even though the chain root failed", workdir)
+		}
+	}
+}
