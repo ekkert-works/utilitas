@@ -120,6 +120,21 @@ func TestReleaseWriteStagesNodePackageJSON(t *testing.T) {
 	}
 }
 
+func TestReleaseWriteStagesPythonPyproject(t *testing.T) {
+	commits := []version.Commit{{Subject: "feat: svc feature", Files: []string{"svc/main.py"}}}
+	rec := newReleaseRecorder()
+
+	var out bytes.Buffer
+	if err := cli.RunRelease(nil, releasePythonWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+		t.Fatalf("RunRelease: %v", err)
+	}
+
+	want := []string{"svc/utilitas.yaml", "svc/pyproject.toml", "svc/CHANGELOG.md"}
+	if !slices.Equal(rec.commitFiles, want) {
+		t.Errorf("staged files = %v, want the bumped pyproject.toml staged too %v", rec.commitFiles, want)
+	}
+}
+
 func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: web feature", Files: []string{"web/index.js"}}}
 	rec := newReleaseRecorder()
