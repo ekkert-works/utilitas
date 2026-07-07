@@ -201,6 +201,22 @@ func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
 	}
 }
 
+func TestValidateCommandIsRemoved(t *testing.T) {
+	cmd := cli.NewRootCommand()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{"validate", "--root", t.TempDir()})
+
+	err := cmd.Execute()
+	if err == nil {
+		t.Fatal("validate command: got nil error, want an unknown-command error")
+	}
+	if !strings.Contains(err.Error(), "unknown command") || !strings.Contains(err.Error(), "validate") {
+		t.Errorf("error %q should report validate as an unknown command", err)
+	}
+}
+
 func TestCheckCommandJSONReportsCycles(t *testing.T) {
 	dir := t.TempDir()
 	writeRepoFile(t, dir, "a/go.mod", "module example.com/a\n\ngo 1.21\n")
