@@ -82,6 +82,34 @@ func TestVersionCommandUsesEachProjectsOwnBaseline(t *testing.T) {
 	}
 }
 
+// TestVersionCommandLockstepBumpsEveryProjectToTheSharedVersion drives lockstep
+// mode: a single feat touching alpha bumps every project to one shared version,
+// computed from the highest current version among them (2.0.0), so both converge
+// to 2.1.0 even though beta saw no commit.
+func TestVersionCommandLockstepBumpsEveryProjectToTheSharedVersion(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "utilitas.yaml", "versioning: lockstep\n")
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "version: 2.0.0\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "version: 1.5.0\n")
+	commitAll(t, dir, "chore: scaffold")
+
+	writeRepoFile(t, dir, "alpha/feature.go", "package alpha\n")
+	commitAll(t, dir, "feat: alpha feature")
+
+	out := runVersionCommand(t, dir)
+
+	for _, project := range []string{"example.com/alpha", "example.com/beta"} {
+		if !strings.Contains(out, project) {
+			t.Errorf("version output = %q, want %s bumped in lockstep", out, project)
+		}
+	}
+	if strings.Count(out, "2.1.0") < 2 {
+		t.Errorf("version output = %q, want both projects at the shared 2.1.0", out)
+	}
+}
+
 func runVersionCommand(t *testing.T, dir string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()

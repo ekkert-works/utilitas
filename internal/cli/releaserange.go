@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -57,10 +58,16 @@ func commitsFrom(root, ref string) ([]version.Commit, error) {
 	return commits, nil
 }
 
-// resolveRelease resolves the commits behind a release. It ranges each project
-// from its own last tag; an explicit base overrides that with one shared range.
-// It returns the shared range and any options that refine planning.
-func resolveRelease(root, base string, includeAll bool) ([]version.Commit, []ReleaseOption, error) {
+// resolveRelease resolves the commits behind a release for the versioning mode.
+// Lockstep plans one shared version from a single range (the base or the most
+// recent tag). Independent ranges each project from its own last tag, unless an
+// explicit base overrides that with one shared range. It returns the shared range
+// and any options that refine planning.
+func resolveRelease(root, base string, mode project.VersioningMode, includeAll bool) ([]version.Commit, []ReleaseOption, error) {
+	if mode == project.Lockstep {
+		commits, err := releaseCommits(root, base)
+		return commits, []ReleaseOption{WithLockstep()}, err
+	}
 	if base != "" {
 		commits, err := releaseCommits(root, base)
 		return commits, nil, err

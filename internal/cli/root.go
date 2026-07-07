@@ -15,6 +15,7 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/onboarding"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/publish"
 )
 
@@ -153,7 +154,11 @@ func NewRootCommand() *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			commits, opts, err := resolveRelease(root, versionBase, versionAll)
+			mode, err := project.ReadVersioningMode(os.DirFS(root))
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(root, versionBase, mode, versionAll)
 			if err != nil {
 				return err
 			}
