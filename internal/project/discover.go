@@ -304,6 +304,7 @@ var manifestKinds = []manifestKind{
 	{filename: "pyproject.toml", language: Python, parse: parsePyproject},
 	{filename: "pom.xml", language: Maven, parse: parseMaven},
 	{filename: "build.gradle", language: Gradle, parse: parseGradle, nameFromDir: true},
+	{filename: "build.gradle.kts", language: Gradle, parse: parseGradle, nameFromDir: true},
 }
 
 // detectManifest finds the first recognized manifest in dirPath and builds a
