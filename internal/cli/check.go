@@ -43,5 +43,11 @@ func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer) error {
 		_, err = fmt.Fprintf(out, "no constraint violations: %d rule(s), %d project(s)\n", len(rules), len(projects))
 		return err
 	}
+	for _, violation := range violations {
+		if _, err := fmt.Fprintf(out, "constraint violation: %s depends on %s, which %s\n",
+			violation.Source, violation.Target, violation.Reason); err != nil {
+			return err
+		}
+	}
 	return fmt.Errorf("%d constraint violation(s)", len(violations))
 }
