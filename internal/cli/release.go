@@ -7,9 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
-	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -26,15 +24,7 @@ func newReleaseCommand(a *app) *cobra.Command {
 		Use:   "release",
 		Short: "Release affected projects: bump versions, write changelogs, commit, and tag",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			mode, err := project.ReadVersioningMode(a.workspace())
-			if err != nil {
-				return err
-			}
-			commits, opts, err := resolveRelease(a.root, releaseBase, mode, releaseAll)
-			if err != nil {
-				return err
-			}
-			return RunRelease(a.logger(cmd.ErrOrStderr()), a.workspace(), commits, cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, a.releaseEffects(), opts...)
+			return RunRelease(a.logger(cmd.ErrOrStderr()), a.workspace(), releaseBase, a.commitSource(), cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, a.releaseEffects())
 		},
 	}
 	releaseCmd.Flags().BoolVar(&releaseAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
@@ -45,14 +35,15 @@ func newReleaseCommand(a *app) *cobra.Command {
 }
 
 // RunRelease is the one-stop-shop release: it computes the version plan once and
-// drives every release output from it. By default it previews the plan and
-// changes nothing; write applies it (version write-back, changelogs, one release
-// commit, then a tag per released project) and push publishes the result.
-func RunRelease(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, includeAll, write, push bool, effects usecases.ReleaseEffects, opts ...usecases.ReleaseOption) error {
+// drives every release output from it, resolving the commit ranges from source
+// according to the workspace's versioning mode. By default it previews the plan
+// and changes nothing; write applies it (version write-back, changelogs, one
+// release commit, then a tag per released project) and push publishes the result.
+func RunRelease(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, out io.Writer, includeAll, write, push bool, effects usecases.ReleaseEffects) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	result, err := usecases.Release(fsys, commits, includeAll, write, push, effects, opts...)
+	result, err := usecases.Release(fsys, base, includeAll, write, push, effects, source)
 	if err != nil {
 		return err
 	}
