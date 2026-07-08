@@ -11,7 +11,40 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newGraphCommand) }
+
+func newGraphCommand(a *app) *cobra.Command {
+	var (
+		graphFormat string
+		graphJSON   bool
+		graphAll    bool
+	)
+	graphCmd := &cobra.Command{
+		Use:   "graph",
+		Short: "Print the dependency graph as Graphviz DOT",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			logger := a.logger(cmd.ErrOrStderr())
+			format := graphFormat
+			if graphJSON {
+				logger.Warn("the --json flag is deprecated, use --format=json")
+				format = "json"
+			}
+			return RunGraph(logger, a.workspace(), cmd.OutOrStdout(), format, graphAll)
+		},
+	}
+	graphCmd.Flags().StringVar(&graphFormat, "format", "dot", "output format: dot, json, or tree")
+	graphCmd.Flags().BoolVar(&graphJSON, "json", false, "emit JSON")
+	// --json predates --format; keep it working as a hidden alias. pflag's own
+	// MarkDeprecated writes to stdout, which would corrupt piped JSON, so the
+	// deprecation warning is logged to stderr in RunE instead.
+	_ = graphCmd.Flags().MarkHidden("json")
+	graphCmd.MarkFlagsMutuallyExclusive("json", "format")
+	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	return graphCmd
+}
 
 // RunGraph builds the dependency graph over the managed projects and writes it to
 // out in the given format. By default only opted-in projects are managed;

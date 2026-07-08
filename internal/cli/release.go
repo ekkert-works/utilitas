@@ -14,7 +14,39 @@ import (
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newReleaseCommand) }
+
+func newReleaseCommand(a *app) *cobra.Command {
+	var (
+		releaseAll   bool
+		releaseWrite bool
+		releasePush  bool
+		releaseBase  string
+	)
+	releaseCmd := &cobra.Command{
+		Use:   "release",
+		Short: "Release affected projects: bump versions, write changelogs, commit, and tag",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			mode, err := project.ReadVersioningMode(a.workspace())
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(a.root, releaseBase, mode, releaseAll)
+			if err != nil {
+				return err
+			}
+			return RunRelease(a.logger(cmd.ErrOrStderr()), a.workspace(), commits, cmd.OutOrStdout(), releaseAll, releaseWrite, releasePush, a.releaseEffects(), opts...)
+		},
+	}
+	releaseCmd.Flags().BoolVar(&releaseAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	releaseCmd.Flags().BoolVar(&releaseWrite, "write", false, "apply the release: write versions and changelogs, commit, and tag")
+	releaseCmd.Flags().BoolVar(&releasePush, "push", false, "push the release commit and tags to origin (requires --write)")
+	releaseCmd.Flags().StringVar(&releaseBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	return releaseCmd
+}
 
 // ReleaseEffects are the side effects RunRelease performs when applying a
 // release. They are the edge ports the CLI wires to the real filesystem and git;

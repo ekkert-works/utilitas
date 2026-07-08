@@ -11,7 +11,27 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newListCommand) }
+
+func newListCommand(a *app) *cobra.Command {
+	var (
+		listJSON bool
+		listAll  bool
+	)
+	listCmd := &cobra.Command{
+		Use:   "list",
+		Short: "List the projects utilitas manages",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunList(a.logger(cmd.ErrOrStderr()), a.workspace(), cmd.OutOrStdout(), listJSON, listAll)
+		},
+	}
+	listCmd.Flags().BoolVar(&listJSON, "json", false, "emit JSON")
+	listCmd.Flags().BoolVar(&listAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	return listCmd
+}
 
 // RunList lists the projects utilitas manages and writes them to out. By default
 // that is the opted-in projects; includeAll lists every discovered project.

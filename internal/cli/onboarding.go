@@ -8,7 +8,23 @@ import (
 
 	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newOnboardingCommand) }
+
+func newOnboardingCommand(a *app) *cobra.Command {
+	var onboardingDryRun bool
+	onboardingCmd := &cobra.Command{
+		Use:   "onboarding",
+		Short: "Set up the workspace for utilitas and show example commands",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunOnboard(a.root, a.onboardingPrerequisites(), onboardingDryRun, cmd.OutOrStdout())
+		},
+	}
+	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
+	return onboardingCmd
+}
 
 // RunOnboard sets up the workspace at root for utilitas: it reports
 // prerequisites, applies the pending setup actions (unless dryRun), and prints

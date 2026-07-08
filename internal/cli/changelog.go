@@ -9,8 +9,37 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newChangelogCommand) }
+
+func newChangelogCommand(a *app) *cobra.Command {
+	var (
+		changelogAll  bool
+		changelogBase string
+	)
+	changelogCmd := &cobra.Command{
+		Use:   "changelog",
+		Short: "Write per-project CHANGELOG.md files from conventional commits",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			mode, err := project.ReadVersioningMode(a.workspace())
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(a.root, changelogBase, mode, changelogAll)
+			if err != nil {
+				return err
+			}
+			return RunChangelog(a.logger(cmd.ErrOrStderr()), a.root, commits, cmd.OutOrStdout(), changelogAll, opts...)
+		},
+	}
+	changelogCmd.Flags().BoolVar(&changelogAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	changelogCmd.Flags().StringVar(&changelogBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	return changelogCmd
+}
 
 const changelogFile = "CHANGELOG.md"
 

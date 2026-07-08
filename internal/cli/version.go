@@ -13,7 +13,43 @@ import (
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newVersionCommand) }
+
+func newVersionCommand(a *app) *cobra.Command {
+	var (
+		versionJSON  bool
+		versionAll   bool
+		versionWrite bool
+		versionBase  string
+	)
+	versionCmd := &cobra.Command{
+		Use:   "version",
+		Short: "Print the planned version changes from conventional commits",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			mode, err := project.ReadVersioningMode(a.workspace())
+			if err != nil {
+				return err
+			}
+			commits, opts, err := resolveRelease(a.root, versionBase, mode, versionAll)
+			if err != nil {
+				return err
+			}
+			var writeConfig func(path, content string) error
+			if versionWrite {
+				writeConfig = a.writeFile
+			}
+			return RunVersion(a.logger(cmd.ErrOrStderr()), a.workspace(), commits, cmd.OutOrStdout(), versionJSON, versionAll, writeConfig, opts...)
+		},
+	}
+	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
+	versionCmd.Flags().BoolVar(&versionAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	versionCmd.Flags().BoolVar(&versionWrite, "write", false, "write the computed version back to each released project's utilitas.yaml")
+	versionCmd.Flags().StringVar(&versionBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	return versionCmd
+}
 
 // configFile is the per-project config the version write-back rewrites.
 const configFile = "utilitas.yaml"
