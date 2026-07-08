@@ -10,9 +10,11 @@ import (
 // TestPlanTagsNamesEachReleasedProject checks that a released project yields a
 // name@version tag.
 func TestPlanTagsNamesEachReleasedProject(t *testing.T) {
-	commits := []version.Commit{{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}}
+	source := commitSourceStub{
+		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
+	}.source()
 
-	tags, err := usecases.PlanTags(versionWorkspace(), commits, false)
+	tags, err := usecases.PlanTags(versionWorkspace(), "main", false, source)
 	if err != nil {
 		t.Fatalf("PlanTags: %v", err)
 	}

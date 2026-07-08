@@ -7,9 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
-	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -24,15 +22,7 @@ func newTagCommand(a *app) *cobra.Command {
 		Use:   "tag",
 		Short: "Create an annotated git tag for each released project",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			mode, err := project.ReadVersioningMode(a.workspace())
-			if err != nil {
-				return err
-			}
-			commits, opts, err := resolveRelease(a.root, tagBase, mode, tagAll)
-			if err != nil {
-				return err
-			}
-			return RunTag(a.logger(cmd.ErrOrStderr()), a.workspace(), commits, a.createTag, cmd.OutOrStdout(), tagAll, opts...)
+			return RunTag(a.logger(cmd.ErrOrStderr()), a.workspace(), tagBase, a.commitSource(), a.createTag, cmd.OutOrStdout(), tagAll)
 		},
 	}
 	tagCmd.Flags().BoolVar(&tagAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
@@ -40,15 +30,15 @@ func newTagCommand(a *app) *cobra.Command {
 	return tagCmd
 }
 
-// RunTag computes the version plan implied by the commits for the managed
-// projects and creates a git tag for each released project through createTag. By
-// default only opted-in projects are managed; includeAll considers every
-// discovered project.
-func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool, opts ...usecases.ReleaseOption) error {
+// RunTag computes the version plan for the managed projects and creates a git tag
+// for each released project through createTag, resolving the commit ranges from
+// source according to the workspace's versioning mode. By default only opted-in
+// projects are managed; includeAll considers every discovered project.
+func RunTag(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, createTag func(name, message string) error, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	tags, err := usecases.PlanTags(fsys, commits, includeAll, opts...)
+	tags, err := usecases.PlanTags(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}
