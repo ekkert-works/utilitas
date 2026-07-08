@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -10,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/owners"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -30,40 +29,21 @@ func newOwnersCommand(a *app) *cobra.Command {
 	return ownersCmd
 }
 
-// codeownersLocations are the paths searched for a CODEOWNERS file, in order.
-var codeownersLocations = []string{"CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"}
-
 // RunOwners resolves the owners of targetPath from the workspace's CODEOWNERS
 // file and writes them to out.
 func RunOwners(logger *slog.Logger, fsys fs.FS, targetPath string, out io.Writer, asJSON bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	content, err := readCodeowners(fsys)
+	resolved, err := usecases.ResolveOwners(fsys, targetPath)
 	if err != nil {
 		return err
 	}
-
-	resolved, _ := owners.Resolve(owners.Parse(content), targetPath)
 	logger.Info("resolved owners", "path", targetPath, "owners", len(resolved), "durationMs", time.Since(start).Milliseconds())
 	if asJSON {
 		return writeOwnersJSON(out, targetPath, resolved)
 	}
 	return writeOwnersText(out, targetPath, resolved)
-}
-
-func readCodeowners(fsys fs.FS) (string, error) {
-	for _, location := range codeownersLocations {
-		content, err := fs.ReadFile(fsys, location)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return "", err
-		}
-		return string(content), nil
-	}
-	return "", errors.New("no CODEOWNERS file found")
 }
 
 func writeOwnersText(out io.Writer, targetPath string, resolved []string) error {
