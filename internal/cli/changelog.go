@@ -8,9 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
-	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -25,15 +23,7 @@ func newChangelogCommand(a *app) *cobra.Command {
 		Use:   "changelog",
 		Short: "Write per-project CHANGELOG.md files from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			mode, err := project.ReadVersioningMode(a.workspace())
-			if err != nil {
-				return err
-			}
-			commits, opts, err := resolveRelease(a.root, changelogBase, mode, changelogAll)
-			if err != nil {
-				return err
-			}
-			return RunChangelog(a.logger(cmd.ErrOrStderr()), a.root, commits, cmd.OutOrStdout(), changelogAll, opts...)
+			return RunChangelog(a.logger(cmd.ErrOrStderr()), a.root, changelogBase, a.commitSource(), cmd.OutOrStdout(), changelogAll)
 		},
 	}
 	changelogCmd.Flags().BoolVar(&changelogAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
@@ -41,16 +31,16 @@ func newChangelogCommand(a *app) *cobra.Command {
 	return changelogCmd
 }
 
-// RunChangelog computes the changelog sections implied by the commits for the
-// managed projects and prepends each to that project's CHANGELOG.md under root. By
-// default only opted-in projects are managed; includeAll considers every
-// discovered project.
-func RunChangelog(logger *slog.Logger, root string, commits []version.Commit, out io.Writer, includeAll bool, opts ...usecases.ReleaseOption) error {
+// RunChangelog computes the changelog sections for the managed projects and
+// prepends each to that project's CHANGELOG.md under root, resolving the commit
+// ranges from source according to the workspace's versioning mode. By default only
+// opted-in projects are managed; includeAll considers every discovered project.
+func RunChangelog(logger *slog.Logger, root string, base string, source usecases.CommitSource, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
 	fsys := os.DirFS(root)
-	changelogs, err := usecases.PlanChangelogs(fsys, commits, includeAll, opts...)
+	changelogs, err := usecases.PlanChangelogs(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}

@@ -23,7 +23,7 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
+	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
@@ -59,7 +59,7 @@ func TestChangelogDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
+	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
@@ -79,7 +79,7 @@ func TestChangelogAllIncludesUnconfiguredProjects(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out, true); err != nil {
+	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, true); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
@@ -99,7 +99,7 @@ func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, commits, &out, false); err != nil {
+	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
 		t.Fatalf("RunChangelog: %v", err)
 	}
 
