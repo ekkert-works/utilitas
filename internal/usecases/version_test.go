@@ -16,11 +16,14 @@ func versionWorkspace() fstest.MapFS {
 }
 
 // TestPlanVersionsComputesBumpsFromCommits checks that a feat commit under a
-// project at 1.0.0 plans a minor bump to 1.1.0.
+// project at 1.0.0 plans a minor bump to 1.1.0. An explicit base plans the one
+// shared range in the default independent mode.
 func TestPlanVersionsComputesBumpsFromCommits(t *testing.T) {
-	commits := []version.Commit{{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}}
+	source := commitSourceStub{
+		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
+	}.source()
 
-	entries, err := usecases.PlanVersions(versionWorkspace(), commits, false)
+	entries, err := usecases.PlanVersions(versionWorkspace(), "main", false, source)
 	if err != nil {
 		t.Fatalf("PlanVersions: %v", err)
 	}
