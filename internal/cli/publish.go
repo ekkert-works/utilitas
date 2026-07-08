@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/publish"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -39,11 +40,7 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]pub
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := managedProjects(fsys, includeAll)
-	if err != nil {
-		return err
-	}
-	actions, err := publish.Plan(fsys, projects)
+	actions, err := usecases.PlanPublish(fsys, includeAll)
 	if err != nil {
 		return err
 	}
@@ -51,11 +48,17 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]pub
 		fmt.Fprintln(out, "nothing to publish")
 		return nil
 	}
-
 	if !write {
 		return writePublishPreview(out, actions)
 	}
-	return applyPublish(logger, publishers, out, actions, start)
+
+	counts, err := usecases.ApplyPublish(publishers, actions)
+	if err != nil {
+		return err
+	}
+	writePublishApplied(out, actions)
+	logger.Info("published", "npm", counts[publish.Npm], "pypi", counts[publish.Pypi], "durationMs", time.Since(start).Milliseconds())
+	return nil
 }
 
 // writePublishPreview describes what a --write run would do for each action,
@@ -76,25 +79,18 @@ func writePublishPreview(out io.Writer, actions []publish.Action) error {
 	return nil
 }
 
-// applyPublish carries out each action: a Node or Python project is published
-// through its ecosystem's port, a Go project is reported as already published by
-// its tag, and any other ecosystem is reported as skipped.
-func applyPublish(logger *slog.Logger, publishers map[publish.Kind]publish.Publisher, out io.Writer, actions []publish.Action, start time.Time) error {
-	counts := map[publish.Kind]int{}
+// writePublishApplied reports the outcome of each action: a Node or Python project
+// published through its registry, a Go project published by its tag, and any other
+// ecosystem skipped as not yet supported.
+func writePublishApplied(out io.Writer, actions []publish.Action) {
 	for _, a := range actions {
 		switch a.Kind {
 		case publish.Npm, publish.Pypi:
-			if err := publishers[a.Kind].Publish(a.Project, a.Version); err != nil {
-				return err
-			}
 			fmt.Fprintf(out, "published %s@%s\n", a.Project.Name, a.Version)
-			counts[a.Kind]++
 		case publish.GoTag:
 			fmt.Fprintf(out, "%s published via tag\n", a.Project.Name)
 		default:
 			fmt.Fprintf(out, "skipped %s: publishing %s is not yet supported\n", a.Project.Name, a.Project.Language)
 		}
 	}
-	logger.Info("published", "npm", counts[publish.Npm], "pypi", counts[publish.Pypi], "durationMs", time.Since(start).Milliseconds())
-	return nil
 }
