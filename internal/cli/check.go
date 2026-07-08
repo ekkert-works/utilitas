@@ -10,8 +10,7 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/constraints"
-	"github.com/ekkert/utilitas/internal/graph"
-	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -39,30 +38,19 @@ func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	rules, err := project.ReadDependencyConstraints(fsys)
+	result, err := usecases.Check(fsys)
 	if err != nil {
 		return err
 	}
-	projects, err := managedProjects(fsys, false)
-	if err != nil {
-		return err
-	}
-	g, err := graph.BuildAllowingCycles(projects)
-	if err != nil {
-		return err
-	}
-	cycles := g.DetectCycles()
-	violations := constraints.Check(projects, g, rules)
-
 	logger.Info("checked workspace",
-		"projects", len(projects), "rules", len(rules),
-		"cycles", len(cycles), "violations", len(violations),
+		"projects", result.Projects, "rules", result.Rules,
+		"cycles", len(result.Cycles), "violations", len(result.Violations),
 		"durationMs", time.Since(start).Milliseconds())
 
 	if asJSON {
-		return writeCheckJSON(out, cycles, violations)
+		return writeCheckJSON(out, result.Cycles, result.Violations)
 	}
-	return writeCheckText(out, cycles, violations, len(projects), len(rules))
+	return writeCheckText(out, result.Cycles, result.Violations, result.Projects, result.Rules)
 }
 
 // writeCheckText renders the lint outcome as plain text and returns an error
