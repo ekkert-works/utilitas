@@ -7,10 +7,11 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// PlanTags computes the tag each released project gets from the commits, named
-// <project>@<version>. By default only opted-in projects are managed; includeAll
-// considers every discovered project.
-func PlanTags(fsys fs.FS, commits []version.Commit, includeAll bool, opts ...ReleaseOption) ([]version.Tag, error) {
+// PlanTags computes the tag each released project gets, named <project>@<version>,
+// resolving the commit ranges from source according to the workspace's versioning
+// mode. By default only opted-in projects are managed; includeAll considers every
+// discovered project.
+func PlanTags(fsys fs.FS, base string, includeAll bool, source CommitSource) ([]version.Tag, error) {
 	projects, err := ListProjects(fsys, includeAll)
 	if err != nil {
 		return nil, err
@@ -19,7 +20,11 @@ func PlanTags(fsys fs.FS, commits []version.Commit, includeAll bool, opts ...Rel
 	if err != nil {
 		return nil, err
 	}
-	entries, err := planEntries(projects, g, commits, newReleaseConfig(opts))
+	cfg, commits, err := resolveReleaseRanges(fsys, projects, base, source)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := planEntries(projects, g, commits, cfg)
 	if err != nil {
 		return nil, err
 	}
