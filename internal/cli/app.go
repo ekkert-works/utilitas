@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/ekkert/utilitas/internal/adapters/cache"
@@ -13,7 +12,6 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/npm"
 	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
-	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/task"
 	"github.com/ekkert/utilitas/internal/usecases"
@@ -102,14 +100,5 @@ func (a *app) releaseEffects() usecases.ReleaseEffects {
 		CreateTag: a.createTag,
 		Commit:    func(message string, files []string) error { return git.CommitFiles(a.root, message, files) },
 		Push:      func() error { return git.Push(a.root) },
-	}
-}
-
-// onboardingPrerequisites reports the environment prerequisites onboarding checks.
-func (a *app) onboardingPrerequisites() onboarding.Prerequisites {
-	_, gitErr := exec.LookPath("git")
-	return onboarding.Prerequisites{
-		GitInstalled: gitErr == nil,
-		BaseBranch:   git.DetectBaseBranch(a.root),
 	}
 }
