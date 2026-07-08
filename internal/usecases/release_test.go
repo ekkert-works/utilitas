@@ -36,10 +36,12 @@ func (r *effectsRecorder) effects() usecases.ReleaseEffects {
 // TestReleasePlanBumpsWritesAndTags checks that a write release bumps the version,
 // writes the config, native manifest, and changelog, and creates the tag.
 func TestReleasePlanBumpsWritesAndTags(t *testing.T) {
-	commits := []version.Commit{{Subject: "feat: add endpoint", Files: []string{"web/index.js"}}}
+	source := commitSourceStub{
+		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"web/index.js"}}),
+	}.source()
 	rec := &effectsRecorder{writes: map[string]string{}}
 
-	result, err := usecases.Release(releaseNodeWorkspace(), commits, false, true, false, rec.effects())
+	result, err := usecases.Release(releaseNodeWorkspace(), "main", false, true, false, rec.effects(), source)
 	if err != nil {
 		t.Fatalf("Release: %v", err)
 	}

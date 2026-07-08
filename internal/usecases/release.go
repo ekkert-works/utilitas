@@ -47,17 +47,22 @@ type ReleaseResult struct {
 // writes the versions and changelogs, records one release commit, and tags each
 // released project; push then publishes the commit and tags. By default only
 // opted-in projects are managed; includeAll considers every discovered project.
-// An empty ReleaseResult (no entries) means there is nothing to release.
-func Release(fsys fs.FS, commits []version.Commit, includeAll, write, push bool, effects ReleaseEffects, opts ...ReleaseOption) (ReleaseResult, error) {
+// An empty ReleaseResult (no entries) means there is nothing to release. The
+// commit ranges are resolved from source according to the workspace's versioning
+// mode.
+func Release(fsys fs.FS, base string, includeAll, write, push bool, effects ReleaseEffects, source CommitSource) (ReleaseResult, error) {
 	if push && !write {
 		return ReleaseResult{}, errors.New("release --push requires --write")
 	}
-	cfg := newReleaseConfig(opts)
 	projects, err := ListProjects(fsys, includeAll)
 	if err != nil {
 		return ReleaseResult{}, err
 	}
 	g, err := graph.Build(projects)
+	if err != nil {
+		return ReleaseResult{}, err
+	}
+	cfg, commits, err := resolveReleaseRanges(fsys, projects, base, source)
 	if err != nil {
 		return ReleaseResult{}, err
 	}

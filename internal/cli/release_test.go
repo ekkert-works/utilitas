@@ -93,7 +93,7 @@ func TestReleaseWriteBumpsNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -111,7 +111,7 @@ func TestReleaseWriteStagesNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestReleaseWriteStagesPythonPyproject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releasePythonWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -141,7 +141,7 @@ func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -158,7 +158,7 @@ func TestReleasePreviewListsPythonPyproject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releasePythonWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -175,7 +175,7 @@ func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -195,7 +195,7 @@ func TestReleaseWritePrependsChangelogSection(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -219,7 +219,7 @@ func TestReleaseWriteCommitsExactlyTheWrittenFiles(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -240,7 +240,7 @@ func TestReleaseWriteTagsEachReleasedProjectAfterTheCommit(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -260,7 +260,7 @@ func TestReleaseCommitSubjectForSingleProject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -283,7 +283,7 @@ func TestReleaseCommitSubjectAndBodyForMultipleProjects(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -303,7 +303,7 @@ func TestReleasePushPublishesAfterTagging(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, true, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, true, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -320,7 +320,7 @@ func TestReleasePushWithoutWriteIsAnError(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, false, true, rec.effects())
+	err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, true, rec.effects())
 	if err == nil {
 		t.Fatal("release --push without --write must be an error")
 	}
@@ -334,7 +334,7 @@ func TestReleaseEmptyPlanReleasesNothing(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -352,7 +352,7 @@ func TestReleaseAbortsWhenTargetTagExists(t *testing.T) {
 	rec.existing["example.com/api@1.1.0"] = true
 
 	var out bytes.Buffer
-	err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects())
+	err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects())
 	if err == nil {
 		t.Fatal("an existing target tag must abort the release")
 	}
@@ -366,7 +366,7 @@ func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionMixedWorkspace(), commits, &out, true, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, true, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -386,7 +386,7 @@ func TestReleaseWriteReportsActionsToStdout(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -403,7 +403,7 @@ func TestReleaseLogsSummary(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var logs, out bytes.Buffer
-	if err := cli.RunRelease(infoLogger(&logs), versionWorkspace(), commits, &out, false, true, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -417,7 +417,7 @@ func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), commits, &out, false, false, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
@@ -439,7 +439,7 @@ func TestReleasePreviewListsIntendedActions(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, commits, &out, false, false, false, rec.effects()); err != nil {
+	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
 		t.Fatalf("RunRelease: %v", err)
 	}
 
