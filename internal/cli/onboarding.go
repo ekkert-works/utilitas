@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/ekkert/utilitas/internal/onboarding"
-	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -30,12 +30,7 @@ func newOnboardingCommand(a *app) *cobra.Command {
 // prerequisites, applies the pending setup actions (unless dryRun), and prints
 // example commands. It never overwrites existing files.
 func RunOnboard(root string, prereqs onboarding.Prerequisites, dryRun bool, out io.Writer) error {
-	fsys := os.DirFS(root)
-	projects, err := project.Discover(fsys)
-	if err != nil {
-		return err
-	}
-	actions, err := onboarding.Plan(fsys, projects)
+	plan, err := usecases.PlanOnboarding(os.DirFS(root))
 	if err != nil {
 		return err
 	}
@@ -43,14 +38,14 @@ func RunOnboard(root string, prereqs onboarding.Prerequisites, dryRun bool, out 
 	writePrerequisites(out, prereqs)
 
 	fmt.Fprintln(out, "\nSetup:")
-	for _, action := range actions {
+	for _, action := range plan.Actions {
 		if err := applyAction(out, root, action, dryRun); err != nil {
 			return err
 		}
 	}
 
 	fmt.Fprintln(out, "\nTry:")
-	for _, example := range onboarding.Examples(projects) {
+	for _, example := range plan.Examples {
 		fmt.Fprintf(out, "  %s\n", example)
 	}
 	return nil
