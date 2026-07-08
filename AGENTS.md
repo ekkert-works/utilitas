@@ -34,14 +34,24 @@ by a test, not by convention alone.
 ### Layout
 
 - `cmd/utilitas/main.go` is the entry point. It calls `cli.NewRootCommand().Execute()`.
-- `internal/cli/` is the inbound adapter. `root.go` wires the cobra commands and is the only
-  place that constructs concrete adapters and reads the real filesystem. Each command's `RunE`
-  delegates to a `RunX` handler (for example `RunRun`, `RunVersion`) defined in its own file.
+- `internal/cli/` is the inbound adapter. Each command builds itself in its own file and
+  registers a factory from an `init` function (see `registry.go`); `root.go` binds the
+  persistent flags into the `app` composition root and adds every registered command. The
+  `app` (`app.go`) constructs the concrete adapters and reads the real filesystem, so no
+  adapter literal appears in a command file. Each command's `RunE` reads flags, calls a use
+  case, then formats the result through a `RunX` presenter (for example `RunRun`,
+  `RunVersion`) defined in the command's file.
+- `internal/usecases/` holds the application services: one framework-free feature per command
+  (`ListProjects`, `Run`, `Affected`, `BuildGraph`, `ResolveOwners`, `Check`, `PlanVersions`,
+  `PlanChangelogs`, `PlanTags`, `Release`, `PlanPublish`, `PlanOnboarding`). Each composes the
+  domain packages and returns a structured result; the CLI formats that result and emits
+  telemetry. The boundary test guards `usecases` as domain, so it imports no adapter, CLI, or
+  cobra.
 - `internal/adapters/` holds the outbound adapters: `git` (shells out to `git`), `shell`
   (the command `Runner`), `cache` (the on-disk `CacheStore`), `npm` (the npm `Publisher`), and
   `pypi` (the PyPI `Publisher`).
 - Every other package under `internal/` is domain: `project`, `graph`, `affected`, `version`,
-  `task`, `owners`, `onboarding`, `publish`. These are pure and framework-free.
+  `task`, `owners`, `onboarding`, `publish`, `constraints`. These are pure and framework-free.
 - `internal/architecture/boundary_test.go` walks the domain packages and fails the build if
   any of them imports an adapter, the CLI, or cobra/pflag. When adding a package under
   `internal/`, it is treated as domain unless its top directory is listed in `adapterPackages`
@@ -59,18 +69,24 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
   Cancelling the context stops the command and its child processes; the CLI derives that
   context from `signal.NotifyContext` so an interrupt cancels an in-flight run.
 - Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
-- Git is called only from `root.go` through the `git` adapter, which turns commits and changed
-  files into plain data before any domain function sees them.
+- Git is called only from the CLI adapter through the `git` adapter: the `app` composition
+  root and the edge helpers in `changesource.go` and `releaserange.go` turn commits and changed
+  files into plain data before any use case or domain function sees them.
 - Telemetry stays at the edge. `task.Run` measures each project's duration and reports
   progress through optional `Start func(project.Project)` and `Report func(ProjectResult)`
-  callbacks; the domain never imports `slog`. Each `RunX` handler takes a `*slog.Logger` and
-  logs a one-line summary of what it did; `RunRun` also logs the start and finish of each task
-  and a run summary with the cache hit-rate. The level is the global `--log-level` flag, and
-  logs go to stderr while data goes to stdout.
+  callbacks; neither the domain nor a use case imports `slog`. The `run` use case forwards the
+  `Start`/`Report`/`Stream` seams so the CLI can wire logging and live streaming into them.
+  Each `RunX` presenter takes a `*slog.Logger` and logs a one-line summary of what it did;
+  `RunRun` also logs the start and finish of each task and a run summary with the cache
+  hit-rate. The level is the global `--log-level` flag, and logs go to stderr while data goes
+  to stdout.
 
-When adding a command, follow the existing shape: wire it in `root.go`, construct adapters
-there, and put the logic in a `RunX` handler that accepts `fs.FS` and the relevant ports so it
-stays testable without real I/O.
+When adding a command, follow the existing shape: put the feature in `internal/usecases/` as a
+framework-free function that takes `fs.FS` and the relevant ports and returns a structured
+result; add the command's file under `internal/cli/` with an `init` that registers its factory,
+draw any adapters it needs from the `app` composition root, and format the result in a `RunX`
+presenter. The boundary test keeps the use case framework-free, and it stays testable without
+real I/O.
 
 ## Domain model and correctness constraints
 
