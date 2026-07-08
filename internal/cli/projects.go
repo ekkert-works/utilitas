@@ -4,18 +4,13 @@ import (
 	"io/fs"
 
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 )
 
-// managedProjects discovers the workspace's projects. By default it keeps only
-// the projects that have opted in with a utilitas.yaml, the set utilitas
-// manages; includeAll skips that filter and returns every discovered project.
+// managedProjects discovers the workspace's projects through the ListProjects use
+// case. By default it keeps only the opted-in projects; includeAll returns every
+// discovered project. It is the bridge the commands not yet on their own use case
+// still discover through.
 func managedProjects(fsys fs.FS, includeAll bool) ([]project.Project, error) {
-	projects, err := project.Discover(fsys)
-	if err != nil {
-		return nil, err
-	}
-	if includeAll {
-		return projects, nil
-	}
-	return project.OnlyConfigured(projects), nil
+	return usecases.ListProjects(fsys, includeAll)
 }
