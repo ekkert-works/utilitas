@@ -79,6 +79,21 @@ func (a *app) commitSource() usecases.CommitSource {
 	}
 }
 
+// commitsFrom returns the commits in the range starting at ref, converting the git
+// adapter's commits into the version domain's. An empty ref is the full history
+// reachable from HEAD.
+func commitsFrom(root, ref string) ([]version.Commit, error) {
+	gitCommits, err := git.Commits(root, ref)
+	if err != nil {
+		return nil, err
+	}
+	commits := make([]version.Commit, len(gitCommits))
+	for i, c := range gitCommits {
+		commits[i] = version.Commit{Subject: c.Subject, Body: c.Body, Files: c.Files}
+	}
+	return commits, nil
+}
+
 // releaseEffects wires the release side effects to the real filesystem and git.
 func (a *app) releaseEffects() usecases.ReleaseEffects {
 	return usecases.ReleaseEffects{
