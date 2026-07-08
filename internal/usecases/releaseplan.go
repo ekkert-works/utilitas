@@ -1,4 +1,4 @@
-package cli
+package usecases
 
 import (
 	"github.com/ekkert/utilitas/internal/graph"
@@ -6,9 +6,9 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// ReleaseOption refines how a release handler plans across the workspace. With no
-// option a handler plans independently from the single commit range it is given,
-// which is what a single-project workspace uses.
+// ReleaseOption refines how a release use case plans across the workspace. With
+// no option a use case plans independently from the single commit range it is
+// given, which is what a single-project workspace uses.
 type ReleaseOption func(*releaseConfig)
 
 type releaseConfig struct {
