@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +40,7 @@ func RunList(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON, includeAll 
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := managedProjects(fsys, includeAll)
+	projects, err := usecases.ListProjects(fsys, includeAll)
 	if err != nil {
 		return err
 	}
