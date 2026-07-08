@@ -17,6 +17,7 @@ import (
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/task"
 	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/version"
 )
 
 // app is the composition root shared by every subcommand. It carries the
@@ -65,6 +66,17 @@ func (a *app) writeFile(rel, content string) error {
 // createTag creates an annotated git tag in the workspace.
 func (a *app) createTag(name, message string) error {
 	return git.CreateTag(a.root, name, message)
+}
+
+// commitSource wires the release-range reads to git: the commits in a range and
+// the most recent release and per-project tags. It is the read-side counterpart of
+// releaseEffects.
+func (a *app) commitSource() usecases.CommitSource {
+	return usecases.CommitSource{
+		Commits:              func(ref string) ([]version.Commit, error) { return commitsFrom(a.root, ref) },
+		MostRecentTag:        func() (string, bool, error) { return git.MostRecentTag(a.root) },
+		MostRecentProjectTag: func(name string) (string, bool, error) { return git.MostRecentProjectTag(a.root, name) },
+	}
 }
 
 // releaseEffects wires the release side effects to the real filesystem and git.

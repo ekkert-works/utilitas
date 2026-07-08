@@ -44,7 +44,7 @@ func BenchmarkRunVersion(b *testing.B) {
 			commits := benchfixture.Commits(ns.Spec)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := cli.RunVersion(nil, fsys, commits, io.Discard, false, true, nil); err != nil {
+				if err := cli.RunVersion(nil, fsys, "main", commitsReturning(commits...), io.Discard, false, true, nil); err != nil {
 					b.Fatal(err)
 				}
 			}

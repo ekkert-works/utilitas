@@ -9,7 +9,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
@@ -28,19 +27,11 @@ func newVersionCommand(a *app) *cobra.Command {
 		Use:   "version",
 		Short: "Print the planned version changes from conventional commits",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			mode, err := project.ReadVersioningMode(a.workspace())
-			if err != nil {
-				return err
-			}
-			commits, opts, err := resolveRelease(a.root, versionBase, mode, versionAll)
-			if err != nil {
-				return err
-			}
 			var writeConfig func(path, content string) error
 			if versionWrite {
 				writeConfig = a.writeFile
 			}
-			return RunVersion(a.logger(cmd.ErrOrStderr()), a.workspace(), commits, cmd.OutOrStdout(), versionJSON, versionAll, writeConfig, opts...)
+			return RunVersion(a.logger(cmd.ErrOrStderr()), a.workspace(), versionBase, a.commitSource(), cmd.OutOrStdout(), versionJSON, versionAll, writeConfig)
 		},
 	}
 	versionCmd.Flags().BoolVar(&versionJSON, "json", false, "emit JSON")
@@ -50,15 +41,16 @@ func newVersionCommand(a *app) *cobra.Command {
 	return versionCmd
 }
 
-// RunVersion writes the version plan implied by the given commits for the managed
-// projects to out. By default only opted-in projects are managed; includeAll
-// considers every discovered project. When writeConfig is non-nil, each released
-// project's Next version is persisted through it to that project's utilitas.yaml.
-func RunVersion(logger *slog.Logger, fsys fs.FS, commits []version.Commit, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error, opts ...usecases.ReleaseOption) error {
+// RunVersion writes the version plan for the managed projects to out, resolving
+// the commit ranges from source according to the workspace's versioning mode. By
+// default only opted-in projects are managed; includeAll considers every
+// discovered project. When writeConfig is non-nil, each released project's Next
+// version is persisted through it to that project's utilitas.yaml.
+func RunVersion(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	entries, err := usecases.PlanVersions(fsys, commits, includeAll, opts...)
+	entries, err := usecases.PlanVersions(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}

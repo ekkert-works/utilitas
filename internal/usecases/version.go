@@ -20,10 +20,11 @@ const packageJSONFile = "package.json"
 // config so PyPI publishes the released version.
 const pyprojectFile = "pyproject.toml"
 
-// PlanVersions computes the version plan implied by the commits for the managed
-// projects. By default only opted-in projects are managed; includeAll considers
-// every discovered project.
-func PlanVersions(fsys fs.FS, commits []version.Commit, includeAll bool, opts ...ReleaseOption) ([]version.PlanEntry, error) {
+// PlanVersions computes the version plan for the managed projects, resolving the
+// commit ranges from source according to the workspace's versioning mode. By
+// default only opted-in projects are managed; includeAll considers every
+// discovered project.
+func PlanVersions(fsys fs.FS, base string, includeAll bool, source CommitSource) ([]version.PlanEntry, error) {
 	projects, err := ListProjects(fsys, includeAll)
 	if err != nil {
 		return nil, err
@@ -32,7 +33,11 @@ func PlanVersions(fsys fs.FS, commits []version.Commit, includeAll bool, opts ..
 	if err != nil {
 		return nil, err
 	}
-	return planEntries(projects, g, commits, newReleaseConfig(opts))
+	cfg, commits, err := resolveReleaseRanges(fsys, projects, base, source)
+	if err != nil {
+		return nil, err
+	}
+	return planEntries(projects, g, commits, cfg)
 }
 
 // ApplyVersions writes each released project's Next version back to its
