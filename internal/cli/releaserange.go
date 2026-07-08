@@ -5,6 +5,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -63,10 +64,10 @@ func commitsFrom(root, ref string) ([]version.Commit, error) {
 // recent tag). Independent ranges each project from its own last tag, unless an
 // explicit base overrides that with one shared range. It returns the shared range
 // and any options that refine planning.
-func resolveRelease(root, base string, mode project.VersioningMode, includeAll bool) ([]version.Commit, []ReleaseOption, error) {
+func resolveRelease(root, base string, mode project.VersioningMode, includeAll bool) ([]version.Commit, []usecases.ReleaseOption, error) {
 	if mode == project.Lockstep {
 		commits, err := releaseCommits(root, base)
-		return commits, []ReleaseOption{WithLockstep()}, err
+		return commits, []usecases.ReleaseOption{usecases.WithLockstep()}, err
 	}
 	if base != "" {
 		commits, err := releaseCommits(root, base)
@@ -76,7 +77,7 @@ func resolveRelease(root, base string, mode project.VersioningMode, includeAll b
 	if err != nil {
 		return nil, nil, err
 	}
-	return nil, []ReleaseOption{WithPerProjectRanges(byProject)}, nil
+	return nil, []usecases.ReleaseOption{usecases.WithPerProjectRanges(byProject)}, nil
 }
 
 // perProjectRanges resolves each managed project's own commit range: from its

@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
 )
@@ -44,24 +44,14 @@ func newTagCommand(a *app) *cobra.Command {
 // projects and creates a git tag for each released project through createTag. By
 // default only opted-in projects are managed; includeAll considers every
 // discovered project.
-func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool, opts ...ReleaseOption) error {
+func RunTag(logger *slog.Logger, fsys fs.FS, commits []version.Commit, createTag func(name, message string) error, out io.Writer, includeAll bool, opts ...usecases.ReleaseOption) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := managedProjects(fsys, includeAll)
+	tags, err := usecases.PlanTags(fsys, commits, includeAll, opts...)
 	if err != nil {
 		return err
 	}
-	g, err := graph.Build(projects)
-	if err != nil {
-		return err
-	}
-	entries, err := planEntries(projects, g, commits, newReleaseConfig(opts))
-	if err != nil {
-		return err
-	}
-
-	tags := version.Tags(entries)
 	for _, tag := range tags {
 		if err := createTag(tag.Name, tag.Message); err != nil {
 			return err

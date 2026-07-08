@@ -16,6 +16,7 @@ import (
 	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/task"
+	"github.com/ekkert/utilitas/internal/usecases"
 )
 
 // app is the composition root shared by every subcommand. It carries the
@@ -67,8 +68,8 @@ func (a *app) createTag(name, message string) error {
 }
 
 // releaseEffects wires the release side effects to the real filesystem and git.
-func (a *app) releaseEffects() ReleaseEffects {
-	return ReleaseEffects{
+func (a *app) releaseEffects() usecases.ReleaseEffects {
+	return usecases.ReleaseEffects{
 		WriteFile: a.writeFile,
 		TagExists: func(name string) (bool, error) { return git.TagExists(a.root, name) },
 		CreateTag: a.createTag,
