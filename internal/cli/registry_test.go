@@ -1,0 +1,28 @@
+package cli_test
+
+import (
+	"testing"
+
+	"github.com/ekkert/utilitas/internal/cli"
+)
+
+// TestNewRootCommandRegistersEveryCommand locks the set of subcommands the CLI
+// exposes, so the self-registration wiring cannot silently drop one.
+func TestNewRootCommandRegistersEveryCommand(t *testing.T) {
+	want := []string{
+		"affected", "changelog", "check", "graph", "list",
+		"onboarding", "owners", "publish", "release", "run",
+		"tag", "version",
+	}
+
+	registered := make(map[string]bool)
+	for _, cmd := range cli.NewRootCommand().Commands() {
+		registered[cmd.Name()] = true
+	}
+
+	for _, name := range want {
+		if !registered[name] {
+			t.Errorf("NewRootCommand() is missing the %q subcommand", name)
+		}
+	}
+}

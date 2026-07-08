@@ -12,7 +12,23 @@ import (
 	"github.com/ekkert/utilitas/internal/constraints"
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newCheckCommand) }
+
+func newCheckCommand(a *app) *cobra.Command {
+	var checkJSON bool
+	checkCmd := &cobra.Command{
+		Use:   "check",
+		Short: "Lint the workspace: dependency cycles and constraint rules",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunCheck(a.logger(cmd.ErrOrStderr()), a.workspace(), cmd.OutOrStdout(), checkJSON)
+		},
+	}
+	checkCmd.Flags().BoolVar(&checkJSON, "json", false, "emit JSON")
+	return checkCmd
+}
 
 // RunCheck lints the workspace and writes the outcome to out. It discovers the
 // managed projects, builds the dependency graph tolerating cycles, and reports

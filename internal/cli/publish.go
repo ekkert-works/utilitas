@@ -8,7 +8,27 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/publish"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newPublishCommand) }
+
+func newPublishCommand(a *app) *cobra.Command {
+	var (
+		publishAll   bool
+		publishWrite bool
+	)
+	publishCmd := &cobra.Command{
+		Use:   "publish",
+		Short: "Publish released projects to their package registries",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunPublish(a.logger(cmd.ErrOrStderr()), a.workspace(), a.publishers(), cmd.OutOrStdout(), publishAll, publishWrite)
+		},
+	}
+	publishCmd.Flags().BoolVar(&publishAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	publishCmd.Flags().BoolVar(&publishWrite, "write", false, "apply the publish: upload each released project to its registry")
+	return publishCmd
+}
 
 // RunPublish publishes the managed projects to their ecosystem registries. By
 // default it previews and publishes nothing; write applies it. A Node or Python

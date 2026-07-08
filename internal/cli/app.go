@@ -1,0 +1,87 @@
+package cli
+
+import (
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/ekkert/utilitas/internal/adapters/cache"
+	"github.com/ekkert/utilitas/internal/adapters/git"
+	"github.com/ekkert/utilitas/internal/adapters/npm"
+	"github.com/ekkert/utilitas/internal/adapters/pypi"
+	"github.com/ekkert/utilitas/internal/adapters/shell"
+	"github.com/ekkert/utilitas/internal/onboarding"
+	"github.com/ekkert/utilitas/internal/publish"
+	"github.com/ekkert/utilitas/internal/task"
+)
+
+// app is the composition root shared by every subcommand. It carries the
+// workspace root and telemetry level bound to the persistent flags, and builds
+// the concrete adapters each command needs from them. Construction stays here so
+// the command files hold wiring, not adapters.
+type app struct {
+	root     string
+	logLevel string
+}
+
+// logger builds the telemetry logger for a run, writing to errOut at the
+// configured level.
+func (a *app) logger(errOut io.Writer) *slog.Logger {
+	return newLogger(errOut, a.logLevel)
+}
+
+// workspace opens the workspace root as a filesystem.
+func (a *app) workspace() fs.FS {
+	return os.DirFS(a.root)
+}
+
+// runner builds the command runner that executes tasks.
+func (a *app) runner() task.Runner {
+	return shell.Runner{}
+}
+
+// cache builds the on-disk cache store under the workspace root.
+func (a *app) cache() task.CacheStore {
+	return cache.New(filepath.Join(a.root, ".utilitas", "cache"))
+}
+
+// publishers maps each registry kind to its publisher adapter.
+func (a *app) publishers() map[publish.Kind]publish.Publisher {
+	return map[publish.Kind]publish.Publisher{
+		publish.Npm:  npm.Publisher{},
+		publish.Pypi: pypi.Publisher{},
+	}
+}
+
+// writeFile writes content to a workspace-relative path.
+func (a *app) writeFile(rel, content string) error {
+	return os.WriteFile(filepath.Join(a.root, filepath.FromSlash(rel)), []byte(content), 0o644)
+}
+
+// createTag creates an annotated git tag in the workspace.
+func (a *app) createTag(name, message string) error {
+	return git.CreateTag(a.root, name, message)
+}
+
+// releaseEffects wires the release side effects to the real filesystem and git.
+func (a *app) releaseEffects() ReleaseEffects {
+	return ReleaseEffects{
+		WriteFile: a.writeFile,
+		TagExists: func(name string) (bool, error) { return git.TagExists(a.root, name) },
+		CreateTag: a.createTag,
+		Commit:    func(message string, files []string) error { return git.CommitFiles(a.root, message, files) },
+		Push:      func() error { return git.Push(a.root) },
+	}
+}
+
+// onboardingPrerequisites reports the environment prerequisites onboarding checks.
+func (a *app) onboardingPrerequisites() onboarding.Prerequisites {
+	_, gitErr := exec.LookPath("git")
+	return onboarding.Prerequisites{
+		GitInstalled: gitErr == nil,
+		BaseBranch:   git.DetectBaseBranch(a.root),
+	}
+}

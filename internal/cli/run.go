@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -15,7 +16,50 @@ import (
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newRunCommand) }
+
+func newRunCommand(a *app) *cobra.Command {
+	var (
+		runJSON        bool
+		runAll         bool
+		runFiles       []string
+		runCommitted   bool
+		runStaged      bool
+		runUncommitted bool
+		runBase        string
+		runTo          string
+		runJobs        int
+		runTimeout     time.Duration
+		runContinue    bool
+	)
+	runCmd := &cobra.Command{
+		Use:   "run <task>",
+		Short: "Run a task across affected projects with caching and parallelism",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			changed, err := changedFiles(a.root, changeSourceFlags{files: runFiles, base: runBase, to: runTo, committed: runCommitted, staged: runStaged, uncommitted: runUncommitted}, cmd.InOrStdin())
+			if err != nil {
+				return err
+			}
+			return RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll)
+		},
+	}
+	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
+	runCmd.Flags().BoolVar(&runAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	runCmd.Flags().StringSliceVar(&runFiles, "files", nil, "use this explicit list of changed files instead of a git diff (repeat or comma-separate; - reads newline-separated paths from stdin)")
+	runCmd.Flags().StringVar(&runBase, "base", "", "base branch to compare against (default: the repository's main or master)")
+	runCmd.Flags().StringVar(&runTo, "to", "", "compare up to this ref instead of the working tree (a commit-to-commit diff)")
+	runCmd.Flags().BoolVar(&runCommitted, "committed", false, "scope to changes committed on the branch (merge-base to HEAD), ignoring the working tree")
+	runCmd.Flags().BoolVar(&runStaged, "staged", false, "scope to changes staged in the index (compared against HEAD)")
+	runCmd.Flags().BoolVar(&runUncommitted, "uncommitted", false, "scope to uncommitted changes in the working tree (compared against HEAD)")
+	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
+	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
+	runCmd.Flags().BoolVar(&runContinue, "continue", false, "keep running a project's task even when a dependency's task failed, instead of skipping it")
+	return runCmd
+}
 
 // RunRun runs taskName across the projects affected by changedFiles, using the
 // cache and runner, and writes a per-project status summary to out. It logs

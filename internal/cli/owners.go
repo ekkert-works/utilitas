@@ -11,7 +11,24 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/owners"
+	"github.com/spf13/cobra"
 )
+
+func init() { register(newOwnersCommand) }
+
+func newOwnersCommand(a *app) *cobra.Command {
+	var ownersJSON bool
+	ownersCmd := &cobra.Command{
+		Use:   "owners <path>",
+		Short: "Resolve the owners of a path from CODEOWNERS",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return RunOwners(a.logger(cmd.ErrOrStderr()), a.workspace(), args[0], cmd.OutOrStdout(), ownersJSON)
+		},
+	}
+	ownersCmd.Flags().BoolVar(&ownersJSON, "json", false, "emit JSON")
+	return ownersCmd
+}
 
 // codeownersLocations are the paths searched for a CODEOWNERS file, in order.
 var codeownersLocations = []string{"CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"}
