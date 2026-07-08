@@ -12,10 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/affected"
-	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -70,49 +69,29 @@ func newRunCommand(a *app) *cobra.Command {
 func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, continueOnFailure bool, out io.Writer, asJSON, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 
-	projects, err := managedProjects(fsys, includeAll)
-	if err != nil {
-		return err
-	}
-	g, err := graph.Build(projects)
-	if err != nil {
-		return err
-	}
-	globalDependencies, err := project.ReadGlobalDependencies(fsys)
-	if err != nil {
-		return err
-	}
-	// Hash only what a run can touch: the affected projects and everything they
-	// transitively depend on. A dependency's key folds into its dependents', so
-	// the closure is enough for correct keys, and the untouched majority of a
-	// large workspace is never read. See docs/adr/0006.
-	affectedNames := affected.Affected(projects, g, changedFiles, globalDependencies)
-	toRun := selectByName(projects, affectedNames)
-	keys, err := task.CacheKeys(fsys, g, selectByName(projects, g.DependencyClosure(affectedNames)), taskName)
-	if err != nil {
-		return err
-	}
-
 	// Stream task output live in text mode; JSON output stays machine-clean.
 	var stream func(project.Project) io.Writer
 	if !asJSON {
 		stream = prefixStreams(out)
 	}
 	start := time.Now()
-	results := task.Run(ctx, task.RunRequest{
-		Runner:   runner,
-		Graph:    g,
-		Projects: toRun,
-		Task:     taskName,
+	results, err := usecases.Run(ctx, usecases.RunInput{
+		FS:                fsys,
+		ChangedFiles:      changedFiles,
+		Runner:            runner,
+		Cache:             store,
+		Task:              taskName,
 		Limit:             limit,
 		Timeout:           timeout,
 		ContinueOnFailure: continueOnFailure,
-		Cache:             store,
-		Keys:     keys,
-		Start:    func(p project.Project) { logStart(logger, taskName, p) },
-		Report:   func(r task.ProjectResult) { logProject(logger, taskName, r) },
-		Stream:   stream,
+		IncludeAll:        includeAll,
+		Start:             func(p project.Project) { logStart(logger, taskName, p) },
+		Report:            func(r task.ProjectResult) { logProject(logger, taskName, r) },
+		Stream:            stream,
 	})
+	if err != nil {
+		return err
+	}
 	logRunSummary(logger, taskName, results, time.Since(start))
 
 	color := colorEnabled(out, os.Getenv("NO_COLOR"))
@@ -206,22 +185,6 @@ func runOutcome(results []task.ProjectResult) error {
 // success; a skipped project does not, because a dependency of it failed.
 func succeeded(r task.ProjectResult) bool {
 	return r.Err == nil && !r.Skipped && r.Result.ExitCode == 0
-}
-
-// selectByName returns the projects whose names are in want, in discovery order.
-func selectByName(all []project.Project, want []string) []project.Project {
-	wanted := make(map[string]bool, len(want))
-	for _, name := range want {
-		wanted[name] = true
-	}
-
-	var selected []project.Project
-	for _, p := range all {
-		if wanted[p.Name] {
-			selected = append(selected, p)
-		}
-	}
-	return selected
 }
 
 // statusOf names the outcome of a project's task for display.
