@@ -7,10 +7,11 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// PlanChangelogs computes the changelog section each released project gets from
-// the commits. By default only opted-in projects are managed; includeAll
-// considers every discovered project.
-func PlanChangelogs(fsys fs.FS, commits []version.Commit, includeAll bool, opts ...ReleaseOption) ([]version.ProjectChangelog, error) {
+// PlanChangelogs computes the changelog section each released project gets,
+// resolving the commit ranges from source according to the workspace's versioning
+// mode. By default only opted-in projects are managed; includeAll considers every
+// discovered project.
+func PlanChangelogs(fsys fs.FS, base string, includeAll bool, source CommitSource) ([]version.ProjectChangelog, error) {
 	projects, err := ListProjects(fsys, includeAll)
 	if err != nil {
 		return nil, err
@@ -19,7 +20,10 @@ func PlanChangelogs(fsys fs.FS, commits []version.Commit, includeAll bool, opts 
 	if err != nil {
 		return nil, err
 	}
-	cfg := newReleaseConfig(opts)
+	cfg, commits, err := resolveReleaseRanges(fsys, projects, base, source)
+	if err != nil {
+		return nil, err
+	}
 	entries, err := planEntries(projects, g, commits, cfg)
 	if err != nil {
 		return nil, err

@@ -11,9 +11,11 @@ import (
 // TestChangelogRendersEntriesPerProject checks that a feat commit yields a
 // changelog section for the released project naming the new version and change.
 func TestChangelogRendersEntriesPerProject(t *testing.T) {
-	commits := []version.Commit{{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}}
+	source := commitSourceStub{
+		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
+	}.source()
 
-	changelogs, err := usecases.PlanChangelogs(versionWorkspace(), commits, false)
+	changelogs, err := usecases.PlanChangelogs(versionWorkspace(), "main", false, source)
 	if err != nil {
 		t.Fatalf("PlanChangelogs: %v", err)
 	}
