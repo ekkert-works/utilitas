@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -53,11 +54,7 @@ func RunGraph(logger *slog.Logger, fsys fs.FS, out io.Writer, format string, inc
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	projects, err := managedProjects(fsys, includeAll)
-	if err != nil {
-		return err
-	}
-	g, err := graph.Build(projects)
+	g, err := usecases.BuildGraph(fsys, includeAll)
 	if err != nil {
 		return err
 	}
