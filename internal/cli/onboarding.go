@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 
+	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/onboarding"
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
@@ -19,11 +21,21 @@ func newOnboardingCommand(a *app) *cobra.Command {
 		Use:   "onboarding",
 		Short: "Set up the workspace for utilitas and show example commands",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return RunOnboard(a.root, a.onboardingPrerequisites(), onboardingDryRun, cmd.OutOrStdout())
+			return RunOnboard(a.root, onboardingPrerequisites(a.root), onboardingDryRun, cmd.OutOrStdout())
 		},
 	}
 	onboardingCmd.Flags().BoolVar(&onboardingDryRun, "dry-run", false, "preview the setup without modifying the workspace")
 	return onboardingCmd
+}
+
+// onboardingPrerequisites reports the environment prerequisites onboarding checks:
+// whether git is installed and the repository's detected base branch.
+func onboardingPrerequisites(root string) onboarding.Prerequisites {
+	_, gitErr := exec.LookPath("git")
+	return onboarding.Prerequisites{
+		GitInstalled: gitErr == nil,
+		BaseBranch:   git.DetectBaseBranch(root),
+	}
 }
 
 // RunOnboard sets up the workspace at root for utilitas: it reports
