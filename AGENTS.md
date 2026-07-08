@@ -69,9 +69,15 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
   Cancelling the context stops the command and its child processes; the CLI derives that
   context from `signal.NotifyContext` so an interrupt cancels an in-flight run.
 - Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
-- Git is called only from the CLI adapter through the `git` adapter: the `app` composition
-  root and the edge helpers in `changesource.go` and `releaserange.go` turn commits and changed
-  files into plain data before any use case or domain function sees them.
+- Git is called only from the CLI adapter through the `git` adapter. For the affected and run
+  commands, the edge helper in `changesource.go` turns changed files into a plain list before any
+  use case sees them. The release commands (version, tag, changelog, release) instead read git
+  through the `CommitSource` port injected into the use case: it supplies the commits in a range
+  and the most recent release and per-project tags, and the use case reads the versioning mode and
+  resolves its own commit ranges from it. This mirrors `ReleaseEffects`, the write-side port for a
+  release (tag, commit, push). The `app` composition root wires both ports to the real git adapter
+  (see `commitSource` and `releaseEffects` in `app.go`), so git stays at the edge while the use
+  case stays framework-free.
 - Telemetry stays at the edge. `task.Run` measures each project's duration and reports
   progress through optional `Start func(project.Project)` and `Report func(ProjectResult)`
   callbacks; neither the domain nor a use case imports `slog`. The `run` use case forwards the
