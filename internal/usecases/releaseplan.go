@@ -6,34 +6,13 @@ import (
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// ReleaseOption refines how a release use case plans across the workspace. With
-// no option a use case plans independently from the single commit range it is
-// given, which is what a single-project workspace uses.
-type ReleaseOption func(*releaseConfig)
-
+// releaseConfig steers how a release plans across the workspace. The zero value
+// plans independently from a single commit range, which covers a single-project
+// workspace and an explicit --base override. byProject plans each project from its
+// own range; lockstep plans one shared version across every managed project.
 type releaseConfig struct {
 	byProject map[string][]version.Commit
 	lockstep  bool
-}
-
-// WithPerProjectRanges plans each project from its own commit range, keyed by
-// project name. This is the independent per-project baseline.
-func WithPerProjectRanges(byProject map[string][]version.Commit) ReleaseOption {
-	return func(c *releaseConfig) { c.byProject = byProject }
-}
-
-// WithLockstep plans one shared version across the whole workspace from the single
-// commit range, bumping every managed project together.
-func WithLockstep() ReleaseOption {
-	return func(c *releaseConfig) { c.lockstep = true }
-}
-
-func newReleaseConfig(opts []ReleaseOption) releaseConfig {
-	var cfg releaseConfig
-	for _, opt := range opts {
-		opt(&cfg)
-	}
-	return cfg
 }
 
 // planEntries computes the version plan for a release, honoring any per-project
