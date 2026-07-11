@@ -470,9 +470,10 @@ utilitas cache prune
 pruned 3 cache entries, freed 4194304 bytes
 ```
 
-Eviction runs only when you invoke this command; nothing is evicted during a `run`. With
-no `cache` limits configured, it removes nothing. The reasoning is recorded in
-[ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+`run` already applies these limits automatically (see [Cache limits](#cache-limits)), so this
+command is for explicit or scheduled cleanup, for example in CI. With no `cache` limits
+configured, it removes nothing. The reasoning is recorded in
+[ADR 0022](docs/adr/0022-automatic-cache-eviction.md).
 
 ## Project configuration
 
@@ -600,9 +601,8 @@ directory rather than a per-project tag. The reasoning is recorded in
 
 ### Cache limits
 
-The on-disk task cache under `.utilitas/cache/` grows as tasks run and is never evicted
-automatically. Bound it by declaring `cache` at the top level of the workspace-root
-`utilitas.yaml`:
+The on-disk task cache under `.utilitas/cache/` grows as tasks run. Bound it by declaring
+`cache` at the top level of the workspace-root `utilitas.yaml`:
 
 ```yaml
 # utilitas.yaml (workspace root)
@@ -611,11 +611,13 @@ cache:
   ttl: 720h        # Go duration, expressed in hours, so 720h is 30 days
 ```
 
-Both fields are optional; an absent field means no limit on that axis.
-[`utilitas cache prune`](#cache) applies them: it removes entries older than `ttl`, then
-evicts the least-recently-used entries until the cache fits `max_size`. A cache hit
-refreshes an entry's age, so "least recently used" tracks reads as well as writes. The
-reasoning is recorded in [ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+Both fields are optional; an absent field means no limit on that axis. When they are set,
+every `run` enforces them automatically: it removes entries older than `ttl`, then evicts the
+least-recently-used entries until the cache fits `max_size`. A cache hit refreshes an entry's
+age, so "least recently used" tracks reads as well as writes. The cleanup runs alongside the
+tasks and is joined after the summary prints, so it adds no time the user waits on. With no
+`cache` config, nothing is evicted. [`utilitas cache prune`](#cache) runs the same eviction on
+demand. The reasoning is recorded in [ADR 0022](docs/adr/0022-automatic-cache-eviction.md).
 
 ### Tasks
 
@@ -687,10 +689,10 @@ file that is renamed into place, so an interrupted write leaves the previous ent
 intact instead of a half-written file. The cache lives under `.utilitas/cache/`. The
 reasoning is recorded in [ADR 0002](docs/adr/0002-transitive-cache-key-and-affected-model.md).
 
-The cache is not evicted automatically. [`utilitas cache prune`](#cache) applies the size
-and TTL limits from the root config on demand, evicting least-recently-used entries first;
-see [Cache limits](#cache-limits) and
-[ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+When the root config sets `cache` limits, every `run` evicts entries to fit them, evicting
+least-recently-used entries first. The cleanup overlaps task execution, so it adds no time the
+user waits on, and [`utilitas cache prune`](#cache) runs the same eviction on demand. See
+[Cache limits](#cache-limits) and [ADR 0022](docs/adr/0022-automatic-cache-eviction.md).
 
 ### Versioning
 
@@ -740,8 +742,9 @@ This is a proof of concept. Known boundaries:
   dependencies. It does not resolve `projectDir` relocations, `project(':x').name`
   renames, or multi-line `include(...)` argument lists, and it ignores external
   `group:artifact:version` coordinates, which point outside the repository.
-- Cache writes are best-effort: a failed write does not fail the task. Eviction is not
-  automatic; `utilitas cache prune` applies the configured size and TTL limits on demand.
+- Cache writes are best-effort: a failed write does not fail the task. Eviction is best-effort
+  too: `run` applies the configured size and TTL limits automatically, and a failed prune is
+  logged without failing the run.
 - `.gitignore` handling reads the root and nested files, each governing its own
   subtree, and supports component names, a trailing slash for directories only,
   leading-slash and embedded-slash anchoring, a leading `**/` or trailing `/**`
