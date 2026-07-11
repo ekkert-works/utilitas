@@ -65,6 +65,38 @@ func TestPruneRemovesEntriesPastTheTTL(t *testing.T) {
 	}
 }
 
+func TestPruneWithZeroLimitsRemovesNothing(t *testing.T) {
+	dir := t.TempDir()
+	store := cache.New(dir)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	payload := task.Result{Output: strings.Repeat("x", 1000)}
+	for _, key := range []string{"a", "b"} {
+		if err := store.Put(key, payload); err != nil {
+			t.Fatalf("Put %s: %v", key, err)
+		}
+	}
+	// Backdate both well into the past; with no TTL and no size cap, age and size
+	// are irrelevant and nothing is removed.
+	setMtime(t, dir, "a", now.Add(-1000*time.Hour))
+	setMtime(t, dir, "b", now.Add(-1000*time.Hour))
+
+	removed, freed, err := store.Prune(0, 0, now)
+	if err != nil {
+		t.Fatalf("Prune: %v", err)
+	}
+
+	if removed != 0 || freed != 0 {
+		t.Errorf("Prune(0, 0) removed %d entries freeing %d bytes, want 0 and 0", removed, freed)
+	}
+	if _, ok := store.Get("a"); !ok {
+		t.Error("Get(a) missed; zero limits must not remove entries")
+	}
+	if _, ok := store.Get("b"); !ok {
+		t.Error("Get(b) missed; zero limits must not remove entries")
+	}
+}
+
 func TestPruneEvictsLeastRecentlyUsedOverTheSizeLimit(t *testing.T) {
 	dir := t.TempDir()
 	store := cache.New(dir)
