@@ -3,6 +3,8 @@ package affected_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/benchfixture"
 	"github.com/ekkert/utilitas/internal/project"
@@ -16,9 +18,7 @@ func BenchmarkAffected(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
 		projects := benchfixture.Projects(ns.Spec)
 		g, err := benchfixture.Graph(ns.Spec)
-		if err != nil {
-			b.Fatal(err)
-		}
+		require.NoError(b, err)
 		files := benchfixture.ChangedFiles(ns.Spec, changedCount)
 		b.Run(ns.Name, func(b *testing.B) {
 			b.ReportAllocs()

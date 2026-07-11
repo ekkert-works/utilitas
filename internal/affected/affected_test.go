@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/affected"
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -26,9 +29,8 @@ func TestMapsFileToNearestEnclosingProject(t *testing.T) {
 	}
 	for _, tc := range cases {
 		owner, ok := affected.OwningProject(projects, tc.file)
-		if !ok || owner.Name != tc.want {
-			t.Errorf("OwningProject(%q) = (%q, %v), want %q", tc.file, owner.Name, ok, tc.want)
-		}
+		assert.Truef(t, ok, "OwningProject(%q) should find an owner", tc.file)
+		assert.Equalf(t, tc.want, owner.Name, "OwningProject(%q) owner name", tc.file)
 	}
 }
 
@@ -42,9 +44,7 @@ func TestProjectWithChangedFilesIsAffected(t *testing.T) {
 
 	got := affected.DirectlyAffected(projects, changed)
 	want := []string{"api", "web"}
-	if !equalStrings(got, want) {
-		t.Errorf("DirectlyAffected = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestAffectedPropagatesToDependents(t *testing.T) {
@@ -55,20 +55,14 @@ func TestAffectedPropagatesToDependents(t *testing.T) {
 		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
 	}
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	// A change in db reaches api (depends on db) and web (depends on api).
 	got := affected.Affected(projects, g, []string{"db/schema.sql"}, nil)
 	want := []string{"example.com/api", "example.com/db", "example.com/web"}
-	if !equalStrings(got, want) {
-		t.Errorf("Affected = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestAffectedWithoutGlobalDependenciesUsesOwnership(t *testing.T) {
@@ -78,19 +72,13 @@ func TestAffectedWithoutGlobalDependenciesUsesOwnership(t *testing.T) {
 		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n")},
 	}
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	got := affected.Affected(projects, g, []string{"api/main.go"}, nil)
 	want := []string{"example.com/api"}
-	if !equalStrings(got, want) {
-		t.Errorf("Affected = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestAffectedByGlobalDependencyMarksEveryProject(t *testing.T) {
@@ -100,19 +88,13 @@ func TestAffectedByGlobalDependencyMarksEveryProject(t *testing.T) {
 		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n")},
 	}
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	got := affected.Affected(projects, g, []string{"Dockerfile"}, []string{"Dockerfile"})
 	want := []string{"example.com/api", "example.com/web"}
-	if !equalStrings(got, want) {
-		t.Errorf("Affected = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestAffectedIgnoresUnmatchedGlobalDependencies(t *testing.T) {
@@ -122,37 +104,18 @@ func TestAffectedIgnoresUnmatchedGlobalDependencies(t *testing.T) {
 		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n")},
 	}
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	got := affected.Affected(projects, g, []string{"api/main.go"}, []string{"Dockerfile"})
 	want := []string{"example.com/api"}
-	if !equalStrings(got, want) {
-		t.Errorf("Affected = %v, want %v", got, want)
-	}
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
+	assert.Equal(t, want, got)
 }
 
 func TestFileOutsideAnyProjectHasNoOwner(t *testing.T) {
 	projects := []project.Project{{Name: "api", Root: "services/api"}}
 
-	if _, ok := affected.OwningProject(projects, "docs/readme.md"); ok {
-		t.Error("OwningProject returned an owner for a file outside every project")
-	}
+	_, ok := affected.OwningProject(projects, "docs/readme.md")
+	assert.False(t, ok, "OwningProject returned an owner for a file outside every project")
 }
