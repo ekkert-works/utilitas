@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const modulePath = "github.com/ekkert/utilitas"
@@ -52,9 +55,7 @@ func TestDomainDoesNotImportAdaptersOrFrameworks(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 }
 
 func isDomainGoFile(internalDir, filePath string) bool {
@@ -72,25 +73,22 @@ func isDomainGoFile(internalDir, filePath string) bool {
 func assertAllowed(t *testing.T, filePath, importPath string) {
 	t.Helper()
 	for _, bad := range forbiddenImports {
-		if importPath == bad || strings.HasPrefix(importPath, bad+"/") {
-			t.Errorf("domain file %s imports forbidden package %s", filePath, importPath)
-		}
+		forbidden := importPath == bad || strings.HasPrefix(importPath, bad+"/")
+		assert.Falsef(t, forbidden, "domain file %s imports forbidden package %s", filePath, importPath)
 	}
 }
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
 			return dir
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			t.Fatal("go.mod not found above working directory")
+			require.Fail(t, "go.mod not found above working directory")
 		}
 		dir = parent
 	}
