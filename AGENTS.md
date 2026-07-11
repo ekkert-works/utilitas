@@ -69,10 +69,14 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
   Cancelling the context stops the command and its child processes; the CLI derives that
   context from `signal.NotifyContext` so an interrupt cancels an in-flight run.
 - Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`. The cache is
-  bounded on demand: `PruneCache` reads the root config's `cache` limits and applies them through
-  the `CachePruner` port, wired in `app.go` to the adapter's `Prune`, which evicts entries past the
-  TTL and then the least-recently-used entries over the size limit. `Get` touches an entry's mtime
-  on a hit so eviction is truly least-recently-used. See `docs/adr/0022`.
+  bounded by the root config's `cache` limits: `PruneCache` reads them and applies them through the
+  `CachePruner` port, wired in `app.go` to the adapter's `Prune`, which evicts entries past the TTL
+  and then the least-recently-used entries over the size limit. `Get` touches an entry's mtime on a
+  hit so eviction is truly least-recently-used. `run` cleans the cache automatically:
+  `StartCacheCleanup` launches the prune in a goroutine that overlaps task execution and is joined
+  after the summary prints, so it never adds latency the user waits on; a prune error is logged and
+  never fails the run. The `cache prune` command runs the same eviction on demand. With no `cache`
+  config, `PruneCache` returns early and nothing is evicted. See `docs/adr/0022`.
 - Git is called only from the CLI adapter through the `git` adapter. For the affected and run
   commands, the edge helper in `changesource.go` turns changed files into a plain list before any
   use case sees them. The release commands (version, tag, changelog, release) instead read git
