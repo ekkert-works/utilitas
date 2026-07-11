@@ -1,8 +1,10 @@
 package git_test
 
 import (
-	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 )
@@ -18,16 +20,10 @@ func TestStagedFilesReturnsStagedNotUnstaged(t *testing.T) {
 	writeFile(t, dir, "unstaged.txt", "1") // written but never added
 
 	files, err := git.StagedFiles(dir)
-	if err != nil {
-		t.Fatalf("StagedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !slices.Contains(files, "staged.txt") {
-		t.Errorf("StagedFiles = %v, want it to contain staged.txt", files)
-	}
-	if slices.Contains(files, "unstaged.txt") {
-		t.Errorf("StagedFiles = %v, must exclude the unstaged unstaged.txt", files)
-	}
+	assert.Contains(t, files, "staged.txt", "should contain the staged file")
+	assert.NotContains(t, files, "unstaged.txt", "must exclude the unstaged file")
 }
 
 func TestUncommittedFilesReturnsStagedAndUnstagedNotCommitted(t *testing.T) {
@@ -44,16 +40,10 @@ func TestUncommittedFilesReturnsStagedAndUnstagedNotCommitted(t *testing.T) {
 	writeFile(t, dir, "tracked.txt", "2") // modified but not re-staged
 
 	files, err := git.UncommittedFiles(dir)
-	if err != nil {
-		t.Fatalf("UncommittedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, want := range []string{"staged.txt", "tracked.txt"} {
-		if !slices.Contains(files, want) {
-			t.Errorf("UncommittedFiles = %v, want it to contain %q", files, want)
-		}
+		assert.Containsf(t, files, want, "should contain %q", want)
 	}
-	if slices.Contains(files, "committed.txt") {
-		t.Errorf("UncommittedFiles = %v, must exclude the committed committed.txt", files)
-	}
+	assert.NotContains(t, files, "committed.txt", "must exclude the committed file")
 }
