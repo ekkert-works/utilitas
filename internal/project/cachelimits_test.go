@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"fmt"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -23,5 +24,33 @@ func TestReadCacheLimitsParsesMaxSizeAndTTL(t *testing.T) {
 	}
 	if limits.TTL != 720*time.Hour {
 		t.Errorf("TTL = %v, want %v", limits.TTL, 720*time.Hour)
+	}
+}
+
+func TestReadCacheLimitsParsesTheSizeUnits(t *testing.T) {
+	cases := []struct {
+		size string
+		want int64
+	}{
+		{"4096", 4096},
+		{"512B", 512},
+		{"2KiB", 2 << 10},
+		{"3MiB", 3 << 20},
+		{"1GiB", 1 << 30},
+		{"1TiB", 1 << 40},
+	}
+	for _, c := range cases {
+		t.Run(c.size, func(t *testing.T) {
+			fsys := fstest.MapFS{
+				"utilitas.yaml": &fstest.MapFile{Data: fmt.Appendf(nil, "cache:\n  max_size: %s\n", c.size)},
+			}
+			limits, err := project.ReadCacheLimits(fsys)
+			if err != nil {
+				t.Fatalf("ReadCacheLimits: %v", err)
+			}
+			if limits.MaxSize != c.want {
+				t.Errorf("MaxSize for %q = %d, want %d", c.size, limits.MaxSize, c.want)
+			}
+		})
 	}
 }
