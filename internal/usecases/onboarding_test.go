@@ -5,6 +5,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 )
 
@@ -16,9 +19,7 @@ func TestOnboardingPlansWorkspaceSetup(t *testing.T) {
 	}
 
 	plan, err := usecases.PlanOnboarding(fsys)
-	if err != nil {
-		t.Fatalf("PlanOnboarding: %v", err)
-	}
+	require.NoError(t, err)
 
 	scaffoldsConfig := false
 	for _, action := range plan.Actions {
@@ -26,9 +27,7 @@ func TestOnboardingPlansWorkspaceSetup(t *testing.T) {
 			scaffoldsConfig = true
 		}
 	}
-	if !scaffoldsConfig {
-		t.Errorf("plan should scaffold api/utilitas.yaml; actions=%v", plan.Actions)
-	}
+	assert.True(t, scaffoldsConfig, "plan should scaffold api/utilitas.yaml")
 
 	hasExample := false
 	for _, example := range plan.Examples {
@@ -36,7 +35,5 @@ func TestOnboardingPlansWorkspaceSetup(t *testing.T) {
 			hasExample = true
 		}
 	}
-	if !hasExample {
-		t.Errorf("plan should include example commands; examples=%v", plan.Examples)
-	}
+	assert.True(t, hasExample, "plan should include example commands")
 }

@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -31,18 +34,10 @@ func names(projects []project.Project) []string {
 // is set.
 func TestListProjectsReturnsConfiguredThenAll(t *testing.T) {
 	configured, err := usecases.ListProjects(mixedWorkspace(), false)
-	if err != nil {
-		t.Fatalf("ListProjects: %v", err)
-	}
-	if got := names(configured); len(got) != 1 || got[0] != "api" {
-		t.Errorf("default = %v, want [api]", got)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, []string{"api"}, names(configured), "default should be the opted-in project only")
 
 	all, err := usecases.ListProjects(mixedWorkspace(), true)
-	if err != nil {
-		t.Fatalf("ListProjects: %v", err)
-	}
-	if got := names(all); len(got) != 2 {
-		t.Errorf("includeAll = %v, want 2 projects", got)
-	}
+	require.NoError(t, err)
+	assert.Len(t, names(all), 2, "includeAll should return every discovered project")
 }

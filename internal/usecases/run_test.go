@@ -6,6 +6,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/task"
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -66,17 +69,13 @@ func TestRunComposesAffectedProjectsAndReportsResults(t *testing.T) {
 		Limit:        4,
 		IncludeAll:   true,
 	})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
+	require.NoError(t, err)
 
 	exitByProject := map[string]int{}
 	for _, r := range results {
 		exitByProject[r.Project.Name] = r.Result.ExitCode
 	}
 	for _, name := range []string{"example.com/db", "example.com/api", "example.com/web"} {
-		if _, ok := exitByProject[name]; !ok {
-			t.Errorf("results missing affected project %q; got %v", name, exitByProject)
-		}
+		assert.Containsf(t, exitByProject, name, "results missing affected project %q", name)
 	}
 }

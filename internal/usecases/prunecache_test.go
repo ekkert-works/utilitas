@@ -5,6 +5,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -22,17 +25,12 @@ func TestPruneCacheForwardsConfiguredLimits(t *testing.T) {
 	}
 
 	result, err := usecases.PruneCache(fsys, pruner)
-	if err != nil {
-		t.Fatalf("PruneCache: %v", err)
-	}
+	require.NoError(t, err)
 
-	if got.MaxSize != 2<<10 || got.TTL != 48*time.Hour {
-		t.Errorf("pruner received limits %+v, want max_size 2KiB and ttl 48h", got)
-	}
+	assert.Equal(t, int64(2<<10), got.MaxSize, "pruner should receive max_size 2KiB")
+	assert.Equal(t, 48*time.Hour, got.TTL, "pruner should receive ttl 48h")
 	want := usecases.CachePruneResult{Removed: 3, BytesFreed: 4096}
-	if result != want {
-		t.Errorf("result = %+v, want the pruner's result %+v passed through", result, want)
-	}
+	assert.Equal(t, want, result, "result should pass through the pruner's result")
 }
 
 func TestPruneCacheSkipsThePrunerWhenNoLimitsConfigured(t *testing.T) {
@@ -48,14 +46,8 @@ func TestPruneCacheSkipsThePrunerWhenNoLimitsConfigured(t *testing.T) {
 	}
 
 	result, err := usecases.PruneCache(fsys, pruner)
-	if err != nil {
-		t.Fatalf("PruneCache: %v", err)
-	}
+	require.NoError(t, err)
 
-	if called {
-		t.Error("pruner was invoked with no cache limits configured; it should be skipped")
-	}
-	if result != (usecases.CachePruneResult{}) {
-		t.Errorf("result = %+v, want the zero result when nothing is configured", result)
-	}
+	assert.False(t, called, "pruner should be skipped when no cache limits are configured")
+	assert.Equal(t, usecases.CachePruneResult{}, result, "result should be the zero result when nothing is configured")
 }

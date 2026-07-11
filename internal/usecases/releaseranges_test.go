@@ -5,6 +5,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -40,16 +43,10 @@ func TestPlanVersionsLockstepBumpsEveryProjectToTheSharedVersion(t *testing.T) {
 	}.source()
 
 	entries, err := usecases.PlanVersions(lockstepWorkspace(), "", false, source)
-	if err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if len(entries) != 2 {
-		t.Fatalf("entries = %d, want 2 in lockstep", len(entries))
-	}
+	require.NoError(t, err)
+	require.Len(t, entries, 2, "lockstep should plan both projects")
 	for _, e := range entries {
-		if e.Next != "2.1.0" {
-			t.Errorf("%s Next = %q, want the shared 2.1.0", e.Project.Name, e.Next)
-		}
+		assert.Equalf(t, "2.1.0", e.Next, "%s Next should be the shared 2.1.0", e.Project.Name)
 	}
 }
 
@@ -63,12 +60,9 @@ func TestPlanVersionsLockstepWithBaseSkipsTheTagLookup(t *testing.T) {
 		mostRecentTag: func() (string, bool, error) { tagCalls++; return "example.com/alpha@2.0.0", true, nil },
 	}.source()
 
-	if _, err := usecases.PlanVersions(lockstepWorkspace(), "develop", false, source); err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if tagCalls != 0 {
-		t.Errorf("MostRecentTag called %d times, want 0 when base is explicit", tagCalls)
-	}
+	_, err := usecases.PlanVersions(lockstepWorkspace(), "develop", false, source)
+	require.NoError(t, err)
+	assert.Zero(t, tagCalls, "MostRecentTag should not be called when base is explicit")
 }
 
 // TestPlanVersionsLockstepWithoutTagRangesFromFullHistory checks that a lockstep
@@ -82,12 +76,9 @@ func TestPlanVersionsLockstepWithoutTagRangesFromFullHistory(t *testing.T) {
 		},
 	}.source()
 
-	if _, err := usecases.PlanVersions(lockstepWorkspace(), "", false, source); err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if gotRef != "" {
-		t.Errorf("range ref = %q, want empty for the full history when there is no tag", gotRef)
-	}
+	_, err := usecases.PlanVersions(lockstepWorkspace(), "", false, source)
+	require.NoError(t, err)
+	assert.Empty(t, gotRef, "range ref should be empty for the full history when there is no tag")
 }
 
 // TestPlanVersionsIndependentRangesEachProjectFromItsOwnTag checks that the
@@ -105,15 +96,10 @@ func TestPlanVersionsIndependentRangesEachProjectFromItsOwnTag(t *testing.T) {
 	}.source()
 
 	entries, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
-	if err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if len(entries) != 1 {
-		t.Fatalf("entries = %d, want only alpha released", len(entries))
-	}
-	if entries[0].Project.Name != "example.com/alpha" || entries[0].Next != "1.1.0" {
-		t.Errorf("entry = %s -> %s, want example.com/alpha -> 1.1.0", entries[0].Project.Name, entries[0].Next)
-	}
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "only alpha should be released")
+	assert.Equal(t, "example.com/alpha", entries[0].Project.Name)
+	assert.Equal(t, "1.1.0", entries[0].Next)
 }
 
 // TestPlanVersionsIndependentRangesFromFullHistoryWithoutTag checks that a project
@@ -128,12 +114,9 @@ func TestPlanVersionsIndependentRangesFromFullHistoryWithoutTag(t *testing.T) {
 		},
 	}.source()
 
-	if _, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source); err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if !seen[""] {
-		t.Errorf("want a project with no tag to range from the empty ref; refs seen = %v", seen)
-	}
+	_, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
+	require.NoError(t, err)
+	assert.True(t, seen[""], "a project with no tag should range from the empty ref")
 }
 
 // TestPlanVersionsPropagatesTagLookupError checks that an error resolving a
@@ -145,7 +128,5 @@ func TestPlanVersionsPropagatesTagLookupError(t *testing.T) {
 	}.source()
 
 	_, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
-	if !errors.Is(err, wantErr) {
-		t.Errorf("err = %v, want it to carry %v", err, wantErr)
-	}
+	assert.ErrorIs(t, err, wantErr, "error should carry the tag lookup failure")
 }

@@ -1,9 +1,11 @@
 package usecases_test
 
 import (
-	"slices"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
@@ -42,22 +44,12 @@ func TestReleasePlanBumpsWritesAndTags(t *testing.T) {
 	rec := &effectsRecorder{writes: map[string]string{}}
 
 	result, err := usecases.Release(releaseNodeWorkspace(), "main", false, true, false, rec.effects(), source)
-	if err != nil {
-		t.Fatalf("Release: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, f := range []string{"web/utilitas.yaml", "web/package.json", "web/CHANGELOG.md"} {
-		if _, ok := rec.writes[f]; !ok {
-			t.Errorf("release did not write %s; writes=%v", f, rec.writes)
-		}
+		assert.Containsf(t, rec.writes, f, "release did not write %s", f)
 	}
-	if !slices.Contains(rec.tags, "@org/web@1.1.0") {
-		t.Errorf("tags = %v, want it to include @org/web@1.1.0", rec.tags)
-	}
-	if !rec.committed {
-		t.Error("release did not commit")
-	}
-	if len(result.Entries) != 1 {
-		t.Errorf("result entries = %d, want 1", len(result.Entries))
-	}
+	assert.Contains(t, rec.tags, "@org/web@1.1.0", "tags should include @org/web@1.1.0")
+	assert.True(t, rec.committed, "release should commit")
+	assert.Len(t, result.Entries, 1, "one release entry")
 }
