@@ -144,4 +144,8 @@ correctness as the priority over speed and cover the transitive behavior in test
   Add one when making a decision a future reader would need the reasoning for.
 - Commit messages follow conventional commits (`feat:`, `fix:`, `test:`, `docs:`, with
   scopes like `feat(cli):`). The `version` command parses these, so the format is load-bearing.
+- Tests assert through `stretchr/testify`: `require.*` where a failure should stop the test
+  (formerly `t.Fatalf`), `assert.*` where it should continue (formerly `t.Errorf`), and
+  `Equal` for value and slice comparison. Benchmarks keep `b.Fatal` inside the measured loop.
+  See `docs/adr/0023`.
 - The command runner uses `sh -c`, so the tool is POSIX-only.
