@@ -1,10 +1,11 @@
 package project_test
 
 import (
-	"errors"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -15,12 +16,8 @@ func TestReadVersioningModeReadsLockstep(t *testing.T) {
 	}
 
 	got, err := project.ReadVersioningMode(fsys)
-	if err != nil {
-		t.Fatalf("ReadVersioningMode: %v", err)
-	}
-	if got != project.Lockstep {
-		t.Errorf("ReadVersioningMode = %q, want %q", got, project.Lockstep)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, project.Lockstep, got)
 }
 
 func TestReadVersioningModeRejectsUnknownValue(t *testing.T) {
@@ -29,21 +26,13 @@ func TestReadVersioningModeRejectsUnknownValue(t *testing.T) {
 	}
 
 	_, err := project.ReadVersioningMode(fsys)
-	if err == nil {
-		t.Fatal("ReadVersioningMode() = nil error, want a ConfigError for the unknown value")
-	}
+	require.Error(t, err, "an unknown versioning value should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("ReadVersioningMode() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "utilitas.yaml", configErr.Path)
 	for _, want := range []string{"synchronised", "independent", "lockstep"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error %q should name %q", err, want)
-		}
+		assert.ErrorContainsf(t, err, want, "error should name %q", want)
 	}
 }
 
@@ -54,20 +43,13 @@ func TestVersioningInNonRootConfigIsRejected(t *testing.T) {
 	}
 
 	_, err := project.Discover(fsys)
-	if err == nil {
-		t.Fatal("Discover() = nil error, want a ConfigError for versioning outside the root")
-	}
+	require.Error(t, err, "versioning outside the root should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "services/api/utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
-	}
-	if !strings.Contains(err.Error(), "versioning") || !strings.Contains(err.Error(), "root") {
-		t.Errorf("error %q should explain versioning is root-only", err)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "services/api/utilitas.yaml", configErr.Path)
+	assert.ErrorContains(t, err, "versioning", "error should explain versioning is root-only")
+	assert.ErrorContains(t, err, "root", "error should explain versioning is root-only")
 }
 
 func TestReadVersioningModeDefaultsToIndependent(t *testing.T) {
@@ -78,12 +60,8 @@ func TestReadVersioningModeDefaultsToIndependent(t *testing.T) {
 	for name, fsys := range cases {
 		t.Run(name, func(t *testing.T) {
 			got, err := project.ReadVersioningMode(fsys)
-			if err != nil {
-				t.Fatalf("ReadVersioningMode: %v", err)
-			}
-			if got != project.Independent {
-				t.Errorf("ReadVersioningMode = %q, want %q", got, project.Independent)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, project.Independent, got)
 		})
 	}
 }

@@ -1,10 +1,11 @@
 package project_test
 
 import (
-	"errors"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -16,20 +17,12 @@ func TestUnknownKeyInProjectConfigIsRejected(t *testing.T) {
 	}
 
 	_, err := project.Discover(fsys)
-	if err == nil {
-		t.Fatal("Discover() = nil error, want a ConfigError for the unknown key")
-	}
+	require.Error(t, err, "an unknown key should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "services/api/utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
-	}
-	if !strings.Contains(err.Error(), `unknown field "task"`) {
-		t.Errorf("error %q should name the unknown field", err)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "services/api/utilitas.yaml", configErr.Path)
+	assert.ErrorContains(t, err, `unknown field "task"`, "error should name the unknown field")
 }
 
 func TestRootConfigCombinesProjectKeysAndGlobalDependencies(t *testing.T) {
@@ -39,12 +32,9 @@ func TestRootConfigCombinesProjectKeysAndGlobalDependencies(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover() = %v, want the root project with global_dependencies to parse", err)
-	}
-	if len(projects) != 1 || projects[0].Name != "root" {
-		t.Fatalf("Discover() = %#v, want a single project named root", projects)
-	}
+	require.NoError(t, err, "the root project with global_dependencies should parse")
+	require.Len(t, projects, 1)
+	assert.Equal(t, "root", projects[0].Name, "a single project named root")
 }
 
 func TestGlobalDependenciesInNonRootConfigIsRejected(t *testing.T) {
@@ -54,20 +44,13 @@ func TestGlobalDependenciesInNonRootConfigIsRejected(t *testing.T) {
 	}
 
 	_, err := project.Discover(fsys)
-	if err == nil {
-		t.Fatal("Discover() = nil error, want a ConfigError for global_dependencies outside the root")
-	}
+	require.Error(t, err, "global_dependencies outside the root should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "services/api/utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
-	}
-	if !strings.Contains(err.Error(), "global_dependencies") || !strings.Contains(err.Error(), "root") {
-		t.Errorf("error %q should explain global_dependencies is root-only", err)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "services/api/utilitas.yaml", configErr.Path)
+	assert.ErrorContains(t, err, "global_dependencies", "error should explain global_dependencies is root-only")
+	assert.ErrorContains(t, err, "root", "error should explain global_dependencies is root-only")
 }
 
 func TestCacheInNonRootConfigIsRejected(t *testing.T) {
@@ -77,20 +60,13 @@ func TestCacheInNonRootConfigIsRejected(t *testing.T) {
 	}
 
 	_, err := project.Discover(fsys)
-	if err == nil {
-		t.Fatal("Discover() = nil error, want a ConfigError for cache outside the root")
-	}
+	require.Error(t, err, "cache outside the root should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "services/api/utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
-	}
-	if !strings.Contains(err.Error(), "cache") || !strings.Contains(err.Error(), "root") {
-		t.Errorf("error %q should explain cache is root-only", err)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "services/api/utilitas.yaml", configErr.Path)
+	assert.ErrorContains(t, err, "cache", "error should explain cache is root-only")
+	assert.ErrorContains(t, err, "root", "error should explain cache is root-only")
 }
 
 func TestBlankDependsOnEntryIsRejected(t *testing.T) {
@@ -100,18 +76,10 @@ func TestBlankDependsOnEntryIsRejected(t *testing.T) {
 	}
 
 	_, err := project.Discover(fsys)
-	if err == nil {
-		t.Fatal("Discover() = nil error, want a ConfigError for a blank depends_on entry")
-	}
+	require.Error(t, err, "a blank depends_on entry should be a ConfigError")
 
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "services/api/utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
-	}
-	if !strings.Contains(err.Error(), "depends_on") {
-		t.Errorf("error %q should mention depends_on", err)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "services/api/utilitas.yaml", configErr.Path)
+	assert.ErrorContains(t, err, "depends_on", "error should mention depends_on")
 }

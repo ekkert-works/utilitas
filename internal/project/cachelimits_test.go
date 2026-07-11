@@ -1,12 +1,13 @@
 package project_test
 
 import (
-	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -17,16 +18,10 @@ func TestReadCacheLimitsParsesMaxSizeAndTTL(t *testing.T) {
 	}
 
 	limits, err := project.ReadCacheLimits(fsys)
-	if err != nil {
-		t.Fatalf("ReadCacheLimits: %v", err)
-	}
+	require.NoError(t, err)
 
-	if limits.MaxSize != 1<<30 {
-		t.Errorf("MaxSize = %d, want %d", limits.MaxSize, 1<<30)
-	}
-	if limits.TTL != 720*time.Hour {
-		t.Errorf("TTL = %v, want %v", limits.TTL, 720*time.Hour)
-	}
+	assert.Equal(t, int64(1<<30), limits.MaxSize)
+	assert.Equal(t, 720*time.Hour, limits.TTL)
 }
 
 func TestReadCacheLimitsRejectsMalformedValues(t *testing.T) {
@@ -44,16 +39,10 @@ func TestReadCacheLimitsRejectsMalformedValues(t *testing.T) {
 			fsys := fstest.MapFS{"utilitas.yaml": &fstest.MapFile{Data: []byte(c.yaml)}}
 
 			_, err := project.ReadCacheLimits(fsys)
-			if err == nil {
-				t.Fatalf("ReadCacheLimits(%q) = nil error, want a ConfigError", c.yaml)
-			}
+			require.Errorf(t, err, "ReadCacheLimits(%q) should be a ConfigError", c.yaml)
 			var configErr *project.ConfigError
-			if !errors.As(err, &configErr) {
-				t.Fatalf("error = %v, want a *project.ConfigError", err)
-			}
-			if !strings.Contains(err.Error(), c.wantField) {
-				t.Errorf("error %q should name the %q field", err, c.wantField)
-			}
+			require.ErrorAs(t, err, &configErr)
+			assert.ErrorContainsf(t, err, c.wantField, "error should name the %q field", c.wantField)
 		})
 	}
 }
@@ -68,12 +57,8 @@ func TestReadCacheLimitsDefaultsToZeroWhenAbsent(t *testing.T) {
 	for name, fsys := range cases {
 		t.Run(name, func(t *testing.T) {
 			limits, err := project.ReadCacheLimits(fsys)
-			if err != nil {
-				t.Fatalf("ReadCacheLimits: %v", err)
-			}
-			if limits != (project.CacheLimits{}) {
-				t.Errorf("limits = %+v, want the zero value (no limits)", limits)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, project.CacheLimits{}, limits, "want the zero value (no limits)")
 		})
 	}
 }
@@ -96,12 +81,8 @@ func TestReadCacheLimitsParsesTheSizeUnits(t *testing.T) {
 				"utilitas.yaml": &fstest.MapFile{Data: fmt.Appendf(nil, "cache:\n  max_size: %s\n", c.size)},
 			}
 			limits, err := project.ReadCacheLimits(fsys)
-			if err != nil {
-				t.Fatalf("ReadCacheLimits: %v", err)
-			}
-			if limits.MaxSize != c.want {
-				t.Errorf("MaxSize for %q = %d, want %d", c.size, limits.MaxSize, c.want)
-			}
+			require.NoError(t, err)
+			assert.Equalf(t, c.want, limits.MaxSize, "MaxSize for %q", c.size)
 		})
 	}
 }
