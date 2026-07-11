@@ -97,6 +97,47 @@ func TestPruneWithZeroLimitsRemovesNothing(t *testing.T) {
 	}
 }
 
+func TestPruneIgnoresFilesThatAreNotCacheEntries(t *testing.T) {
+	dir := t.TempDir()
+	store := cache.New(dir)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	if err := store.Put("keep", task.Result{Output: strings.Repeat("x", 1000)}); err != nil {
+		t.Fatalf("Put keep: %v", err)
+	}
+	keepSize := entrySize(t, dir, "keep")
+
+	// A stray file and an in-flight temporary write, both larger than the entry.
+	strays := map[string]string{
+		"notes.txt": strings.Repeat("n", 5000),
+		"tmp-12345": strings.Repeat("t", 5000),
+	}
+	for name, content := range strays {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	// A max that fits exactly the one entry. Were the strays counted, the entry
+	// would be evicted; were they eligible, they would be removed.
+	removed, _, err := store.Prune(keepSize, 0, now)
+	if err != nil {
+		t.Fatalf("Prune: %v", err)
+	}
+
+	if removed != 0 {
+		t.Errorf("removed = %d, want 0; only .json entries are eligible", removed)
+	}
+	if _, ok := store.Get("keep"); !ok {
+		t.Error("Get(keep) missed; non-entry files must not count toward the size limit")
+	}
+	for name := range strays {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("stray file %s was removed: %v", name, err)
+		}
+	}
+}
+
 func TestPruneEvictsLeastRecentlyUsedOverTheSizeLimit(t *testing.T) {
 	dir := t.TempDir()
 	store := cache.New(dir)
