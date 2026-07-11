@@ -453,6 +453,27 @@ With `--json`, the cycles and violations are emitted as data:
 
 See [Dependency constraints](#dependency-constraints) for the rule format.
 
+### cache
+
+Manages the on-disk task cache under `.utilitas/cache/`. It has one subcommand.
+
+`cache prune` evicts entries to fit the limits configured in the workspace-root
+`utilitas.yaml` (see [Cache limits](#cache-limits)). It removes entries past the TTL,
+then evicts the least-recently-used entries until the total fits `max_size`, and prints
+what it removed:
+
+```sh
+utilitas cache prune
+```
+
+```
+pruned 3 cache entries, freed 4194304 bytes
+```
+
+Eviction runs only when you invoke this command; nothing is evicted during a `run`. With
+no `cache` limits configured, it removes nothing. The reasoning is recorded in
+[ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+
 ## Project configuration
 
 Projects are auto-detected by convention from native manifests:
@@ -577,6 +598,25 @@ This mirrors Nx's `depConstraints`, with projects selected by a path glob over t
 directory rather than a per-project tag. The reasoning is recorded in
 [ADR 0018](docs/adr/0018-path-glob-dependency-constraints.md).
 
+### Cache limits
+
+The on-disk task cache under `.utilitas/cache/` grows as tasks run and is never evicted
+automatically. Bound it by declaring `cache` at the top level of the workspace-root
+`utilitas.yaml`:
+
+```yaml
+# utilitas.yaml (workspace root)
+cache:
+  max_size: 1GiB   # IEC byte size: B, KiB, MiB, GiB, TiB, or a bare byte count
+  ttl: 720h        # Go duration, expressed in hours, so 720h is 30 days
+```
+
+Both fields are optional; an absent field means no limit on that axis.
+[`utilitas cache prune`](#cache) applies them: it removes entries older than `ttl`, then
+evicts the least-recently-used entries until the cache fits `max_size`. A cache hit
+refreshes an entry's age, so "least recently used" tracks reads as well as writes. The
+reasoning is recorded in [ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+
 ### Tasks
 
 Each language has default task commands:
@@ -647,6 +687,11 @@ file that is renamed into place, so an interrupted write leaves the previous ent
 intact instead of a half-written file. The cache lives under `.utilitas/cache/`. The
 reasoning is recorded in [ADR 0002](docs/adr/0002-transitive-cache-key-and-affected-model.md).
 
+The cache is not evicted automatically. [`utilitas cache prune`](#cache) applies the size
+and TTL limits from the root config on demand, evicting least-recently-used entries first;
+see [Cache limits](#cache-limits) and
+[ADR 0022](docs/adr/0022-cache-eviction-is-a-manual-prune.md).
+
 ### Versioning
 
 The repository uses a single-version policy: in-repo dependencies are referenced by
@@ -695,8 +740,8 @@ This is a proof of concept. Known boundaries:
   dependencies. It does not resolve `projectDir` relocations, `project(':x').name`
   renames, or multi-line `include(...)` argument lists, and it ignores external
   `group:artifact:version` coordinates, which point outside the repository.
-- Cache writes are best-effort: a failed write does not fail the task, and there is
-  no cache eviction.
+- Cache writes are best-effort: a failed write does not fail the task. Eviction is not
+  automatic; `utilitas cache prune` applies the configured size and TTL limits on demand.
 - `.gitignore` handling reads the root and nested files, each governing its own
   subtree, and supports component names, a trailing slash for directories only,
   leading-slash and embedded-slash anchoring, a leading `**/` or trailing `/**`

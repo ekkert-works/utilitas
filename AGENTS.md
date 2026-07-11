@@ -43,7 +43,7 @@ by a test, not by convention alone.
   `RunVersion`) defined in the command's file.
 - `internal/usecases/` holds the application services: one framework-free feature per command
   (`ListProjects`, `Run`, `Affected`, `BuildGraph`, `ResolveOwners`, `Check`, `PlanVersions`,
-  `PlanChangelogs`, `PlanTags`, `Release`, `PlanPublish`, `PlanOnboarding`). Each composes the
+  `PlanChangelogs`, `PlanTags`, `Release`, `PlanPublish`, `PlanOnboarding`, `PruneCache`). Each composes the
   domain packages and returns a structured result; the CLI formats that result and emits
   telemetry. The boundary test guards `usecases` as domain, so it imports no adapter, CLI, or
   cobra.
@@ -68,7 +68,11 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
   non-zero `ExitCode`, not a Go error; an error means the command could not be executed at all.
   Cancelling the context stops the command and its child processes; the CLI derives that
   context from `signal.NotifyContext` so an interrupt cancels an in-flight run.
-- Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`.
+- Caching is the `task.CacheStore` port, implemented by `internal/adapters/cache`. The cache is
+  bounded on demand: `PruneCache` reads the root config's `cache` limits and applies them through
+  the `CachePruner` port, wired in `app.go` to the adapter's `Prune`, which evicts entries past the
+  TTL and then the least-recently-used entries over the size limit. `Get` touches an entry's mtime
+  on a hit so eviction is truly least-recently-used. See `docs/adr/0022`.
 - Git is called only from the CLI adapter through the `git` adapter. For the affected and run
   commands, the edge helper in `changesource.go` turns changed files into a plain list before any
   use case sees them. The release commands (version, tag, changelog, release) instead read git
