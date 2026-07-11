@@ -3,6 +3,9 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
@@ -15,29 +18,26 @@ func TestPlanComputesNextVersionsWithCascade(t *testing.T) {
 		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	commits := []version.Commit{
 		{Subject: "feat: new api endpoint", Files: []string{"api/handler.go"}},
 	}
 
 	entries, err := version.Plan(projects, g, commits)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
+	require.NoError(t, err)
 
 	byName := make(map[string]version.PlanEntry, len(entries))
 	for _, e := range entries {
 		byName[e.Project.Name] = e
 	}
 
-	if e := byName["api"]; e.Current != "1.0.0" || e.Next != "1.1.0" {
-		t.Errorf("api plan = %s -> %s, want 1.0.0 -> 1.1.0", e.Current, e.Next)
-	}
-	if e := byName["web"]; e.Current != "2.0.0" || e.Next != "2.1.0" {
-		t.Errorf("web plan = %s -> %s, want 2.0.0 -> 2.1.0 (cascaded minor)", e.Current, e.Next)
-	}
+	api := byName["api"]
+	assert.Equal(t, "1.0.0", api.Current, "api current version")
+	assert.Equal(t, "1.1.0", api.Next, "api next version")
+
+	web := byName["web"]
+	assert.Equal(t, "2.0.0", web.Current, "web current version")
+	assert.Equal(t, "2.1.0", web.Next, "web next version (cascaded minor)")
 }
 
 func TestPlanMajorBumpFromBreakingChangeFooter(t *testing.T) {
@@ -45,9 +45,7 @@ func TestPlanMajorBumpFromBreakingChangeFooter(t *testing.T) {
 		{Name: "api", Version: "1.0.0", Root: "api", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	commits := []version.Commit{
 		{
 			Subject: "feat: paginate lists",
@@ -57,12 +55,9 @@ func TestPlanMajorBumpFromBreakingChangeFooter(t *testing.T) {
 	}
 
 	entries, err := version.Plan(projects, g, commits)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Next != "2.0.0" {
-		t.Errorf("plan = %+v, want api bumped to 2.0.0 (major from footer)", entries)
-	}
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "2.0.0", entries[0].Next, "api bumped to 2.0.0 (major from footer)")
 }
 
 func TestPlanOmitsUnaffectedProjects(t *testing.T) {
@@ -71,18 +66,13 @@ func TestPlanOmitsUnaffectedProjects(t *testing.T) {
 		{Name: "lib", Version: "1.0.0", Root: "lib", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	commits := []version.Commit{
 		{Subject: "fix: api bug", Files: []string{"api/main.go"}},
 	}
 
 	entries, err := version.Plan(projects, g, commits)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Project.Name != "api" {
-		t.Errorf("plan = %+v, want only api", entries)
-	}
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "api", entries[0].Project.Name, "only api should be planned")
 }

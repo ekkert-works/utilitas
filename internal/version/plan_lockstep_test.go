@@ -3,6 +3,9 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -19,14 +22,10 @@ func TestPlanLockstepBasesTheBumpOnTheHighestCurrentVersion(t *testing.T) {
 	}
 
 	entries, err := version.PlanLockstep(projects, commits)
-	if err != nil {
-		t.Fatalf("PlanLockstep: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, e := range entries {
-		if e.Next != "2.0.1" {
-			t.Errorf("%s next = %q, want 2.0.1 (highest current 2.0.0 + patch)", e.Project.Name, e.Next)
-		}
+		assert.Equalf(t, "2.0.1", e.Next, "%s next (highest current 2.0.0 + patch)", e.Project.Name)
 	}
 }
 
@@ -41,14 +40,11 @@ func TestPlanLockstepMajorBumpFromBreakingChange(t *testing.T) {
 	}
 
 	entries, err := version.PlanLockstep(projects, commits)
-	if err != nil {
-		t.Fatalf("PlanLockstep: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, e := range entries {
-		if e.Next != "2.0.0" || e.Bump != version.Major {
-			t.Errorf("%s plan = %s (%s), want 2.0.0 (major)", e.Project.Name, e.Next, e.Bump)
-		}
+		assert.Equalf(t, "2.0.0", e.Next, "%s next", e.Project.Name)
+		assert.Equalf(t, version.Major, e.Bump, "%s bump", e.Project.Name)
 	}
 }
 
@@ -62,12 +58,8 @@ func TestPlanLockstepIsEmptyWithoutABump(t *testing.T) {
 	}
 
 	entries, err := version.PlanLockstep(projects, commits)
-	if err != nil {
-		t.Fatalf("PlanLockstep: %v", err)
-	}
-	if len(entries) != 0 {
-		t.Errorf("PlanLockstep = %+v, want an empty plan (no bump)", entries)
-	}
+	require.NoError(t, err)
+	assert.Empty(t, entries, "no bump should yield an empty plan")
 }
 
 func TestPlanLockstepBumpsEveryProjectToOneVersion(t *testing.T) {
@@ -81,21 +73,16 @@ func TestPlanLockstepBumpsEveryProjectToOneVersion(t *testing.T) {
 	}
 
 	entries, err := version.PlanLockstep(projects, commits)
-	if err != nil {
-		t.Fatalf("PlanLockstep: %v", err)
-	}
+	require.NoError(t, err)
 
 	byName := make(map[string]version.PlanEntry, len(entries))
 	for _, e := range entries {
 		byName[e.Project.Name] = e
 	}
-	if len(byName) != 2 {
-		t.Fatalf("PlanLockstep planned %d projects, want api and web", len(byName))
-	}
+	require.Len(t, byName, 2, "lockstep should plan both api and web")
 	for _, name := range []string{"api", "web"} {
 		e := byName[name]
-		if e.Next != "1.1.0" || e.Bump != version.Minor {
-			t.Errorf("%s plan = %s (%s), want 1.1.0 (minor)", name, e.Next, e.Bump)
-		}
+		assert.Equalf(t, "1.1.0", e.Next, "%s next", name)
+		assert.Equalf(t, version.Minor, e.Bump, "%s bump", name)
 	}
 }

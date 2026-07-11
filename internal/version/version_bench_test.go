@@ -3,6 +3,8 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/benchfixture"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -11,9 +13,7 @@ func BenchmarkPlan(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
 		projects := benchfixture.Projects(ns.Spec)
 		g, err := benchfixture.Graph(ns.Spec)
-		if err != nil {
-			b.Fatal(err)
-		}
+		require.NoError(b, err)
 		commits := benchfixture.Commits(ns.Spec)
 		b.Run(ns.Name, func(b *testing.B) {
 			b.ReportAllocs()
