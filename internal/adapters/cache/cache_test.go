@@ -5,6 +5,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/task"
 )
@@ -13,24 +16,17 @@ func TestStoreRoundTrips(t *testing.T) {
 	store := cache.New(t.TempDir())
 	want := task.Result{ExitCode: 2, Output: "hello\nworld"}
 
-	if err := store.Put("abc123", want); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
+	require.NoError(t, store.Put("abc123", want))
 	got, ok := store.Get("abc123")
-	if !ok {
-		t.Fatal("Get reported a miss after Put")
-	}
-	if got != want {
-		t.Errorf("Get = %+v, want %+v", got, want)
-	}
+	require.True(t, ok, "Get reported a miss after Put")
+	assert.Equal(t, want, got)
 }
 
 func TestStoreMissReturnsFalse(t *testing.T) {
 	store := cache.New(t.TempDir())
 
-	if _, ok := store.Get("absent"); ok {
-		t.Error("Get reported a hit for an absent key")
-	}
+	_, ok := store.Get("absent")
+	assert.False(t, ok, "Get reported a hit for an absent key")
 }
 
 func TestConcurrentOverwriteNeverYieldsAPartialRead(t *testing.T) {
@@ -39,9 +35,7 @@ func TestConcurrentOverwriteNeverYieldsAPartialRead(t *testing.T) {
 	// A payload large enough that a non-atomic write has a visible partial window.
 	value := task.Result{ExitCode: 0, Output: strings.Repeat("x", 1<<15)}
 
-	if err := store.Put(key, value); err != nil {
-		t.Fatalf("seed Put: %v", err)
-	}
+	require.NoError(t, store.Put(key, value), "seed Put")
 
 	stop := make(chan struct{})
 	var writer sync.WaitGroup
@@ -68,7 +62,5 @@ func TestConcurrentOverwriteNeverYieldsAPartialRead(t *testing.T) {
 	close(stop)
 	writer.Wait()
 
-	if misses > 0 {
-		t.Fatalf("Get missed %d/%d times during overwrite; cache writes are not atomic", misses, reads)
-	}
+	require.Zerof(t, misses, "Get missed %d/%d times during overwrite; cache writes are not atomic", misses, reads)
 }

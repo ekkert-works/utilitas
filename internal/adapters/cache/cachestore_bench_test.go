@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/task"
 )
@@ -38,9 +40,7 @@ func BenchmarkStoreGet(b *testing.B) {
 		result := task.Result{Output: strings.Repeat("x", size.bytes)}
 		b.Run(size.name, func(b *testing.B) {
 			store := cache.New(b.TempDir())
-			if err := store.Put("bench", result); err != nil {
-				b.Fatal(err)
-			}
+			require.NoError(b, store.Put("bench", result))
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, ok := store.Get("bench"); !ok {
