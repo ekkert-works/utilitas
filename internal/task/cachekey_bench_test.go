@@ -3,6 +3,8 @@ package task
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/benchfixture"
 )
 
@@ -34,9 +36,7 @@ func BenchmarkCacheKeys(b *testing.B) {
 			fsys := benchfixture.DiskFS(b, ns.Spec)
 			projects := benchfixture.Projects(ns.Spec)
 			g, err := benchfixture.Graph(ns.Spec)
-			if err != nil {
-				b.Fatal(err)
-			}
+			require.NoError(b, err)
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := CacheKeys(fsys, g, projects, "build"); err != nil {

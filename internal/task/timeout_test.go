@@ -2,9 +2,10 @@ package task_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -28,9 +29,7 @@ func (blockingRunner) Run(ctx context.Context, _, _ string) (task.Result, error)
 func TestTaskExceedingTimeoutIsCancelled(t *testing.T) {
 	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go}}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	results := task.Run(context.Background(), task.RunRequest{
 		Runner:   blockingRunner{},
@@ -41,7 +40,5 @@ func TestTaskExceedingTimeoutIsCancelled(t *testing.T) {
 		Timeout:  10 * time.Millisecond,
 	})
 
-	if !errors.Is(results[0].Err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", results[0].Err)
-	}
+	require.ErrorIs(t, results[0].Err, context.DeadlineExceeded)
 }

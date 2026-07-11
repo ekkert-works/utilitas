@@ -2,9 +2,11 @@ package task_test
 
 import (
 	"context"
-	"reflect"
 	"sync"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -31,18 +33,12 @@ func TestRunsInTopologicalOrder(t *testing.T) {
 		{Name: "db", Root: "db", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	runner := &recordingRunner{}
 	results := task.Run(context.Background(), task.RunRequest{Runner: runner, Graph: g, Projects: projects, Task: "build", Limit: 4})
 
-	if len(results) != 3 {
-		t.Fatalf("got %d results, want 3", len(results))
-	}
+	require.Len(t, results, 3)
 	want := []string{"db", "api", "web"}
-	if !reflect.DeepEqual(runner.order, want) {
-		t.Errorf("run order = %v, want dependency-first %v", runner.order, want)
-	}
+	assert.Equal(t, want, runner.order, "run order should be dependency-first")
 }

@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
 )
@@ -12,37 +15,32 @@ func TestResolvesLanguageDefaultCommand(t *testing.T) {
 	p := project.Project{Language: project.Go}
 
 	cmd, ok := task.ResolveCommand(p, "test")
-	if !ok || cmd != "go test ./..." {
-		t.Errorf("ResolveCommand(go, test) = (%q, %v), want (%q, true)", cmd, ok, "go test ./...")
-	}
+	assert.True(t, ok, "the test task should resolve for a Go project")
+	assert.Equal(t, "go test ./...", cmd)
 }
 
 func TestResolvesMavenDefaultCommands(t *testing.T) {
 	p := project.Project{Language: project.Maven}
 
 	build, buildOK := task.ResolveCommand(p, "build")
-	if !buildOK || build != "mvn -q -B compile" {
-		t.Errorf("ResolveCommand(maven, build) = (%q, %v), want (%q, true)", build, buildOK, "mvn -q -B compile")
-	}
+	assert.True(t, buildOK, "the build task should resolve for a Maven project")
+	assert.Equal(t, "mvn -q -B compile", build)
 
 	test, testOK := task.ResolveCommand(p, "test")
-	if !testOK || test != "mvn -q -B test" {
-		t.Errorf("ResolveCommand(maven, test) = (%q, %v), want (%q, true)", test, testOK, "mvn -q -B test")
-	}
+	assert.True(t, testOK, "the test task should resolve for a Maven project")
+	assert.Equal(t, "mvn -q -B test", test)
 }
 
 func TestResolvesGradleDefaultCommands(t *testing.T) {
 	p := project.Project{Language: project.Gradle}
 
 	build, buildOK := task.ResolveCommand(p, "build")
-	if !buildOK || build != "gradle -q assemble" {
-		t.Errorf("ResolveCommand(gradle, build) = (%q, %v), want (%q, true)", build, buildOK, "gradle -q assemble")
-	}
+	assert.True(t, buildOK, "the build task should resolve for a Gradle project")
+	assert.Equal(t, "gradle -q assemble", build)
 
 	test, testOK := task.ResolveCommand(p, "test")
-	if !testOK || test != "gradle -q test" {
-		t.Errorf("ResolveCommand(gradle, test) = (%q, %v), want (%q, true)", test, testOK, "gradle -q test")
-	}
+	assert.True(t, testOK, "the test task should resolve for a Gradle project")
+	assert.Equal(t, "gradle -q test", test)
 }
 
 func TestConfigCommandOverridesDefault(t *testing.T) {
@@ -52,26 +50,23 @@ func TestConfigCommandOverridesDefault(t *testing.T) {
 	}
 
 	cmd, ok := task.ResolveCommand(p, "test")
-	if !ok || cmd != "go test -race ./..." {
-		t.Errorf("ResolveCommand(override) = (%q, %v), want the override", cmd, ok)
-	}
+	assert.True(t, ok, "the overridden test task should resolve")
+	assert.Equal(t, "go test -race ./...", cmd, "the config override should win over the default")
 }
 
 func TestUnknownTaskIsNotResolved(t *testing.T) {
 	p := project.Project{Language: project.Go}
 
-	if _, ok := task.ResolveCommand(p, "deploy"); ok {
-		t.Error("ResolveCommand resolved an unknown task")
-	}
+	_, ok := task.ResolveCommand(p, "deploy")
+	assert.False(t, ok, "ResolveCommand resolved an unknown task")
 }
 
 func TestProjectWithoutTasksUsesLanguageDefaults(t *testing.T) {
 	p := project.Project{Language: project.Node}
 
 	cmd, ok := task.ResolveCommand(p, "test")
-	if !ok || cmd != "npm test" {
-		t.Errorf("ResolveCommand(node, test) = (%q, %v), want (%q, true)", cmd, ok, "npm test")
-	}
+	assert.True(t, ok, "the test task should resolve for a Node project")
+	assert.Equal(t, "npm test", cmd)
 }
 
 func TestExplicitTasksMapReplacesLanguageDefaults(t *testing.T) {
@@ -80,9 +75,8 @@ func TestExplicitTasksMapReplacesLanguageDefaults(t *testing.T) {
 		Tasks:    map[string]string{"lint": "npm run lint"},
 	}
 
-	if _, ok := task.ResolveCommand(p, "test"); ok {
-		t.Error("ResolveCommand fell back to the language default for a project with an explicit tasks map")
-	}
+	_, ok := task.ResolveCommand(p, "test")
+	assert.False(t, ok, "ResolveCommand fell back to the language default for a project with an explicit tasks map")
 }
 
 type fakeRunner struct {
@@ -102,25 +96,16 @@ func TestRunProjectTaskResolvesCommandAndRunsInRoot(t *testing.T) {
 	p := project.Project{Name: "api", Root: "services/api", Language: project.Go}
 
 	res, err := task.RunProjectTask(context.Background(), runner, p, "test", nil)
-	if err != nil {
-		t.Fatalf("RunProjectTask: %v", err)
-	}
-	if runner.gotCommand != "go test ./..." {
-		t.Errorf("ran command %q, want the resolved default", runner.gotCommand)
-	}
-	if runner.gotWorkdir != "services/api" {
-		t.Errorf("ran in %q, want the project root", runner.gotWorkdir)
-	}
-	if res.Output != "ok" {
-		t.Errorf("result output = %q, want it passed through", res.Output)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, "go test ./...", runner.gotCommand, "should run the resolved default command")
+	assert.Equal(t, "services/api", runner.gotWorkdir, "should run in the project root")
+	assert.Equal(t, "ok", res.Output, "result output should pass through")
 }
 
 func TestRunProjectTaskErrorsOnUnknownTask(t *testing.T) {
 	runner := &fakeRunner{}
 	p := project.Project{Name: "api", Language: project.Go}
 
-	if _, err := task.RunProjectTask(context.Background(), runner, p, "deploy", nil); err == nil {
-		t.Error("expected an error for an unknown task")
-	}
+	_, err := task.RunProjectTask(context.Background(), runner, p, "deploy", nil)
+	assert.Error(t, err, "expected an error for an unknown task")
 }

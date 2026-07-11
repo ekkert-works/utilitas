@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -24,9 +27,7 @@ func TestRunSignalsStartOnlyForExecutedTasks(t *testing.T) {
 		{Name: "fresh", Root: "fresh", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	cache := &fakeCache{
 		entries: map[string]task.Result{"K-cached": {ExitCode: 0}},
@@ -52,9 +53,7 @@ func TestRunSignalsStartOnlyForExecutedTasks(t *testing.T) {
 	})
 
 	// "cached" is a cache hit, so only "fresh" actually executes.
-	if len(started) != 1 || started[0] != "fresh" {
-		t.Fatalf("started = %v, want [fresh]", started)
-	}
+	assert.Equal(t, []string{"fresh"}, started)
 }
 
 func TestRunReportsEachProjectWithItsDuration(t *testing.T) {
@@ -63,9 +62,7 @@ func TestRunReportsEachProjectWithItsDuration(t *testing.T) {
 		{Name: "b", Root: "b", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	var mu sync.Mutex
 	reported := map[string]task.ProjectResult{}
@@ -83,12 +80,8 @@ func TestRunReportsEachProjectWithItsDuration(t *testing.T) {
 		},
 	})
 
-	if len(reported) != len(projects) {
-		t.Fatalf("Report called for %d projects, want %d", len(reported), len(projects))
-	}
+	require.Len(t, reported, len(projects))
 	for name, r := range reported {
-		if r.Duration <= 0 {
-			t.Errorf("project %q reported duration %v, want > 0", name, r.Duration)
-		}
+		assert.Positivef(t, r.Duration, "project %q should report a positive duration", name)
 	}
 }

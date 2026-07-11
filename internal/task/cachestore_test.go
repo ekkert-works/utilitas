@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -37,9 +40,7 @@ func singleProject(t *testing.T) (*graph.Graph, []project.Project) {
 	t.Helper()
 	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go}}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	return g, projects
 }
 
@@ -61,12 +62,10 @@ func TestCacheHitSkipsExecutionAndReplaysOutput(t *testing.T) {
 		Keys:     map[string]string{"api": "KEY1"},
 	})
 
-	if runner.calls != 0 {
-		t.Errorf("runner was called %d times on a cache hit, want 0", runner.calls)
-	}
-	if len(results) != 1 || !results[0].Cached || results[0].Result.Output != "cached output" {
-		t.Errorf("result = %+v, want a cached replay of %q", results[0], "cached output")
-	}
+	assert.Zero(t, runner.calls, "runner should not run on a cache hit")
+	require.Len(t, results, 1)
+	assert.True(t, results[0].Cached, "result should be a cache hit")
+	assert.Equal(t, "cached output", results[0].Result.Output, "cached output should be replayed")
 }
 
 func TestCacheMissRunsAndStores(t *testing.T) {
@@ -84,13 +83,7 @@ func TestCacheMissRunsAndStores(t *testing.T) {
 		Keys:     map[string]string{"api": "KEY1"},
 	})
 
-	if runner.calls != 1 {
-		t.Errorf("runner was called %d times on a cache miss, want 1", runner.calls)
-	}
-	if _, ok := cache.puts["KEY1"]; !ok {
-		t.Error("result was not stored after a cache miss")
-	}
-	if results[0].Cached {
-		t.Error("a cache miss must not be marked cached")
-	}
+	assert.Equal(t, 1, runner.calls, "runner should run once on a cache miss")
+	assert.Contains(t, cache.puts, "KEY1", "result was not stored after a cache miss")
+	assert.False(t, results[0].Cached, "a cache miss must not be marked cached")
 }

@@ -5,6 +5,9 @@ import (
 	"encoding/hex"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestHashFilesFraming pins the exact byte stream hashFiles folds into the hash,
@@ -24,9 +27,7 @@ func TestHashFilesFraming(t *testing.T) {
 	}
 
 	got, err := hashFiles(fsys, "api")
-	if err != nil {
-		t.Fatalf("hashFiles: %v", err)
-	}
+	require.NoError(t, err)
 
 	h := sha256.New()
 	for _, f := range files {
@@ -37,7 +38,5 @@ func TestHashFilesFraming(t *testing.T) {
 	}
 	want := hex.EncodeToString(h.Sum(nil))
 
-	if got != want {
-		t.Errorf("hashFiles framing changed:\n got %s\nwant %s", got, want)
-	}
+	assert.Equal(t, want, got, "hashFiles framing changed")
 }

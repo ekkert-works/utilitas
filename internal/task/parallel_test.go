@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -44,9 +47,7 @@ func TestIndependentProjectsRunInParallel(t *testing.T) {
 		{Name: "b", Root: "b", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	runner := &barrierRunner{started: make(chan string, 2), release: make(chan struct{})}
 	done := make(chan struct{})
@@ -64,9 +65,7 @@ func TestIndependentProjectsRunInParallel(t *testing.T) {
 
 	runner.mu.Lock()
 	defer runner.mu.Unlock()
-	if runner.max < 2 {
-		t.Errorf("max concurrency = %d, want at least 2", runner.max)
-	}
+	assert.GreaterOrEqual(t, runner.max, 2, "max concurrency should be at least 2")
 }
 
 func awaitStart(t *testing.T, started chan string) {
@@ -74,6 +73,6 @@ func awaitStart(t *testing.T, started chan string) {
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
-		t.Fatal("a task never started; execution was not parallel")
+		require.Fail(t, "a task never started; execution was not parallel")
 	}
 }

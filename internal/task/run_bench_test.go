@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/benchfixture"
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -30,9 +32,7 @@ func runProjects(b *testing.B, count, deps int) ([]project.Project, *graph.Graph
 	b.Helper()
 	projects := benchfixture.Projects(benchfixture.Spec{Projects: count, DepsPerProject: deps})
 	g, err := graph.Build(projects)
-	if err != nil {
-		b.Fatal(err)
-	}
+	require.NoError(b, err)
 	return projects, g
 }
 
