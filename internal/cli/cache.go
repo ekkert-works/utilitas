@@ -36,6 +36,28 @@ func newCachePruneCommand(a *app) *cobra.Command {
 	}
 }
 
+// StartCacheCleanup launches a best-effort cache prune to run alongside a task
+// run. The prune starts immediately and runs while the tasks execute; the returned
+// join function waits for it, so callers join after the run's output is written and
+// the user never waits on cleanup. A prune error is logged, never returned, so
+// cleanup cannot fail the run. With no cache limits configured the prune is a no-op.
+func StartCacheCleanup(logger *slog.Logger, fsys fs.FS, pruner usecases.CachePruner) func() {
+	logger = loggerOrDiscard(logger)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		result, err := usecases.PruneCache(fsys, pruner)
+		if err != nil {
+			logger.Warn("cache cleanup failed", "err", err)
+			return
+		}
+		if result.Removed > 0 {
+			logger.Info("cache cleaned", "removed", result.Removed, "bytesFreed", result.BytesFreed)
+		}
+	}()
+	return func() { <-done }
+}
+
 // RunCachePrune applies the workspace's cache limits through the pruner and writes
 // a one-line summary of what it removed to out.
 func RunCachePrune(logger *slog.Logger, fsys fs.FS, pruner usecases.CachePruner, out io.Writer) error {

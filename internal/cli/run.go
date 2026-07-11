@@ -43,7 +43,12 @@ func newRunCommand(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll)
+			// Clean the cache alongside the run, joined after the summary is written,
+			// so it overlaps task execution and adds no latency the user waits on.
+			join := StartCacheCleanup(a.logger(cmd.ErrOrStderr()), a.workspace(), a.cachePruner())
+			err = RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll)
+			join()
+			return err
 		},
 	}
 	runCmd.Flags().BoolVar(&runJSON, "json", false, "emit JSON")
