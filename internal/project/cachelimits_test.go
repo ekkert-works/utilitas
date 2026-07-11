@@ -27,6 +27,26 @@ func TestReadCacheLimitsParsesMaxSizeAndTTL(t *testing.T) {
 	}
 }
 
+func TestReadCacheLimitsDefaultsToZeroWhenAbsent(t *testing.T) {
+	cases := map[string]fstest.MapFS{
+		"no config file": {},
+		"config without a cache key": {
+			"utilitas.yaml": &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\n")},
+		},
+	}
+	for name, fsys := range cases {
+		t.Run(name, func(t *testing.T) {
+			limits, err := project.ReadCacheLimits(fsys)
+			if err != nil {
+				t.Fatalf("ReadCacheLimits: %v", err)
+			}
+			if limits != (project.CacheLimits{}) {
+				t.Errorf("limits = %+v, want the zero value (no limits)", limits)
+			}
+		})
+	}
+}
+
 func TestReadCacheLimitsParsesTheSizeUnits(t *testing.T) {
 	cases := []struct {
 		size string
