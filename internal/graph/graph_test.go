@@ -1,10 +1,11 @@
 package graph_test
 
 import (
-	"reflect"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -18,20 +19,14 @@ func TestInfersGoEdgesFromGoModRequires(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	// The require on an external module is dropped; only the in-repo edge remains.
 	deps := g.Dependencies("github.com/org/repo/api")
 	want := []string{"github.com/org/repo/db"}
-	if !reflect.DeepEqual(deps, want) {
-		t.Errorf("Dependencies(api) = %#v, want %#v", deps, want)
-	}
+	assert.Equal(t, want, deps)
 }
 
 func TestExplicitDependsOnAugmentsInferredEdges(t *testing.T) {
@@ -43,21 +38,15 @@ func TestExplicitDependsOnAugmentsInferredEdges(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	// worker is added (cross-language, not inferable); the explicit github.com/org/db
 	// duplicates the inferred edge and is merged. Result is deterministic (sorted).
 	got := g.Dependencies("github.com/org/api")
 	want := []string{"github.com/org/db", "worker"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Dependencies(api) = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestUnknownDependsOnIsError(t *testing.T) {
@@ -67,16 +56,10 @@ func TestUnknownDependsOnIsError(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	_, err = graph.Build(projects)
-	if err == nil {
-		t.Fatal("expected an error for unknown depends_on, got nil")
-	}
-	if !strings.Contains(err.Error(), "typo-service") {
-		t.Errorf("error %q should name the unknown dependency", err)
-	}
+	require.Error(t, err, "unknown depends_on should be an error")
+	assert.ErrorContains(t, err, "typo-service", "error should name the unknown dependency")
 }
 
 func TestCycleIsDetected(t *testing.T) {
@@ -86,18 +69,11 @@ func TestCycleIsDetected(t *testing.T) {
 		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
 		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/a\n")},
 	}
-
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	_, err = graph.Build(projects)
-	if err == nil {
-		t.Fatal("expected a cycle error, got nil")
-	}
-	if !strings.Contains(err.Error(), "cycle") {
-		t.Errorf("error %q should mention the cycle", err)
-	}
+	require.Error(t, err, "a cycle should be an error")
+	assert.ErrorContains(t, err, "cycle", "error should mention the cycle")
 }
 
 func TestInfersNodeAndPythonEdges(t *testing.T) {
@@ -109,20 +85,12 @@ func TestInfersNodeAndPythonEdges(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Node: react (external) is dropped, @org/ui (in-repo) remains.
-	if got, want := g.Dependencies("@org/web"), []string{"@org/ui"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("Dependencies(@org/web) = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, []string{"@org/ui"}, g.Dependencies("@org/web"))
 	// Python: requests (external) is dropped, shared (in-repo) remains.
-	if got, want := g.Dependencies("svc"), []string{"shared"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("Dependencies(svc) = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, []string{"shared"}, g.Dependencies("svc"))
 }

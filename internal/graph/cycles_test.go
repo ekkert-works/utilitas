@@ -1,10 +1,11 @@
 package graph_test
 
 import (
-	"reflect"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -15,13 +16,9 @@ import (
 func buildAllowingCycles(t *testing.T, fsys fstest.MapFS) *graph.Graph {
 	t.Helper()
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.BuildAllowingCycles(projects)
-	if err != nil {
-		t.Fatalf("BuildAllowingCycles: %v", err)
-	}
+	require.NoError(t, err)
 	return g
 }
 
@@ -33,9 +30,7 @@ func TestDetectCyclesReturnsNoneForAcyclicGraph(t *testing.T) {
 	}
 	g := buildAllowingCycles(t, fsys)
 
-	if got := g.DetectCycles(); len(got) != 0 {
-		t.Errorf("DetectCycles() = %#v, want none", got)
-	}
+	assert.Empty(t, g.DetectCycles(), "an acyclic graph should report no cycles")
 }
 
 func TestDetectCyclesReportsTwoNodeCycle(t *testing.T) {
@@ -49,9 +44,7 @@ func TestDetectCyclesReportsTwoNodeCycle(t *testing.T) {
 
 	got := g.DetectCycles()
 	want := [][]string{{"example.com/a", "example.com/b", "example.com/a"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDetectCyclesReportsLongerCycleFromSmallestNode(t *testing.T) {
@@ -69,9 +62,7 @@ func TestDetectCyclesReportsLongerCycleFromSmallestNode(t *testing.T) {
 
 	got := g.DetectCycles()
 	want := [][]string{{"example.com/a", "example.com/c", "example.com/b", "example.com/a"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDetectCyclesReportsIndependentCyclesSorted(t *testing.T) {
@@ -94,9 +85,7 @@ func TestDetectCyclesReportsIndependentCyclesSorted(t *testing.T) {
 		{"example.com/a", "example.com/b", "example.com/a"},
 		{"example.com/x", "example.com/y", "example.com/x"},
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDetectCyclesCollapsesTangleIntoOneCycle(t *testing.T) {
@@ -114,9 +103,7 @@ func TestDetectCyclesCollapsesTangleIntoOneCycle(t *testing.T) {
 	g := buildAllowingCycles(t, fsys)
 
 	got := g.DetectCycles()
-	if len(got) != 1 {
-		t.Fatalf("DetectCycles() = %#v, want a single cycle for one tangle", got)
-	}
+	require.Len(t, got, 1, "one tangle should report a single cycle")
 }
 
 func TestBuildAllowingCyclesRejectsUnknownDependsOn(t *testing.T) {
@@ -125,17 +112,11 @@ func TestBuildAllowingCyclesRejectsUnknownDependsOn(t *testing.T) {
 		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("depends_on:\n  - typo-service\n")},
 	}
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 
 	_, err = graph.BuildAllowingCycles(projects)
-	if err == nil {
-		t.Fatal("BuildAllowingCycles() = nil error, want an error for unknown depends_on")
-	}
-	if !strings.Contains(err.Error(), "typo-service") {
-		t.Errorf("error %q should name the unknown dependency", err)
-	}
+	require.Error(t, err, "unknown depends_on should be an error")
+	assert.ErrorContains(t, err, "typo-service", "error should name the unknown dependency")
 }
 
 func TestDetectCyclesReportsNodeCycle(t *testing.T) {
@@ -148,9 +129,7 @@ func TestDetectCyclesReportsNodeCycle(t *testing.T) {
 
 	got := g.DetectCycles()
 	want := [][]string{{"@org/a", "@org/b", "@org/a"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDetectCyclesReportsPythonCycle(t *testing.T) {
@@ -163,9 +142,7 @@ func TestDetectCyclesReportsPythonCycle(t *testing.T) {
 
 	got := g.DetectCycles()
 	want := [][]string{{"pkg-a", "pkg-b", "pkg-a"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDetectCyclesReportsSelfDependency(t *testing.T) {
@@ -177,7 +154,5 @@ func TestDetectCyclesReportsSelfDependency(t *testing.T) {
 
 	got := g.DetectCycles()
 	want := [][]string{{"example.com/a", "example.com/a"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("DetectCycles() = %#v, want %#v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
