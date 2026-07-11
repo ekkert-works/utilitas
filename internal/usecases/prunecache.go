@@ -1,0 +1,30 @@
+package usecases
+
+import (
+	"io/fs"
+
+	"github.com/ekkert/utilitas/internal/project"
+)
+
+// CachePruneResult is the outcome of a cache prune: how many entries were removed
+// and how many bytes they freed.
+type CachePruneResult struct {
+	Removed    int
+	BytesFreed int64
+}
+
+// CachePruner applies the cache limits to the on-disk cache. It is the outbound
+// port the CLI wires to the cache adapter; tests pass a fake.
+type CachePruner struct {
+	Prune func(limits project.CacheLimits) (CachePruneResult, error)
+}
+
+// PruneCache reads the workspace's cache limits and applies them through the
+// pruner. Absent limits leave the pruner to remove nothing.
+func PruneCache(fsys fs.FS, pruner CachePruner) (CachePruneResult, error) {
+	limits, err := project.ReadCacheLimits(fsys)
+	if err != nil {
+		return CachePruneResult{}, err
+	}
+	return pruner.Prune(limits)
+}
