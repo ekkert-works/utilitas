@@ -1,6 +1,10 @@
 package project
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestGitignoreMatching(t *testing.T) {
 	cases := []struct {
@@ -44,9 +48,7 @@ func TestGitignoreMatching(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := parseGitignore([]byte(tc.patterns)).ignores(tc.path, tc.isDir)
-			if got != tc.want {
-				t.Errorf("ignores(%q, isDir=%v) with %q = %v, want %v", tc.path, tc.isDir, tc.patterns, got, tc.want)
-			}
+			assert.Equalf(t, tc.want, got, "ignores(%q, isDir=%v) with %q", tc.path, tc.isDir, tc.patterns)
 		})
 	}
 }

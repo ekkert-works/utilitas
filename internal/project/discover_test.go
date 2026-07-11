@@ -1,9 +1,11 @@
 package project_test
 
 import (
-	"reflect"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -16,16 +18,12 @@ func TestDiscoversGoProjectFromGoMod(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api", ManifestName: "github.com/org/repo/services/api"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestDiscoversMavenProjectFromPom(t *testing.T) {
@@ -40,16 +38,12 @@ func TestDiscoversMavenProjectFromPom(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "com.example:api", Language: project.Maven, Root: "services/api", ManifestName: "com.example:api"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestMavenModuleInheritsGroupIDFromParent(t *testing.T) {
@@ -67,16 +61,12 @@ func TestMavenModuleInheritsGroupIDFromParent(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "com.example:core", Language: project.Maven, Root: "core", ManifestName: "com.example:core"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestMavenDependenciesAreGroupIDArtifactID(t *testing.T) {
@@ -110,17 +100,13 @@ func TestMavenDependenciesAreGroupIDArtifactID(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "com.example:app", Language: project.Maven, Root: "app", ManifestName: "com.example:app", ManifestDeps: []string{"com.example:lib", "org.apache.commons:commons-lang3"}},
 		{Name: "com.example:lib", Language: project.Maven, Root: "lib", ManifestName: "com.example:lib"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestDiscoversGradleProjectFromBuildGradle(t *testing.T) {
@@ -133,16 +119,12 @@ func TestDiscoversGradleProjectFromBuildGradle(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "api", Language: project.Gradle, Root: "services/api", ManifestName: "api"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestDiscoversGradleProjectFromBuildGradleKts(t *testing.T) {
@@ -155,16 +137,12 @@ func TestDiscoversGradleProjectFromBuildGradleKts(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "api", Language: project.Gradle, Root: "services/api", ManifestName: "api"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestGradleProjectReferencesBecomeDependencies(t *testing.T) {
@@ -184,18 +162,14 @@ func TestGradleProjectReferencesBecomeDependencies(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "app", Language: project.Gradle, Root: "app", ManifestName: "app", ManifestDeps: []string{"lib"}},
 		{Name: "lib", Language: project.Gradle, Root: "lib", ManifestName: "lib"},
 		{Name: "web", Language: project.Gradle, Root: "web", ManifestName: "web", ManifestDeps: []string{"lib"}},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestSettingsGradleMapsNestedModuleToItsPath(t *testing.T) {
@@ -213,17 +187,13 @@ include ':app', ':libs:util'
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "app", Language: project.Gradle, Root: "app", ManifestName: "app", ManifestDeps: []string{"libs:util"}},
 		{Name: "libs:util", Language: project.Gradle, Root: "libs/util", ManifestName: "libs:util"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestSettingsGradleRootProjectNameNamesTheRoot(t *testing.T) {
@@ -235,16 +205,12 @@ func TestSettingsGradleRootProjectNameNamesTheRoot(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "my-application", Language: project.Gradle, Root: "myapp", ManifestName: "my-application"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestSettingsGradleKtsParsedEquivalently(t *testing.T) {
@@ -263,18 +229,14 @@ include(":app", ":libs:util")
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "demo", Language: project.Gradle, Root: "myapp", ManifestName: "demo"},
 		{Name: "app", Language: project.Gradle, Root: "myapp/app", ManifestName: "app", ManifestDeps: []string{"libs:util"}},
 		{Name: "libs:util", Language: project.Gradle, Root: "myapp/libs/util", ManifestName: "libs:util"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestConfigOverridesNameAndAddsFields(t *testing.T) {
@@ -284,16 +246,12 @@ func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "api", Language: project.Go, Root: "services/api", Version: "1.2.0", ManifestName: "github.com/org/repo/services/api", Configured: true},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
@@ -303,12 +261,8 @@ func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
-	if len(projects) != 0 {
-		t.Errorf("Discover() = %#v, want no projects", projects)
-	}
+	require.NoError(t, err)
+	assert.Empty(t, projects, "want no projects")
 }
 
 func TestDiscoverSkipsGitignoredDirectories(t *testing.T) {
@@ -319,16 +273,12 @@ func TestDiscoverSkipsGitignoredDirectories(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "@org/web", Language: project.Node, Root: "web", ManifestName: "@org/web"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestDiscoverHonorsNestedGitignore(t *testing.T) {
@@ -340,18 +290,14 @@ func TestDiscoverHonorsNestedGitignore(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	// web/.gitignore prunes web/vendor only; the root vendor is untouched.
 	want := []project.Project{
 		{Name: "root-vendor", Language: project.Node, Root: "vendor/pkg", ManifestName: "root-vendor"},
 		{Name: "web", Language: project.Node, Root: "web", ManifestName: "web"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestNestedGitignorePatternsAreRelativeToTheirDirectory(t *testing.T) {
@@ -363,18 +309,14 @@ func TestNestedGitignorePatternsAreRelativeToTheirDirectory(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	// /build is anchored to app, so app/build is pruned but app/sub/build is not.
 	want := []project.Project{
 		{Name: "app", Language: project.Node, Root: "app", ManifestName: "app"},
 		{Name: "sub-build", Language: project.Node, Root: "app/sub/build", ManifestName: "sub-build"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestNegationReincludesASibling(t *testing.T) {
@@ -385,16 +327,12 @@ func TestNegationReincludesASibling(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	want := []project.Project{
 		{Name: "keep", Language: project.Node, Root: "cache-keep", ManifestName: "keep"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestNestedGitignoreNegatesAParentRule(t *testing.T) {
@@ -406,17 +344,13 @@ func TestNestedGitignoreNegatesAParentRule(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	// The root ignores vendor everywhere; app/.gitignore re-includes it under app.
 	want := []project.Project{
 		{Name: "app-vendor", Language: project.Node, Root: "app/vendor", ManifestName: "app-vendor"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
 
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
@@ -435,9 +369,7 @@ func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	}
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover returned error: %v", err)
-	}
+	require.NoError(t, err)
 
 	// fs.WalkDir visits paths in lexical order: apps, jobs, libs, services, web.
 	want := []project.Project{
@@ -447,7 +379,5 @@ func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 		{Name: "github.com/org/repo/services/api", Language: project.Go, Root: "services/api", ManifestName: "github.com/org/repo/services/api"},
 		{Name: "@org/web", Language: project.Node, Root: "web", ManifestName: "@org/web"},
 	}
-	if !reflect.DeepEqual(projects, want) {
-		t.Errorf("Discover() = %#v, want %#v", projects, want)
-	}
+	assert.Equal(t, want, projects)
 }
