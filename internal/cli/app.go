@@ -6,12 +6,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/adapters/cache"
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/adapters/npm"
 	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/task"
 	"github.com/ekkert/utilitas/internal/usecases"
@@ -43,9 +45,26 @@ func (a *app) runner() task.Runner {
 	return shell.Runner{}
 }
 
+// cacheDir is the on-disk task cache location under the workspace root.
+func (a *app) cacheDir() string {
+	return filepath.Join(a.root, ".utilitas", "cache")
+}
+
 // cache builds the on-disk cache store under the workspace root.
 func (a *app) cache() task.CacheStore {
-	return cache.New(filepath.Join(a.root, ".utilitas", "cache"))
+	return cache.New(a.cacheDir())
+}
+
+// cachePruner wires the cache prune to the on-disk cache adapter, resolving the
+// current time at the edge so the use case stays clock-free.
+func (a *app) cachePruner() usecases.CachePruner {
+	store := cache.New(a.cacheDir())
+	return usecases.CachePruner{
+		Prune: func(limits project.CacheLimits) (usecases.CachePruneResult, error) {
+			removed, freed, err := store.Prune(limits.MaxSize, limits.TTL, time.Now())
+			return usecases.CachePruneResult{Removed: removed, BytesFreed: freed}, err
+		},
+	}
 }
 
 // publishers maps each registry kind to its publisher adapter.
