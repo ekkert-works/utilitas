@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
@@ -14,9 +16,7 @@ import (
 func TestReleaseCommandRegistersFlags(t *testing.T) {
 	cmd := subcommand(t, "release")
 	for _, name := range []string{"write", "push", "base", "include-unconfigured"} {
-		if cmd.Flags().Lookup(name) == nil {
-			t.Errorf("release command is missing the --%s flag", name)
-		}
+		assert.NotNilf(t, cmd.Flags().Lookup(name), "release command is missing the --%s flag", name)
 	}
 }
 
@@ -28,12 +28,9 @@ func TestReleaseCommandPreviewsPlanWithoutCommitting(t *testing.T) {
 
 	out := runReleaseCommand(t, "release", "--root", dir)
 
-	if !strings.Contains(out, "example.com/thing") || !strings.Contains(out, "Would write:") {
-		t.Errorf("preview output missing the plan or intended actions:\n%s", out)
-	}
-	if subject := gitCapture(t, dir, "log", "-1", "--pretty=%s"); subject != "feat: initial thing" {
-		t.Errorf("preview must not commit, HEAD subject = %q", subject)
-	}
+	assert.Contains(t, out, "example.com/thing", "preview should name the project")
+	assert.Contains(t, out, "Would write:", "preview should list the intended actions")
+	assert.Equal(t, "feat: initial thing", gitCapture(t, dir, "log", "-1", "--pretty=%s"), "preview must not commit")
 }
 
 func TestReleaseCommandWriteCommitsAndTags(t *testing.T) {
@@ -45,18 +42,11 @@ func TestReleaseCommandWriteCommitsAndTags(t *testing.T) {
 	runReleaseCommand(t, "release", "--root", dir, "--write")
 
 	bumped, _ := readWorkspaceFile(t, dir, "utilitas.yaml")
-	if !strings.Contains(bumped, "version: 1.1.0") {
-		t.Errorf("utilitas.yaml was not bumped:\n%s", bumped)
-	}
-	if _, ok := readWorkspaceFile(t, dir, "CHANGELOG.md"); !ok {
-		t.Error("CHANGELOG.md was not written")
-	}
-	if subject := gitCapture(t, dir, "log", "-1", "--pretty=%s"); subject != "chore(release): example.com/thing@1.1.0" {
-		t.Errorf("HEAD subject = %q, want the release commit", subject)
-	}
-	if typ := gitCapture(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/example.com/thing@1.1.0"); typ != "tag" {
-		t.Errorf("release tag was not created, got %q", typ)
-	}
+	assert.Contains(t, bumped, "version: 1.1.0", "utilitas.yaml should be bumped")
+	_, ok := readWorkspaceFile(t, dir, "CHANGELOG.md")
+	assert.True(t, ok, "CHANGELOG.md was not written")
+	assert.Equal(t, "chore(release): example.com/thing@1.1.0", gitCapture(t, dir, "log", "-1", "--pretty=%s"), "HEAD should be the release commit")
+	assert.Equal(t, "tag", gitCapture(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/example.com/thing@1.1.0"), "release tag should be created")
 }
 
 func TestReleaseCommandLockstepConvergesAndTagsEveryProject(t *testing.T) {
@@ -77,13 +67,9 @@ func TestReleaseCommandLockstepConvergesAndTagsEveryProject(t *testing.T) {
 	// (minor). Every project is written to it, converging beta from 1.5.0.
 	for _, project := range []string{"alpha", "beta"} {
 		bumped, _ := readWorkspaceFile(t, dir, project+"/utilitas.yaml")
-		if !strings.Contains(bumped, "version: 2.1.0") {
-			t.Errorf("%s/utilitas.yaml =\n%q\nwant version 2.1.0 in lockstep", project, bumped)
-		}
+		assert.Containsf(t, bumped, "version: 2.1.0", "%s/utilitas.yaml should be version 2.1.0 in lockstep", project)
 		tag := "example.com/" + project + "@2.1.0"
-		if typ := gitCapture(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/"+tag); typ != "tag" {
-			t.Errorf("tag %s was not created, got %q", tag, typ)
-		}
+		assert.Equalf(t, "tag", gitCapture(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/"+tag), "tag %s should be created", tag)
 	}
 }
 
@@ -94,7 +80,7 @@ func subcommand(t *testing.T, name string) *cobra.Command {
 			return c
 		}
 	}
-	t.Fatalf("no %q subcommand", name)
+	require.Failf(t, "subcommand not found", "no %q subcommand", name)
 	return nil
 }
 
@@ -105,9 +91,7 @@ func runReleaseCommand(t *testing.T, args ...string) string {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs(args)
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("release command %v: %v\nstderr:\n%s", args, err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "release command %v\nstderr:\n%s", args, stderr.String())
 	return stdout.String()
 }
 
@@ -116,8 +100,6 @@ func gitCapture(t *testing.T, dir string, args ...string) string {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	require.NoErrorf(t, err, "git %v\n%s", args, out)
 	return strings.TrimSpace(string(out))
 }

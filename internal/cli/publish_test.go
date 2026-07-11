@@ -7,6 +7,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/publish"
@@ -54,16 +57,10 @@ func TestPublishPreviewListsActionsWithoutPublishing(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, false); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, false))
 
-	if !strings.Contains(out.String(), "@org/web@1.0.0") {
-		t.Errorf("preview should describe the npm publish\n%s", out.String())
-	}
-	if len(rec.published) != 0 {
-		t.Errorf("preview must not publish, but did: %v", rec.published)
-	}
+	assert.Contains(t, out.String(), "@org/web@1.0.0", "preview should describe the npm publish")
+	assert.Empty(t, rec.published, "preview must not publish")
 }
 
 func TestPublishPreviewDescribesPyPIPublish(t *testing.T) {
@@ -71,32 +68,22 @@ func TestPublishPreviewDescribesPyPIPublish(t *testing.T) {
 	pypiRec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, false); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, false))
 
-	if !strings.Contains(out.String(), "svc@3.0.0") || !strings.Contains(out.String(), "PyPI") {
-		t.Errorf("preview should describe the PyPI publish\n%s", out.String())
-	}
-	if len(pypiRec.published) != 0 || len(npmRec.published) != 0 {
-		t.Errorf("preview must not publish, but did: npm=%v pypi=%v", npmRec.published, pypiRec.published)
-	}
+	assert.Contains(t, out.String(), "svc@3.0.0", "preview should describe the PyPI publish")
+	assert.Contains(t, out.String(), "PyPI", "preview should name the PyPI registry")
+	assert.Empty(t, pypiRec.published, "preview must not publish via pypi")
+	assert.Empty(t, npmRec.published, "preview must not publish via npm")
 }
 
 func TestPublishWritePublishesNodeProject(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, true))
 
-	if len(rec.published) != 1 || rec.published[0] != "@org/web@1.0.0" {
-		t.Errorf("published = %v, want [@org/web@1.0.0]", rec.published)
-	}
-	if !strings.Contains(out.String(), "published @org/web@1.0.0") {
-		t.Errorf("should report the publish\n%s", out.String())
-	}
+	assert.Equal(t, []string{"@org/web@1.0.0"}, rec.published, "should publish the Node project")
+	assert.Contains(t, out.String(), "published @org/web@1.0.0", "should report the publish")
 }
 
 func TestPublishWriteRoutesEachEcosystem(t *testing.T) {
@@ -104,23 +91,14 @@ func TestPublishWriteRoutesEachEcosystem(t *testing.T) {
 	pypiRec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(nil, publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true))
 
-	if len(npmRec.published) != 1 || npmRec.published[0] != "@org/web@1.0.0" {
-		t.Errorf("the Node project should publish through the npm publisher, got %v", npmRec.published)
-	}
-	if len(pypiRec.published) != 1 || pypiRec.published[0] != "svc@3.0.0" {
-		t.Errorf("the Python project should publish through the Pypi publisher, got %v", pypiRec.published)
-	}
+	assert.Equal(t, []string{"@org/web@1.0.0"}, npmRec.published, "the Node project should publish through the npm publisher")
+	assert.Equal(t, []string{"svc@3.0.0"}, pypiRec.published, "the Python project should publish through the Pypi publisher")
 	text := out.String()
-	if !strings.Contains(text, "published svc@3.0.0") {
-		t.Errorf("should report the PyPI publish\n%s", text)
-	}
-	if !strings.Contains(text, "example.com/api") || !strings.Contains(strings.ToLower(text), "tag") {
-		t.Errorf("the Go project should be reported as published via tag\n%s", text)
-	}
+	assert.Contains(t, text, "published svc@3.0.0", "should report the PyPI publish")
+	assert.Contains(t, text, "example.com/api", "the Go project should be reported")
+	assert.Contains(t, strings.ToLower(text), "tag", "the Go project should be reported as published via tag")
 }
 
 func TestPublishAbortsOnVersionMismatch(t *testing.T) {
@@ -132,12 +110,8 @@ func TestPublishAbortsOnVersionMismatch(t *testing.T) {
 
 	var out bytes.Buffer
 	err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true)
-	if err == nil {
-		t.Fatal("a version mismatch must abort the publish")
-	}
-	if len(rec.published) != 0 {
-		t.Errorf("nothing must be published on a mismatch, but was: %v", rec.published)
-	}
+	require.Error(t, err, "a version mismatch must abort the publish")
+	assert.Empty(t, rec.published, "nothing must be published on a mismatch")
 }
 
 func TestPublishNothingToPublish(t *testing.T) {
@@ -147,16 +121,10 @@ func TestPublishNothingToPublish(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true))
 
-	if !strings.Contains(out.String(), "nothing to publish") {
-		t.Errorf("should say nothing to publish\n%s", out.String())
-	}
-	if len(rec.published) != 0 {
-		t.Errorf("must publish nothing: %v", rec.published)
-	}
+	assert.Contains(t, out.String(), "nothing to publish", "should say nothing to publish")
+	assert.Empty(t, rec.published, "must publish nothing")
 }
 
 func TestPublishDefaultsToConfiguredThenIncludesUnconfigured(t *testing.T) {
@@ -168,21 +136,13 @@ func TestPublishDefaultsToConfiguredThenIncludesUnconfigured(t *testing.T) {
 
 	rec := &publishRecorder{}
 	var out bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
-	if len(rec.published) != 1 || rec.published[0] != "@org/web@1.0.0" {
-		t.Errorf("default run should publish only the configured project, got %v", rec.published)
-	}
+	require.NoError(t, cli.RunPublish(nil, fsys, npmOnly(rec), &out, false, true))
+	assert.Equal(t, []string{"@org/web@1.0.0"}, rec.published, "default run should publish only the configured project")
 
 	recAll := &publishRecorder{}
 	var outAll bytes.Buffer
-	if err := cli.RunPublish(nil, fsys, npmOnly(recAll), &outAll, true, true); err != nil {
-		t.Fatalf("RunPublish --include-unconfigured: %v", err)
-	}
-	if len(recAll.published) != 2 {
-		t.Errorf("--include-unconfigured should publish both projects, got %v", recAll.published)
-	}
+	require.NoError(t, cli.RunPublish(nil, fsys, npmOnly(recAll), &outAll, true, true))
+	assert.Len(t, recAll.published, 2, "--include-unconfigured should publish both projects")
 }
 
 func TestPublishSurfacesPublisherError(t *testing.T) {
@@ -190,22 +150,17 @@ func TestPublishSurfacesPublisherError(t *testing.T) {
 
 	var out bytes.Buffer
 	err := cli.RunPublish(nil, releaseNodeWorkspace(), npmOnly(rec), &out, false, true)
-	if err == nil {
-		t.Fatal("a failed publish must be surfaced as an error")
-	}
+	require.Error(t, err, "a failed publish must be surfaced as an error")
 }
 
 func TestPublishLogsSummary(t *testing.T) {
 	rec := &publishRecorder{}
 
 	var logs, out bytes.Buffer
-	if err := cli.RunPublish(infoLogger(&logs), releaseNodeWorkspace(), npmOnly(rec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(infoLogger(&logs), releaseNodeWorkspace(), npmOnly(rec), &out, false, true))
 
-	if !strings.Contains(logs.String(), "published") || !strings.Contains(logs.String(), "npm=1") {
-		t.Errorf("missing the publish summary log\n%s", logs.String())
-	}
+	assert.Contains(t, logs.String(), "published", "missing the publish summary log")
+	assert.Contains(t, logs.String(), "npm=1", "summary should count the npm publish")
 }
 
 func TestPublishLogsPypiCount(t *testing.T) {
@@ -213,11 +168,7 @@ func TestPublishLogsPypiCount(t *testing.T) {
 	pypiRec := &publishRecorder{}
 
 	var logs, out bytes.Buffer
-	if err := cli.RunPublish(infoLogger(&logs), publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true); err != nil {
-		t.Fatalf("RunPublish: %v", err)
-	}
+	require.NoError(t, cli.RunPublish(infoLogger(&logs), publishMixedWorkspace(), publishers(npmRec, pypiRec), &out, false, true))
 
-	if !strings.Contains(logs.String(), "pypi=1") {
-		t.Errorf("summary log should count the pypi publish\n%s", logs.String())
-	}
+	assert.Contains(t, logs.String(), "pypi=1", "summary log should count the pypi publish")
 }

@@ -8,15 +8,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
 func TestPublishCommandRegistersFlags(t *testing.T) {
 	cmd := subcommand(t, "publish")
 	for _, name := range []string{"write", "include-unconfigured"} {
-		if cmd.Flags().Lookup(name) == nil {
-			t.Errorf("publish command is missing the --%s flag", name)
-		}
+		assert.NotNilf(t, cmd.Flags().Lookup(name), "publish command is missing the --%s flag", name)
 	}
 }
 
@@ -27,23 +28,15 @@ func installFakeNpm(t *testing.T, code int) {
 	t.Helper()
 	binDir := t.TempDir()
 	script := "#!/bin/sh\necho \"$@\" > npm-ran\nexit " + strconv.Itoa(code) + "\n"
-	if err := os.WriteFile(filepath.Join(binDir, "npm"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "npm"), []byte(script), 0o755))
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func TestPublishCommandWritePublishesNodeProjectThroughNpm(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "web"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "web", "package.json"), []byte(`{"name":"@org/web","version":"1.0.0"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "web", "utilitas.yaml"), []byte("version: 1.0.0\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "web"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "web", "package.json"), []byte(`{"name":"@org/web","version":"1.0.0"}`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "web", "utilitas.yaml"), []byte("version: 1.0.0\n"), 0o644))
 
 	installFakeNpm(t, 0)
 	t.Chdir(dir) // the command shells out relative to the workspace root, like run
@@ -53,18 +46,10 @@ func TestPublishCommandWritePublishesNodeProjectThroughNpm(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"publish", "--write"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("publish --write: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "publish --write\nstderr:\n%s", stderr.String())
 
 	ran, err := os.ReadFile(filepath.Join(dir, "web", "npm-ran"))
-	if err != nil {
-		t.Fatalf("npm publish did not run in the project directory: %v", err)
-	}
-	if strings.TrimSpace(string(ran)) != "publish" {
-		t.Errorf("npm args = %q, want \"publish\"", strings.TrimSpace(string(ran)))
-	}
-	if !strings.Contains(stdout.String(), "published @org/web@1.0.0") {
-		t.Errorf("command should report the publish\n%s", stdout.String())
-	}
+	require.NoError(t, err, "npm publish did not run in the project directory")
+	assert.Equal(t, "publish", strings.TrimSpace(string(ran)), "npm args")
+	assert.Contains(t, stdout.String(), "published @org/web@1.0.0", "command should report the publish")
 }

@@ -2,8 +2,10 @@ package cli_test
 
 import (
 	"bytes"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
@@ -31,12 +33,8 @@ func TestRunCommandComparesTwoCommitsWithTo(t *testing.T) {
 	t.Chdir(dir)
 	out := runRunCommand(t, "build", "--to", "feature")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("run output = %q, want example.com/alpha changed in the commit range", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("run output = %q, must exclude example.com/beta changed only in the working tree", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha changed in the commit range should run")
+	assert.NotContains(t, out, "example.com/beta", "beta changed only in the working tree should be excluded")
 }
 
 // TestRunCommandUsesExplicitFileList drives the run command with --files, so the
@@ -53,12 +51,8 @@ func TestRunCommandUsesExplicitFileList(t *testing.T) {
 	t.Chdir(dir)
 	out := runRunCommand(t, "build", "--files", "alpha/service.go")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("run output = %q, want example.com/alpha from the supplied file list", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("run output = %q, must exclude example.com/beta absent from the file list", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha from the supplied file list should run")
+	assert.NotContains(t, out, "example.com/beta", "beta absent from the file list should be excluded")
 }
 
 // TestRunCommandScopesToStagedChanges drives the run command with --staged, so
@@ -78,12 +72,8 @@ func TestRunCommandScopesToStagedChanges(t *testing.T) {
 	t.Chdir(dir)
 	out := runRunCommand(t, "build", "--staged")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("run output = %q, want example.com/alpha with a staged change", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("run output = %q, must exclude example.com/beta with an unstaged change", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha with a staged change should run")
+	assert.NotContains(t, out, "example.com/beta", "beta with an unstaged change should be excluded")
 }
 
 // TestRunCommandContinuePastFailedDependency drives the run command with
@@ -106,12 +96,8 @@ func TestRunCommandContinuePastFailedDependency(t *testing.T) {
 	cmd.SetArgs([]string{"run", "build", "--continue", "--files", "api/service.go"})
 	err := cmd.Execute()
 
-	if err == nil {
-		t.Fatalf("run --continue should exit non-zero because api's task failed\nstdout:\n%s", stdout.String())
-	}
-	if !strings.Contains(stdout.String(), "web-built") {
-		t.Errorf("web's task should run under --continue despite api failing\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
-	}
+	require.Errorf(t, err, "run --continue should exit non-zero because api's task failed\nstdout:\n%s", stdout.String())
+	assert.Containsf(t, stdout.String(), "web-built", "web's task should run under --continue despite api failing\nstderr:\n%s", stderr.String())
 }
 
 func runRunCommand(t *testing.T, args ...string) string {
@@ -121,8 +107,6 @@ func runRunCommand(t *testing.T, args ...string) string {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs(append([]string{"run"}, args...))
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("run command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "run command\nstderr:\n%s", stderr.String())
 	return stdout.String()
 }

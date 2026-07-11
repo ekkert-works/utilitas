@@ -3,22 +3,20 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
 func TestAffectedLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunAffected(infoLogger(&logs), affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
-	if !strings.Contains(logs.String(), "computed affected projects") || !strings.Contains(logs.String(), "affected=") {
-		t.Errorf("missing the affected summary log\n%s", logs.String())
-	}
+	require.NoError(t, cli.RunAffected(infoLogger(&logs), affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true))
+	assert.Contains(t, logs.String(), "computed affected projects", "missing the affected summary log")
+	assert.Contains(t, logs.String(), "affected=", "summary should carry the affected field")
 }
 
 func affectedWorkspace() fstest.MapFS {
@@ -41,22 +39,14 @@ func affectedMixedWorkspace() fstest.MapFS {
 
 func TestAffectedDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, false); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
-	if strings.Contains(out.String(), "@org/web") {
-		t.Errorf("unconfigured project @org/web should be omitted by default\n%s", out.String())
-	}
+	require.NoError(t, cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, false))
+	assert.NotContains(t, out.String(), "@org/web", "unconfigured project @org/web should be omitted by default")
 }
 
 func TestAffectedAllIncludesUnconfiguredProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, true); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
-	if !strings.Contains(out.String(), "@org/web") {
-		t.Errorf("--all should report the affected unconfigured project @org/web\n%s", out.String())
-	}
+	require.NoError(t, cli.RunAffected(nil, affectedMixedWorkspace(), []string{"web/index.js"}, &out, false, true))
+	assert.Contains(t, out.String(), "@org/web", "--all should report the affected unconfigured project @org/web")
 }
 
 // globalDepWorkspace declares a root global_dependencies glob over two
@@ -73,45 +63,31 @@ func globalDepWorkspace() fstest.MapFS {
 
 func TestAffectedIncludesEveryProjectOnGlobalDependencyChange(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil, globalDepWorkspace(), []string{"Dockerfile"}, &out, false, false); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
+	require.NoError(t, cli.RunAffected(nil, globalDepWorkspace(), []string{"Dockerfile"}, &out, false, false))
 
 	text := out.String()
 	for _, want := range []string{"api", "web"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("a Dockerfile change should mark %q affected\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "a Dockerfile change should mark %q affected", want)
 	}
 }
 
 func TestAffectedTextListsNames(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
+	require.NoError(t, cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, false, true))
 
 	text := out.String()
 	for _, want := range []string{"example.com/db", "example.com/api", "example.com/web"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("text output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "text output missing %q", want)
 	}
 }
 
 func TestAffectedJSONEmitsNames(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, true, true); err != nil {
-		t.Fatalf("RunAffected: %v", err)
-	}
+	require.NoError(t, cli.RunAffected(nil, affectedWorkspace(), []string{"db/schema.sql"}, &out, true, true))
 
 	var got []string
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
 	for _, want := range []string{"example.com/db", "example.com/api", "example.com/web"} {
-		if !slices.Contains(got, want) {
-			t.Errorf("JSON output %v missing %q", got, want)
-		}
+		assert.Containsf(t, got, want, "JSON output missing %q", want)
 	}
 }

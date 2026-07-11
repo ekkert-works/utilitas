@@ -1,15 +1,16 @@
 package cli
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
 func TestResolveChangeSourceDefaultsToBranch(t *testing.T) {
 	source, err := resolveChangeSource(changeSourceFlags{})
-	if err != nil {
-		t.Fatalf("resolveChangeSource: %v", err)
-	}
-	if source != sourceBranch {
-		t.Errorf("resolveChangeSource = %v, want sourceBranch", source)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, sourceBranch, source)
 }
 
 func TestResolveChangeSourceSelectsSingleSource(t *testing.T) {
@@ -26,12 +27,8 @@ func TestResolveChangeSourceSelectsSingleSource(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := resolveChangeSource(c.flags)
-			if err != nil {
-				t.Fatalf("resolveChangeSource: %v", err)
-			}
-			if got != c.want {
-				t.Errorf("resolveChangeSource = %v, want %v", got, c.want)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, c.want, got)
 		})
 	}
 }
@@ -47,9 +44,8 @@ func TestResolveChangeSourceRejectsMultipleSelectors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := resolveChangeSource(c.flags); err == nil {
-				t.Errorf("resolveChangeSource(%s) = nil error, want an error", c.name)
-			}
+			_, err := resolveChangeSource(c.flags)
+			assert.Errorf(t, err, "resolveChangeSource(%s) should error", c.name)
 		})
 	}
 }
@@ -71,11 +67,10 @@ func TestResolveChangeSourceValidatesBaseFlagCompatibility(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := resolveChangeSource(c.flags)
-			if c.wantErr && err == nil {
-				t.Errorf("resolveChangeSource(%s) = nil error, want an error", c.name)
-			}
-			if !c.wantErr && err != nil {
-				t.Errorf("resolveChangeSource(%s) = %v, want no error", c.name, err)
+			if c.wantErr {
+				assert.Errorf(t, err, "resolveChangeSource(%s) should error", c.name)
+			} else {
+				assert.NoErrorf(t, err, "resolveChangeSource(%s) should not error", c.name)
 			}
 		})
 	}

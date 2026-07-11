@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
@@ -27,12 +30,8 @@ func TestAffectedCommandComparesTwoCommitsWithTo(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--to", "feature", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha changed in the commit range", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta changed only in the working tree", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha changed in the commit range should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta changed only in the working tree should be excluded")
 }
 
 // TestAffectedCommandUsesExplicitFileList drives the affected command with
@@ -47,12 +46,8 @@ func TestAffectedCommandUsesExplicitFileList(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha from the supplied file list", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta absent from the file list", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha from the supplied file list should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta absent from the file list should be excluded")
 }
 
 // TestAffectedCommandReadsFileListFromStdin drives the affected command with
@@ -69,17 +64,11 @@ func TestAffectedCommandReadsFileListFromStdin(t *testing.T) {
 	cmd.SetErr(&stderr)
 	cmd.SetIn(strings.NewReader("alpha/service.go\n"))
 	cmd.SetArgs([]string{"affected", "--root", dir, "--files", "-", "--include-unconfigured"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "affected command\nstderr:\n%s", stderr.String())
 	out := stdout.String()
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha from the stdin file list", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta absent from stdin", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha from the stdin file list should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta absent from stdin should be excluded")
 }
 
 // TestAffectedCommandScopesToCommittedChanges drives the affected command with
@@ -99,12 +88,8 @@ func TestAffectedCommandScopesToCommittedChanges(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--committed", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha committed on the branch", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta changed only in the working tree", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha committed on the branch should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta changed only in the working tree should be excluded")
 }
 
 // TestAffectedCommandScopesToStagedChanges drives the affected command with
@@ -122,12 +107,8 @@ func TestAffectedCommandScopesToStagedChanges(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--staged", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha with a staged change", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta with an unstaged change", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha with a staged change should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta with an unstaged change should be excluded")
 }
 
 // TestAffectedCommandScopesToUncommittedChanges drives the affected command with
@@ -148,12 +129,8 @@ func TestAffectedCommandScopesToUncommittedChanges(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--uncommitted", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha with an uncommitted change", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude example.com/beta changed only in a commit", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha with an uncommitted change should be affected")
+	assert.NotContains(t, out, "example.com/beta", "beta changed only in a commit should be excluded")
 }
 
 // TestAffectedCommandRejectsContradictoryFlags confirms the source resolver is
@@ -169,9 +146,7 @@ func TestAffectedCommandRejectsContradictoryFlags(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"affected", "--root", dir, "--staged", "--to", "HEAD"})
-	if err := cmd.Execute(); err == nil {
-		t.Errorf("affected command with --staged and --to = nil error, want an error")
-	}
+	assert.Error(t, cmd.Execute(), "affected with --staged and --to should error")
 }
 
 func runAffectedCommand(t *testing.T, dir string, args ...string) string {
@@ -181,9 +156,7 @@ func runAffectedCommand(t *testing.T, dir string, args ...string) string {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs(append([]string{"affected", "--root", dir}, args...))
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("affected command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "affected command\nstderr:\n%s", stderr.String())
 	return stdout.String()
 }
 
@@ -196,9 +169,7 @@ func TestAffectedCommandIncludeUnconfiguredShowsUnconfiguredProject(t *testing.T
 
 	out := runAffectedCommand(t, dir, "--files", "alpha/service.go", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want unconfigured example.com/alpha under --include-unconfigured", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "unconfigured alpha should appear under --include-unconfigured")
 }
 
 // TestAffectedCommandRejectsRenamedAllFlag confirms the old --all name is gone
@@ -213,9 +184,7 @@ func TestAffectedCommandRejectsRenamedAllFlag(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"affected", "--root", dir, "--all"})
-	if err := cmd.Execute(); err == nil {
-		t.Error("affected --all = nil error, want an unknown-flag error after the rename")
-	}
+	assert.Error(t, cmd.Execute(), "affected --all should be an unknown-flag error after the rename")
 }
 
 // TestAffectedCommandComparesAgainstBaseBranch drives the affected command with
@@ -233,12 +202,8 @@ func TestAffectedCommandComparesAgainstBaseBranch(t *testing.T) {
 
 	out := runAffectedCommand(t, dir, "--base", "main", "--include-unconfigured")
 
-	if !strings.Contains(out, "example.com/alpha") {
-		t.Errorf("affected output = %q, want example.com/alpha changed since --base main", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("affected output = %q, must exclude unchanged example.com/beta", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha changed since --base main should be affected")
+	assert.NotContains(t, out, "example.com/beta", "unchanged beta should be excluded")
 }
 
 // TestAffectedCommandRejectsRemovedSinceFlag confirms --since is gone after the
@@ -254,7 +219,6 @@ func TestAffectedCommandRejectsRemovedSinceFlag(t *testing.T) {
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"affected", "--root", dir, "--since", "HEAD"})
 	err := cmd.Execute()
-	if err == nil || !strings.Contains(err.Error(), "unknown flag") {
-		t.Errorf("affected --since err = %v, want an unknown-flag error after removal", err)
-	}
+	require.Error(t, err, "affected --since should error after removal")
+	assert.ErrorContains(t, err, "unknown flag", "should be an unknown-flag error")
 }

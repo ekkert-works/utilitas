@@ -3,8 +3,10 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
@@ -38,14 +40,10 @@ func TestGraphCommandFormatTreeEmitsTree(t *testing.T) {
 	writeChainWorkspace(t, dir)
 
 	stdout, stderr, err := runGraphCommand(t, dir, "--format", "tree")
-	if err != nil {
-		t.Fatalf("graph command: %v\nstderr:\n%s", err, stderr)
-	}
+	require.NoErrorf(t, err, "graph command\nstderr:\n%s", stderr)
 
 	want := "web\n└── api\n    └── db\n"
-	if stdout != want {
-		t.Errorf("stdout:\n%q\nwant:\n%q", stdout, want)
-	}
+	assert.Equal(t, want, stdout)
 }
 
 func TestGraphCommandJSONFlagStillEmitsJSON(t *testing.T) {
@@ -53,19 +51,13 @@ func TestGraphCommandJSONFlagStillEmitsJSON(t *testing.T) {
 	writeChainWorkspace(t, dir)
 
 	stdout, stderr, err := runGraphCommand(t, dir, "--json")
-	if err != nil {
-		t.Fatalf("graph command: %v\nstderr:\n%s", err, stderr)
-	}
+	require.NoErrorf(t, err, "graph command\nstderr:\n%s", stderr)
 
 	var got struct {
 		Nodes []string `json:"nodes"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout)
-	}
-	if !strings.Contains(stderr, "deprecated") {
-		t.Errorf("stderr should warn that --json is deprecated\n%s", stderr)
-	}
+	require.NoErrorf(t, json.Unmarshal([]byte(stdout), &got), "stdout is not valid JSON\n%s", stdout)
+	assert.Contains(t, stderr, "deprecated", "stderr should warn that --json is deprecated")
 }
 
 func TestGraphCommandJSONAndFormatAreMutuallyExclusive(t *testing.T) {
@@ -73,10 +65,7 @@ func TestGraphCommandJSONAndFormatAreMutuallyExclusive(t *testing.T) {
 	writeChainWorkspace(t, dir)
 
 	_, _, err := runGraphCommand(t, dir, "--json", "--format", "tree")
-	if err == nil {
-		t.Fatal("graph --json --format=tree: got nil error, want a mutual-exclusion error")
-	}
-	if !strings.Contains(err.Error(), "json") || !strings.Contains(err.Error(), "format") {
-		t.Errorf("error %q should name the conflicting flags", err)
-	}
+	require.Error(t, err, "graph --json --format=tree should return a mutual-exclusion error")
+	assert.ErrorContains(t, err, "json", "error should name the conflicting flags")
+	assert.ErrorContains(t, err, "format", "error should name the conflicting flags")
 }

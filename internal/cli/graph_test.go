@@ -3,22 +3,20 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
 func TestGraphLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, "dot", true); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
-	if !strings.Contains(logs.String(), "built dependency graph") || !strings.Contains(logs.String(), "nodes=") {
-		t.Errorf("missing the graph summary log\n%s", logs.String())
-	}
+	require.NoError(t, cli.RunGraph(infoLogger(&logs), graphWorkspace(), &out, "dot", true))
+	assert.Contains(t, logs.String(), "built dependency graph", "missing the graph summary log")
+	assert.Contains(t, logs.String(), "nodes=", "summary should carry the node count")
 }
 
 func graphWorkspace() fstest.MapFS {
@@ -53,14 +51,10 @@ func graphChainWorkspace() fstest.MapFS {
 
 func TestGraphTreeRendersChainAsNestedTree(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphChainWorkspace(), &out, "tree", false); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphChainWorkspace(), &out, "tree", false))
 
 	want := "web\n└── api\n    └── db\n"
-	if out.String() != want {
-		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
-	}
+	assert.Equal(t, want, out.String())
 }
 
 // graphTwoRootWorkspace has two independent roots whose names (web, api) are the
@@ -81,14 +75,10 @@ func graphTwoRootWorkspace() fstest.MapFS {
 
 func TestGraphTreeRootsAtProjectsWithNoDependents(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphTwoRootWorkspace(), &out, "tree", false); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphTwoRootWorkspace(), &out, "tree", false))
 
 	want := "api\n└── lib2\nweb\n└── lib1\n"
-	if out.String() != want {
-		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
-	}
+	assert.Equal(t, want, out.String())
 }
 
 // graphDiamondWorkspace makes web depend on both api and worker, each of which
@@ -110,85 +100,55 @@ func graphDiamondWorkspace() fstest.MapFS {
 
 func TestGraphTreeRepeatsSharedSubtree(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphDiamondWorkspace(), &out, "tree", false); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphDiamondWorkspace(), &out, "tree", false))
 
 	want := "web\n├── api\n│   └── db\n│       └── base\n└── worker\n    └── db\n        └── base\n"
-	if out.String() != want {
-		t.Errorf("tree output:\n%q\nwant:\n%q", out.String(), want)
-	}
+	assert.Equal(t, want, out.String())
 }
 
 func TestGraphUnknownFormatReturnsError(t *testing.T) {
 	var out bytes.Buffer
 	err := cli.RunGraph(nil, graphChainWorkspace(), &out, "bogus", false)
-	if err == nil {
-		t.Fatalf("RunGraph with unknown format: got nil error, want an error")
-	}
-	if !strings.Contains(err.Error(), "bogus") {
-		t.Errorf("error %q should name the unknown format", err)
-	}
+	require.Error(t, err, "an unknown format should error")
+	assert.ErrorContains(t, err, "bogus", "error should name the unknown format")
 }
 
 func TestGraphTreeEmptyWorkspaceRendersNothing(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, fstest.MapFS{}, &out, "tree", false); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, fstest.MapFS{}, &out, "tree", false))
 
-	if out.String() != "" {
-		t.Errorf("tree output = %q, want empty", out.String())
-	}
+	assert.Empty(t, out.String(), "an empty workspace should render nothing")
 }
 
 func TestGraphDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", false))
 
 	dot := out.String()
-	if !strings.Contains(dot, `"api"`) {
-		t.Errorf("configured project api should be a node\n%s", dot)
-	}
-	if strings.Contains(dot, "github.com/org/db") {
-		t.Errorf("unconfigured project db should be omitted by default\n%s", dot)
-	}
+	assert.Contains(t, dot, `"api"`, "configured project api should be a node")
+	assert.NotContains(t, dot, "github.com/org/db", "unconfigured project db should be omitted by default")
 }
 
 func TestGraphAllIncludesUnconfiguredProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", true); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphMixedWorkspace(), &out, "dot", true))
 
 	dot := out.String()
-	if want := `"api" -> "github.com/org/db"`; !strings.Contains(dot, want) {
-		t.Errorf("--all should include the edge to unconfigured db %q\n%s", want, dot)
-	}
+	assert.Contains(t, dot, `"api" -> "github.com/org/db"`, "--all should include the edge to unconfigured db")
 }
 
 func TestGraphDOTEmitsEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphWorkspace(), &out, "dot", true); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphWorkspace(), &out, "dot", true))
 
 	dot := out.String()
-	if !strings.Contains(dot, "digraph") {
-		t.Errorf("DOT output missing digraph header\n%s", dot)
-	}
-	if want := `"github.com/org/api" -> "github.com/org/db"`; !strings.Contains(dot, want) {
-		t.Errorf("DOT output missing edge %q\n%s", want, dot)
-	}
+	assert.Contains(t, dot, "digraph", "DOT output should have a digraph header")
+	assert.Contains(t, dot, `"github.com/org/api" -> "github.com/org/db"`, "DOT output should have the api->db edge")
 }
 
 func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunGraph(nil, graphWorkspace(), &out, "json", true); err != nil {
-		t.Fatalf("RunGraph: %v", err)
-	}
+	require.NoError(t, cli.RunGraph(nil, graphWorkspace(), &out, "json", true))
 
 	var got struct {
 		Nodes []string `json:"nodes"`
@@ -197,14 +157,11 @@ func TestGraphJSONEmitsNodesAndEdges(t *testing.T) {
 			To   string `json:"to"`
 		} `json:"edges"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
 
-	if !slices.Contains(got.Nodes, "github.com/org/api") || !slices.Contains(got.Nodes, "github.com/org/db") {
-		t.Errorf("nodes = %v, want both api and db", got.Nodes)
-	}
-	if len(got.Edges) != 1 || got.Edges[0].From != "github.com/org/api" || got.Edges[0].To != "github.com/org/db" {
-		t.Errorf("edges = %+v, want one api->db edge", got.Edges)
-	}
+	assert.Contains(t, got.Nodes, "github.com/org/api", "nodes should include api")
+	assert.Contains(t, got.Nodes, "github.com/org/db", "nodes should include db")
+	require.Len(t, got.Edges, 1)
+	assert.Equal(t, "github.com/org/api", got.Edges[0].From)
+	assert.Equal(t, "github.com/org/db", got.Edges[0].To)
 }

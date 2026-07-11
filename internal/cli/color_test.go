@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -55,15 +57,11 @@ func TestSummaryPaintsGreenStatusesGreen(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{cachedResult("api"), okResult("web")}
 
-	if err := writeRunText(&buf, results, true); err != nil {
-		t.Fatalf("writeRunText: %v", err)
-	}
+	require.NoError(t, writeRunText(&buf, results, true))
 
 	out := buf.String()
 	for status := range map[string]bool{"cached": true, "ok": true} {
-		if !strings.Contains(out, green+status+reset) {
-			t.Errorf("status %q should be wrapped in green\n%q", status, out)
-		}
+		assert.Containsf(t, out, green+status+reset, "status %q should be wrapped in green", status)
 	}
 }
 
@@ -71,15 +69,11 @@ func TestSummaryPaintsRedStatusesRed(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{erroredResult("api"), failedResult("web")}
 
-	if err := writeRunText(&buf, results, true); err != nil {
-		t.Fatalf("writeRunText: %v", err)
-	}
+	require.NoError(t, writeRunText(&buf, results, true))
 
 	out := buf.String()
 	for status := range map[string]bool{"error": true, "failed": true} {
-		if !strings.Contains(out, red+status+reset) {
-			t.Errorf("status %q should be wrapped in red\n%q", status, out)
-		}
+		assert.Containsf(t, out, red+status+reset, "status %q should be wrapped in red", status)
 	}
 }
 
@@ -87,15 +81,11 @@ func TestSummaryPaintsYellowStatusesYellow(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{notApplicableResult("api"), skippedResult("web")}
 
-	if err := writeRunText(&buf, results, true); err != nil {
-		t.Fatalf("writeRunText: %v", err)
-	}
+	require.NoError(t, writeRunText(&buf, results, true))
 
 	out := buf.String()
 	for status := range map[string]bool{"n/a": true, "skipped": true} {
-		if !strings.Contains(out, yellow+status+reset) {
-			t.Errorf("status %q should be wrapped in yellow\n%q", status, out)
-		}
+		assert.Containsf(t, out, yellow+status+reset, "status %q should be wrapped in yellow", status)
 	}
 }
 
@@ -103,13 +93,9 @@ func TestSummaryEmitsNoEscapesWhenColorDisabled(t *testing.T) {
 	var buf bytes.Buffer
 	results := []task.ProjectResult{cachedResult("api"), failedResult("web"), skippedResult("db")}
 
-	if err := writeRunText(&buf, results, false); err != nil {
-		t.Fatalf("writeRunText: %v", err)
-	}
+	require.NoError(t, writeRunText(&buf, results, false))
 
-	if strings.Contains(buf.String(), "\x1b") {
-		t.Errorf("color disabled should emit no ANSI escapes\n%q", buf.String())
-	}
+	assert.NotContains(t, buf.String(), "\x1b", "color disabled should emit no ANSI escapes")
 }
 
 func TestSummaryKeepsColumnsAlignedWhenColored(t *testing.T) {
@@ -118,16 +104,10 @@ func TestSummaryKeepsColumnsAlignedWhenColored(t *testing.T) {
 	results := []task.ProjectResult{okResult("api"), skippedResult("web-service"), failedResult("db")}
 
 	var plain, colored bytes.Buffer
-	if err := writeRunText(&plain, results, false); err != nil {
-		t.Fatalf("writeRunText (plain): %v", err)
-	}
-	if err := writeRunText(&colored, results, true); err != nil {
-		t.Fatalf("writeRunText (colored): %v", err)
-	}
+	require.NoError(t, writeRunText(&plain, results, false), "writeRunText (plain)")
+	require.NoError(t, writeRunText(&colored, results, true), "writeRunText (colored)")
 
-	if got := stripANSI(colored.String()); got != plain.String() {
-		t.Errorf("coloring changed the layout\nplain:\n%q\ncolored, escapes stripped:\n%q", plain.String(), got)
-	}
+	assert.Equal(t, plain.String(), stripANSI(colored.String()), "coloring changed the layout")
 }
 
 func TestJSONSummaryHasNoEscapesEvenWhenColored(t *testing.T) {
@@ -135,20 +115,14 @@ func TestJSONSummaryHasNoEscapesEvenWhenColored(t *testing.T) {
 	results := []task.ProjectResult{cachedResult("api"), failedResult("web")}
 
 	// JSON is machine-facing, so color must never leak into it.
-	if err := writeSummary(&buf, results, true, true); err != nil {
-		t.Fatalf("writeSummary: %v", err)
-	}
+	require.NoError(t, writeSummary(&buf, results, true, true))
 
-	if strings.Contains(buf.String(), "\x1b") {
-		t.Errorf("JSON summary should never contain ANSI escapes\n%q", buf.String())
-	}
+	assert.NotContains(t, buf.String(), "\x1b", "JSON summary should never contain ANSI escapes")
 }
 
 func TestColorDisabledForNonTerminalWriter(t *testing.T) {
 	regularFile, err := os.Create(filepath.Join(t.TempDir(), "out"))
-	if err != nil {
-		t.Fatalf("create temp file: %v", err)
-	}
+	require.NoError(t, err, "create temp file")
 	defer regularFile.Close()
 
 	cases := map[string]io.Writer{
@@ -156,9 +130,7 @@ func TestColorDisabledForNonTerminalWriter(t *testing.T) {
 		"a regular file is not a terminal": regularFile,
 	}
 	for name, writer := range cases {
-		if colorEnabled(writer, "") {
-			t.Errorf("%s: colorEnabled = true, want false", name)
-		}
+		assert.Falsef(t, colorEnabled(writer, ""), "%s: colorEnabled should be false", name)
 	}
 }
 
@@ -166,26 +138,18 @@ func TestColorDisabledWhenNoColorSet(t *testing.T) {
 	// A character device would otherwise enable color, so this proves NO_COLOR
 	// overrides the terminal check rather than just hitting the non-terminal path.
 	device, err := os.Open(os.DevNull)
-	if err != nil {
-		t.Fatalf("open %s: %v", os.DevNull, err)
-	}
+	require.NoErrorf(t, err, "open %s", os.DevNull)
 	defer device.Close()
 
-	if colorEnabled(device, "1") {
-		t.Error("colorEnabled = true with NO_COLOR set, want false")
-	}
+	assert.False(t, colorEnabled(device, "1"), "colorEnabled should be false with NO_COLOR set")
 }
 
 func TestColorEnabledForCharacterDevice(t *testing.T) {
 	// /dev/null is a character device, the same file class as a terminal, so it
 	// stands in for one without needing a pty.
 	device, err := os.Open(os.DevNull)
-	if err != nil {
-		t.Fatalf("open %s: %v", os.DevNull, err)
-	}
+	require.NoErrorf(t, err, "open %s", os.DevNull)
 	defer device.Close()
 
-	if !colorEnabled(device, "") {
-		t.Error("colorEnabled = false for a character device, want true")
-	}
+	assert.True(t, colorEnabled(device, ""), "colorEnabled should be true for a character device")
 }

@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
@@ -23,12 +26,9 @@ func TestVersionCommandComputesFullHistoryWhenNoTags(t *testing.T) {
 
 	out := runVersionCommand(t, dir)
 
-	if !strings.Contains(out, "example.com/thing") {
-		t.Fatalf("version output = %q, want it to list example.com/thing", out)
-	}
-	if !strings.Contains(out, "minor") || !strings.Contains(out, "1.1.0") {
-		t.Errorf("version output = %q, want a minor bump to 1.1.0 from the full history", out)
-	}
+	require.Contains(t, out, "example.com/thing", "version output should list example.com/thing")
+	assert.Contains(t, out, "minor", "want a minor bump from the full history")
+	assert.Contains(t, out, "1.1.0", "want a bump to 1.1.0 from the full history")
 }
 
 // TestVersionCommandCountsOnlyCommitsSinceLastTag proves the range starts at the
@@ -47,9 +47,8 @@ func TestVersionCommandCountsOnlyCommitsSinceLastTag(t *testing.T) {
 
 	out := runVersionCommand(t, dir)
 
-	if !strings.Contains(out, "patch") || !strings.Contains(out, "1.0.1") {
-		t.Errorf("version output = %q, want a patch bump to 1.0.1 counting only the post-tag fix", out)
-	}
+	assert.Contains(t, out, "patch", "want a patch bump counting only the post-tag fix")
+	assert.Contains(t, out, "1.0.1", "want a patch bump to 1.0.1")
 }
 
 // TestVersionCommandUsesEachProjectsOwnBaseline proves the default independent
@@ -74,12 +73,9 @@ func TestVersionCommandUsesEachProjectsOwnBaseline(t *testing.T) {
 
 	out := runVersionCommand(t, dir)
 
-	if !strings.Contains(out, "example.com/alpha") || !strings.Contains(out, "1.1.0") {
-		t.Errorf("version output = %q, want alpha bumped to 1.1.0 from its own baseline", out)
-	}
-	if strings.Contains(out, "example.com/beta") {
-		t.Errorf("version output = %q, want beta absent (tagged at HEAD, empty range)", out)
-	}
+	assert.Contains(t, out, "example.com/alpha", "alpha should bump from its own baseline")
+	assert.Contains(t, out, "1.1.0", "alpha should bump to 1.1.0")
+	assert.NotContains(t, out, "example.com/beta", "beta should be absent (tagged at HEAD, empty range)")
 }
 
 // TestVersionCommandLockstepBumpsEveryProjectToTheSharedVersion drives lockstep
@@ -101,13 +97,9 @@ func TestVersionCommandLockstepBumpsEveryProjectToTheSharedVersion(t *testing.T)
 	out := runVersionCommand(t, dir)
 
 	for _, project := range []string{"example.com/alpha", "example.com/beta"} {
-		if !strings.Contains(out, project) {
-			t.Errorf("version output = %q, want %s bumped in lockstep", out, project)
-		}
+		assert.Containsf(t, out, project, "%s should be bumped in lockstep", project)
 	}
-	if strings.Count(out, "2.1.0") < 2 {
-		t.Errorf("version output = %q, want both projects at the shared 2.1.0", out)
-	}
+	assert.GreaterOrEqual(t, strings.Count(out, "2.1.0"), 2, "both projects should be at the shared 2.1.0")
 }
 
 func runVersionCommand(t *testing.T, dir string) string {
@@ -117,9 +109,7 @@ func runVersionCommand(t *testing.T, dir string) string {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"version", "--root", dir})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("version command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "version command\nstderr:\n%s", stderr.String())
 	return stdout.String()
 }
 
@@ -136,12 +126,8 @@ func newRepo(t *testing.T) string {
 func writeRepoFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
 }
 
 func commitAll(t *testing.T, dir, message string) {
@@ -154,7 +140,6 @@ func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	out, err := cmd.CombinedOutput()
+	require.NoErrorf(t, err, "git %v\n%s", args, out)
 }

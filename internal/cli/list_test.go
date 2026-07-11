@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
@@ -34,76 +36,53 @@ func mixedWorkspace() fstest.MapFS {
 
 func TestListDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil, mixedWorkspace(), &out, false, false); err != nil {
-		t.Fatalf("RunList: %v", err)
-	}
+	require.NoError(t, cli.RunList(nil, mixedWorkspace(), &out, false, false))
 
 	text := out.String()
-	if !strings.Contains(text, "api") {
-		t.Errorf("configured project api should be listed\n%s", text)
-	}
-	if strings.Contains(text, "@org/web") {
-		t.Errorf("unconfigured project @org/web should be omitted by default\n%s", text)
-	}
+	assert.Contains(t, text, "api", "configured project api should be listed")
+	assert.NotContains(t, text, "@org/web", "unconfigured project @org/web should be omitted by default")
 }
 
 func TestListAllIncludesUnconfiguredProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil, mixedWorkspace(), &out, false, true); err != nil {
-		t.Fatalf("RunList: %v", err)
-	}
+	require.NoError(t, cli.RunList(nil, mixedWorkspace(), &out, false, true))
 
 	text := out.String()
 	for _, want := range []string{"api", "@org/web"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("--all output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "--all output missing %q", want)
 	}
 }
 
 func TestListTextListsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil, workspace(), &out, false, true); err != nil {
-		t.Fatalf("RunList: %v", err)
-	}
+	require.NoError(t, cli.RunList(nil, workspace(), &out, false, true))
 
 	text := out.String()
 	for _, want := range []string{"github.com/org/repo/services/api", "services/api", "@org/web", "web"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("text output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "text output missing %q", want)
 	}
 }
 
 func TestListLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunList(infoLogger(&logs), workspace(), &out, false, true); err != nil {
-		t.Fatalf("RunList: %v", err)
-	}
-	if !strings.Contains(logs.String(), "listed projects") || !strings.Contains(logs.String(), "count=2") {
-		t.Errorf("missing the list summary log\n%s", logs.String())
-	}
+	require.NoError(t, cli.RunList(infoLogger(&logs), workspace(), &out, false, true))
+	assert.Contains(t, logs.String(), "listed projects", "missing the list summary log")
+	assert.Contains(t, logs.String(), "count=2", "summary should carry the project count")
 }
 
 func TestListJSONEmitsProjects(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunList(nil, workspace(), &out, true, true); err != nil {
-		t.Fatalf("RunList: %v", err)
-	}
+	require.NoError(t, cli.RunList(nil, workspace(), &out, true, true))
 
 	var got []struct {
 		Name     string `json:"name"`
 		Language string `json:"language"`
 		Root     string `json:"root"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
-	}
-	if len(got) != 2 {
-		t.Fatalf("got %d projects, want 2", len(got))
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
+	require.Len(t, got, 2)
 	first := got[0]
-	if first.Name != "github.com/org/repo/services/api" || first.Language != "go" || first.Root != "services/api" {
-		t.Errorf("first project = %+v", first)
-	}
+	assert.Equal(t, "github.com/org/repo/services/api", first.Name)
+	assert.Equal(t, "go", first.Language)
+	assert.Equal(t, "services/api", first.Root)
 }

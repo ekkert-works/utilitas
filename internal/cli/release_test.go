@@ -7,6 +7,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
@@ -93,17 +96,11 @@ func TestReleaseWriteBumpsNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	got, ok := rec.writes["web/package.json"]
-	if !ok {
-		t.Fatalf("web/package.json was not written; writes=%v", rec.writes)
-	}
-	if !strings.Contains(got, `"version": "1.1.0"`) {
-		t.Errorf("package.json version not bumped to 1.1.0:\n%s", got)
-	}
+	require.Truef(t, ok, "web/package.json was not written; writes=%v", rec.writes)
+	assert.Contains(t, got, `"version": "1.1.0"`, "package.json version should be bumped to 1.1.0")
 }
 
 func TestReleaseWriteStagesNodePackageJSON(t *testing.T) {
@@ -111,14 +108,10 @@ func TestReleaseWriteStagesNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	want := []string{"web/utilitas.yaml", "web/package.json", "web/CHANGELOG.md"}
-	if !slices.Equal(rec.commitFiles, want) {
-		t.Errorf("staged files = %v, want the bumped package.json staged too %v", rec.commitFiles, want)
-	}
+	assert.Equal(t, want, rec.commitFiles, "the bumped package.json should be staged too")
 }
 
 func TestReleaseWriteStagesPythonPyproject(t *testing.T) {
@@ -126,14 +119,10 @@ func TestReleaseWriteStagesPythonPyproject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	want := []string{"svc/utilitas.yaml", "svc/pyproject.toml", "svc/CHANGELOG.md"}
-	if !slices.Equal(rec.commitFiles, want) {
-		t.Errorf("staged files = %v, want the bumped pyproject.toml staged too %v", rec.commitFiles, want)
-	}
+	assert.Equal(t, want, rec.commitFiles, "the bumped pyproject.toml should be staged too")
 }
 
 func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
@@ -141,16 +130,10 @@ func TestReleasePreviewListsNodePackageJSON(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()))
 
-	if !strings.Contains(out.String(), "web/package.json") {
-		t.Errorf("preview should list the package.json it would write\n%s", out.String())
-	}
-	if rec.touched() {
-		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
-	}
+	assert.Contains(t, out.String(), "web/package.json", "preview should list the package.json it would write")
+	assert.Falsef(t, rec.touched(), "preview must change nothing, but effects ran: %v", rec.order)
 }
 
 func TestReleasePreviewListsPythonPyproject(t *testing.T) {
@@ -158,16 +141,10 @@ func TestReleasePreviewListsPythonPyproject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()))
 
-	if !strings.Contains(out.String(), "svc/pyproject.toml") {
-		t.Errorf("preview should list the pyproject.toml it would write\n%s", out.String())
-	}
-	if rec.touched() {
-		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
-	}
+	assert.Contains(t, out.String(), "svc/pyproject.toml", "preview should list the pyproject.toml it would write")
+	assert.Falsef(t, rec.touched(), "preview must change nothing, but effects ran: %v", rec.order)
 }
 
 func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
@@ -175,17 +152,11 @@ func TestReleaseWriteAppliesNextVersionToConfig(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	got, ok := rec.writes["api/utilitas.yaml"]
-	if !ok {
-		t.Fatalf("api/utilitas.yaml was not written; writes=%v", rec.writes)
-	}
-	if !strings.Contains(got, "version: 1.1.0") {
-		t.Errorf("written utilitas.yaml missing the bumped version:\n%s", got)
-	}
+	require.Truef(t, ok, "api/utilitas.yaml was not written; writes=%v", rec.writes)
+	assert.Contains(t, got, "version: 1.1.0", "written utilitas.yaml should have the bumped version")
 }
 
 func TestReleaseWritePrependsChangelogSection(t *testing.T) {
@@ -195,23 +166,14 @@ func TestReleaseWritePrependsChangelogSection(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	got, ok := rec.writes["api/CHANGELOG.md"]
-	if !ok {
-		t.Fatalf("api/CHANGELOG.md was not written; writes=%v", rec.writes)
-	}
-	if !strings.Contains(got, "## 1.1.0") || !strings.Contains(got, "- add health endpoint") {
-		t.Errorf("changelog missing the new release:\n%s", got)
-	}
-	if strings.Index(got, "## 1.1.0") > strings.Index(got, "## 1.0.0") {
-		t.Errorf("new release should sit above the old one:\n%s", got)
-	}
-	if strings.Count(got, "# Changelog") != 1 {
-		t.Errorf("changelog should keep a single title:\n%s", got)
-	}
+	require.Truef(t, ok, "api/CHANGELOG.md was not written; writes=%v", rec.writes)
+	assert.Contains(t, got, "## 1.1.0", "changelog should list the new release")
+	assert.Contains(t, got, "- add health endpoint", "changelog should list the new change")
+	assert.Less(t, strings.Index(got, "## 1.1.0"), strings.Index(got, "## 1.0.0"), "new release should sit above the old one")
+	assert.Equal(t, 1, strings.Count(got, "# Changelog"), "changelog should keep a single title")
 }
 
 func TestReleaseWriteCommitsExactlyTheWrittenFiles(t *testing.T) {
@@ -219,20 +181,12 @@ func TestReleaseWriteCommitsExactlyTheWrittenFiles(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
-	if !rec.committed {
-		t.Fatal("release --write must create a commit")
-	}
-	if !strings.HasPrefix(rec.commitMsg, "chore(release):") {
-		t.Errorf("commit subject = %q, want a chore(release): prefix", rec.commitMsg)
-	}
+	require.True(t, rec.committed, "release --write must create a commit")
+	assert.Truef(t, strings.HasPrefix(rec.commitMsg, "chore(release):"), "commit subject %q should have a chore(release): prefix", rec.commitMsg)
 	want := []string{"api/utilitas.yaml", "api/CHANGELOG.md"}
-	if !slices.Equal(rec.commitFiles, want) {
-		t.Errorf("staged files = %v, want exactly the written files %v", rec.commitFiles, want)
-	}
+	assert.Equal(t, want, rec.commitFiles, "should stage exactly the written files")
 }
 
 func TestReleaseWriteTagsEachReleasedProjectAfterTheCommit(t *testing.T) {
@@ -240,19 +194,15 @@ func TestReleaseWriteTagsEachReleasedProjectAfterTheCommit(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	want := []string{"example.com/api@1.1.0"}
-	if !slices.Equal(rec.tags, want) {
-		t.Errorf("created tags = %v, want %v", rec.tags, want)
-	}
+	assert.Equal(t, want, rec.tags, "created tags")
 	commitAt := slices.Index(rec.order, "commit")
 	tagAt := slices.Index(rec.order, "tag:example.com/api@1.1.0")
-	if commitAt == -1 || tagAt == -1 || commitAt > tagAt {
-		t.Errorf("tag must land after the commit, order = %v", rec.order)
-	}
+	require.NotEqual(t, -1, commitAt, "a commit should have run")
+	require.NotEqual(t, -1, tagAt, "a tag should have run")
+	assert.Lessf(t, commitAt, tagAt, "tag must land after the commit, order = %v", rec.order)
 }
 
 func TestReleaseCommitSubjectForSingleProject(t *testing.T) {
@@ -260,13 +210,9 @@ func TestReleaseCommitSubjectForSingleProject(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
-	if rec.commitMsg != "chore(release): example.com/api@1.1.0" {
-		t.Errorf("commit message = %q, want the single release as the subject", rec.commitMsg)
-	}
+	assert.Equal(t, "chore(release): example.com/api@1.1.0", rec.commitMsg, "the single release should be the commit subject")
 }
 
 func TestReleaseCommitSubjectAndBodyForMultipleProjects(t *testing.T) {
@@ -283,18 +229,12 @@ func TestReleaseCommitSubjectAndBodyForMultipleProjects(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	subject := strings.SplitN(rec.commitMsg, "\n", 2)[0]
-	if subject != "chore(release): release 2 projects" {
-		t.Errorf("commit subject = %q, want a count summary", subject)
-	}
+	assert.Equal(t, "chore(release): release 2 projects", subject, "commit subject should be a count summary")
 	for _, want := range []string{"example.com/api@1.1.0", "example.com/db@2.1.0"} {
-		if !strings.Contains(rec.commitMsg, want) {
-			t.Errorf("commit body missing %q\n%s", want, rec.commitMsg)
-		}
+		assert.Containsf(t, rec.commitMsg, want, "commit body missing %q", want)
 	}
 }
 
@@ -303,16 +243,10 @@ func TestReleasePushPublishesAfterTagging(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, true, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, true, rec.effects()))
 
-	if !rec.pushed {
-		t.Fatal("--push must publish the release")
-	}
-	if rec.order[len(rec.order)-1] != "push" {
-		t.Errorf("push must run last, order = %v", rec.order)
-	}
+	require.True(t, rec.pushed, "--push must publish the release")
+	assert.Equalf(t, "push", rec.order[len(rec.order)-1], "push must run last, order = %v", rec.order)
 }
 
 func TestReleasePushWithoutWriteIsAnError(t *testing.T) {
@@ -321,12 +255,8 @@ func TestReleasePushWithoutWriteIsAnError(t *testing.T) {
 
 	var out bytes.Buffer
 	err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, true, rec.effects())
-	if err == nil {
-		t.Fatal("release --push without --write must be an error")
-	}
-	if rec.touched() {
-		t.Errorf("a rejected release must change nothing, but effects ran: %v", rec.order)
-	}
+	require.Error(t, err, "release --push without --write must be an error")
+	assert.Falsef(t, rec.touched(), "a rejected release must change nothing, but effects ran: %v", rec.order)
 }
 
 func TestReleaseEmptyPlanReleasesNothing(t *testing.T) {
@@ -334,16 +264,10 @@ func TestReleaseEmptyPlanReleasesNothing(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
-	if !strings.Contains(out.String(), "nothing to release") {
-		t.Errorf("empty plan should say nothing to release, got %q", out.String())
-	}
-	if rec.touched() {
-		t.Errorf("empty plan must make no commit, but effects ran: %v", rec.order)
-	}
+	assert.Contains(t, out.String(), "nothing to release", "empty plan should say nothing to release")
+	assert.Falsef(t, rec.touched(), "empty plan must make no commit, but effects ran: %v", rec.order)
 }
 
 func TestReleaseAbortsWhenTargetTagExists(t *testing.T) {
@@ -353,12 +277,8 @@ func TestReleaseAbortsWhenTargetTagExists(t *testing.T) {
 
 	var out bytes.Buffer
 	err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects())
-	if err == nil {
-		t.Fatal("an existing target tag must abort the release")
-	}
-	if rec.touched() {
-		t.Errorf("a pre-flight abort must change nothing, but effects ran: %v", rec.order)
-	}
+	require.Error(t, err, "an existing target tag must abort the release")
+	assert.Falsef(t, rec.touched(), "a pre-flight abort must change nothing, but effects ran: %v", rec.order)
 }
 
 func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
@@ -366,19 +286,11 @@ func TestReleaseUnconfiguredProjectIsTaggedButNotVersionWritten(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, true, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, true, true, false, rec.effects()))
 
-	if _, ok := rec.writes["web/utilitas.yaml"]; ok {
-		t.Errorf("release must not create a utilitas.yaml for the unconfigured web; writes=%v", rec.writes)
-	}
-	if _, ok := rec.writes["web/CHANGELOG.md"]; !ok {
-		t.Errorf("the released unconfigured web should still get a changelog; writes=%v", rec.writes)
-	}
-	if !slices.Contains(rec.tags, "@org/web@0.1.0") {
-		t.Errorf("the released unconfigured web should still be tagged; tags=%v", rec.tags)
-	}
+	assert.NotContains(t, rec.writes, "web/utilitas.yaml", "release must not create a utilitas.yaml for the unconfigured web")
+	assert.Contains(t, rec.writes, "web/CHANGELOG.md", "the released unconfigured web should still get a changelog")
+	assert.Contains(t, rec.tags, "@org/web@0.1.0", "the released unconfigured web should still be tagged")
 }
 
 func TestReleaseWriteReportsActionsToStdout(t *testing.T) {
@@ -386,15 +298,11 @@ func TestReleaseWriteReportsActionsToStdout(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
 	text := out.String()
 	for _, want := range []string{"wrote api/utilitas.yaml", "wrote api/CHANGELOG.md", "committed chore(release): example.com/api@1.1.0", "created example.com/api@1.1.0"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("apply output should report %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "apply output should report %q", want)
 	}
 }
 
@@ -403,13 +311,10 @@ func TestReleaseLogsSummary(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var logs, out bytes.Buffer
-	if err := cli.RunRelease(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(commits...), &out, false, true, false, rec.effects()))
 
-	if !strings.Contains(logs.String(), "released") || !strings.Contains(logs.String(), "projects=1") {
-		t.Errorf("missing the release summary log\n%s", logs.String())
-	}
+	assert.Contains(t, logs.String(), "released", "missing the release summary log")
+	assert.Contains(t, logs.String(), "projects=1", "summary should count the released projects")
 }
 
 func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
@@ -417,19 +322,13 @@ func TestReleasePreviewPrintsPlanAndChangesNothing(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, false, rec.effects()))
 
 	text := out.String()
 	for _, want := range []string{"example.com/api", "1.0.0", "1.1.0", "minor"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("preview output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "preview output missing %q", want)
 	}
-	if rec.touched() {
-		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
-	}
+	assert.Falsef(t, rec.touched(), "preview must change nothing, but effects ran: %v", rec.order)
 }
 
 func TestReleasePreviewListsIntendedActions(t *testing.T) {
@@ -439,17 +338,11 @@ func TestReleasePreviewListsIntendedActions(t *testing.T) {
 	rec := newReleaseRecorder()
 
 	var out bytes.Buffer
-	if err := cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, false, false, rec.effects()); err != nil {
-		t.Fatalf("RunRelease: %v", err)
-	}
+	require.NoError(t, cli.RunRelease(nil, fsys, "main", commitsReturning(commits...), &out, false, false, false, rec.effects()))
 
 	text := out.String()
 	for _, want := range []string{"api/utilitas.yaml", "api/CHANGELOG.md", "chore(release): example.com/api@1.1.0", "example.com/api@1.1.0"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("preview should describe %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "preview should describe %q", want)
 	}
-	if rec.touched() {
-		t.Errorf("preview must change nothing, but effects ran: %v", rec.order)
-	}
+	assert.Falsef(t, rec.touched(), "preview must change nothing, but effects ran: %v", rec.order)
 }

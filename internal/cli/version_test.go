@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/usecases"
@@ -26,12 +28,9 @@ func commitsReturning(commits ...version.Commit) usecases.CommitSource {
 
 func TestVersionLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(), &out, false, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
-	if !strings.Contains(logs.String(), "planned version changes") || !strings.Contains(logs.String(), "entries=") {
-		t.Errorf("missing the version summary log\n%s", logs.String())
-	}
+	require.NoError(t, cli.RunVersion(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(), &out, false, false, nil))
+	assert.Contains(t, logs.String(), "planned version changes", "missing the version summary log")
+	assert.Contains(t, logs.String(), "entries=", "summary should carry the entry count")
 }
 
 func TestVersionWriteBumpsNodePackageJSON(t *testing.T) {
@@ -43,17 +42,11 @@ func TestVersionWriteBumpsNodePackageJSON(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, false, writeConfig); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, releaseNodeWorkspace(), "main", commitsReturning(commits...), &out, false, false, writeConfig))
 
 	got, ok := writes["web/package.json"]
-	if !ok {
-		t.Fatalf("web/package.json was not written; writes=%v", writes)
-	}
-	if !strings.Contains(got, `"version": "1.1.0"`) {
-		t.Errorf("package.json version not bumped to 1.1.0:\n%s", got)
-	}
+	require.Truef(t, ok, "web/package.json was not written; writes=%v", writes)
+	assert.Contains(t, got, `"version": "1.1.0"`, "package.json version should be bumped to 1.1.0")
 }
 
 func TestVersionWriteBumpsPythonPyproject(t *testing.T) {
@@ -65,17 +58,11 @@ func TestVersionWriteBumpsPythonPyproject(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, false, writeConfig); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, releasePythonWorkspace(), "main", commitsReturning(commits...), &out, false, false, writeConfig))
 
 	got, ok := writes["svc/pyproject.toml"]
-	if !ok {
-		t.Fatalf("svc/pyproject.toml was not written; writes=%v", writes)
-	}
-	if !strings.Contains(got, `version = "1.1.0"`) {
-		t.Errorf("pyproject.toml version not bumped to 1.1.0:\n%s", got)
-	}
+	require.Truef(t, ok, "svc/pyproject.toml was not written; writes=%v", writes)
+	assert.Contains(t, got, `version = "1.1.0"`, "pyproject.toml version should be bumped to 1.1.0")
 }
 
 func versionWorkspace() fstest.MapFS {
@@ -99,39 +86,27 @@ func TestVersionDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
-	if strings.Contains(out.String(), "@org/web") {
-		t.Errorf("unconfigured project @org/web should not be planned by default\n%s", out.String())
-	}
+	require.NoError(t, cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil))
+	assert.NotContains(t, out.String(), "@org/web", "unconfigured project @org/web should not be planned by default")
 }
 
 func TestVersionAllIncludesUnconfiguredProjects(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"web/index.js"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, true, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
-	if !strings.Contains(out.String(), "@org/web") {
-		t.Errorf("--all should plan the unconfigured project @org/web\n%s", out.String())
-	}
+	require.NoError(t, cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, true, nil))
+	assert.Contains(t, out.String(), "@org/web", "--all should plan the unconfigured project @org/web")
 }
 
 func TestVersionCommandPrintsPlan(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil))
 
 	text := out.String()
 	for _, want := range []string{"example.com/api", "1.0.0", "1.1.0", "minor"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("plan output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "plan output missing %q", want)
 	}
 }
 
@@ -145,15 +120,11 @@ func TestVersionCommandHonorsBreakingChangeFooter(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, nil))
 
 	text := out.String()
 	for _, want := range []string{"2.0.0", "major"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("a breaking footer should bump major; output missing %q\n%s", want, text)
-		}
+		assert.Containsf(t, text, want, "a breaking footer should bump major; output missing %q", want)
 	}
 }
 
@@ -161,9 +132,7 @@ func TestVersionCommandJSON(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, true, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, true, false, nil))
 
 	var got []struct {
 		Name    string `json:"name"`
@@ -171,16 +140,13 @@ func TestVersionCommandJSON(t *testing.T) {
 		Current string `json:"current"`
 		Next    string `json:"next"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
-	}
-	if len(got) != 1 {
-		t.Fatalf("got %d entries, want 1", len(got))
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
+	require.Len(t, got, 1)
 	e := got[0]
-	if e.Name != "example.com/api" || e.Bump != "minor" || e.Current != "1.0.0" || e.Next != "1.1.0" {
-		t.Errorf("entry = %+v, want api minor 1.0.0->1.1.0", e)
-	}
+	assert.Equal(t, "example.com/api", e.Name)
+	assert.Equal(t, "minor", e.Bump)
+	assert.Equal(t, "1.0.0", e.Current)
+	assert.Equal(t, "1.1.0", e.Next)
 }
 
 // captureWrites returns a writeConfig that records each written file's content
@@ -198,17 +164,11 @@ func TestVersionWriteRewritesReleasedProject(t *testing.T) {
 	writes := map[string]string{}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(writes)); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(writes)))
 
 	got, ok := writes["api/utilitas.yaml"]
-	if !ok {
-		t.Fatalf("api/utilitas.yaml was not written; writes=%v", writes)
-	}
-	if !strings.Contains(got, "version: 1.1.0") {
-		t.Errorf("written utilitas.yaml missing the bumped version:\n%s", got)
-	}
+	require.Truef(t, ok, "api/utilitas.yaml was not written; writes=%v", writes)
+	assert.Contains(t, got, "version: 1.1.0", "written utilitas.yaml should have the bumped version")
 }
 
 func TestVersionWithoutWriteLeavesFilesUnchanged(t *testing.T) {
@@ -218,17 +178,11 @@ func TestVersionWithoutWriteLeavesFilesUnchanged(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, os.DirFS(dir), "main", commitsReturning(commits...), &out, false, false, nil); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, os.DirFS(dir), "main", commitsReturning(commits...), &out, false, false, nil))
 
 	got, ok := readWorkspaceFile(t, dir, "api/utilitas.yaml")
-	if !ok {
-		t.Fatal("api/utilitas.yaml should still exist")
-	}
-	if got != "version: 1.0.0\n" {
-		t.Errorf("a preview run must not modify utilitas.yaml:\n%s", got)
-	}
+	require.True(t, ok, "api/utilitas.yaml should still exist")
+	assert.Equal(t, "version: 1.0.0\n", got, "a preview run must not modify utilitas.yaml")
 }
 
 func TestVersionWriteWithoutReleasesWritesNothing(t *testing.T) {
@@ -238,13 +192,9 @@ func TestVersionWriteWithoutReleasesWritesNothing(t *testing.T) {
 	writes := map[string]string{}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(writes)); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(writes)))
 
-	if len(writes) != 0 {
-		t.Errorf("no release means no write, got %v", writes)
-	}
+	assert.Empty(t, writes, "no release means no write")
 }
 
 func TestVersionWriteAllSkipsUnconfiguredProject(t *testing.T) {
@@ -254,25 +204,17 @@ func TestVersionWriteAllSkipsUnconfiguredProject(t *testing.T) {
 	writes := map[string]string{}
 
 	var out bytes.Buffer
-	if err := cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, true, captureWrites(writes)); err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(nil, versionMixedWorkspace(), "main", commitsReturning(commits...), &out, false, true, captureWrites(writes)))
 
-	if _, ok := writes["web/utilitas.yaml"]; ok {
-		t.Errorf("--write must not create a utilitas.yaml for the unconfigured web; writes=%v", writes)
-	}
+	assert.NotContains(t, writes, "web/utilitas.yaml", "--write must not create a utilitas.yaml for the unconfigured web")
 }
 
 func TestVersionWriteLogsSummary(t *testing.T) {
 	commits := []version.Commit{{Subject: "feat: new thing", Files: []string{"api/main.go"}}}
 
 	var logs, out bytes.Buffer
-	err := cli.RunVersion(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(map[string]string{}))
-	if err != nil {
-		t.Fatalf("RunVersion: %v", err)
-	}
+	require.NoError(t, cli.RunVersion(infoLogger(&logs), versionWorkspace(), "main", commitsReturning(commits...), &out, false, false, captureWrites(map[string]string{})))
 
-	if !strings.Contains(logs.String(), "wrote versions") || !strings.Contains(logs.String(), "files=1") {
-		t.Errorf("missing the write summary log\n%s", logs.String())
-	}
+	assert.Contains(t, logs.String(), "wrote versions", "missing the write summary log")
+	assert.Contains(t, logs.String(), "files=1", "summary should count the written files")
 }

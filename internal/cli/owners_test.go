@@ -3,21 +3,20 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
 func TestOwnersLogsSummary(t *testing.T) {
 	var logs, out bytes.Buffer
-	if err := cli.RunOwners(infoLogger(&logs), ownersWorkspace(), "services/api/main.go", &out, false); err != nil {
-		t.Fatalf("RunOwners: %v", err)
-	}
-	if !strings.Contains(logs.String(), "resolved owners") || !strings.Contains(logs.String(), "owners=") {
-		t.Errorf("missing the owners summary log\n%s", logs.String())
-	}
+	require.NoError(t, cli.RunOwners(infoLogger(&logs), ownersWorkspace(), "services/api/main.go", &out, false))
+	assert.Contains(t, logs.String(), "resolved owners", "missing the owners summary log")
+	assert.Contains(t, logs.String(), "owners=", "owners summary should carry the owners field")
 }
 
 func ownersWorkspace() fstest.MapFS {
@@ -28,13 +27,9 @@ func ownersWorkspace() fstest.MapFS {
 
 func TestOwnersTextPrintsResolvedOwners(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunOwners(nil, ownersWorkspace(), "services/api/main.go", &out, false); err != nil {
-		t.Fatalf("RunOwners: %v", err)
-	}
+	require.NoError(t, cli.RunOwners(nil, ownersWorkspace(), "services/api/main.go", &out, false))
 
-	if !strings.Contains(out.String(), "@org/go-team") {
-		t.Errorf("output should name the go-team owner\n%s", out.String())
-	}
+	assert.Contains(t, out.String(), "@org/go-team", "output should name the go-team owner")
 }
 
 func TestOwnersResolvesFromGithubFallback(t *testing.T) {
@@ -43,13 +38,9 @@ func TestOwnersResolvesFromGithubFallback(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunOwners(nil, fsys, "services/api/main.go", &out, false); err != nil {
-		t.Fatalf("RunOwners: %v", err)
-	}
+	require.NoError(t, cli.RunOwners(nil, fsys, "services/api/main.go", &out, false))
 
-	if !strings.Contains(out.String(), "@org/go-team") {
-		t.Errorf("owners should resolve from .github/CODEOWNERS when no root file exists\n%s", out.String())
-	}
+	assert.Contains(t, out.String(), "@org/go-team", "owners should resolve from .github/CODEOWNERS when no root file exists")
 }
 
 func TestOwnersRootTakesPrecedenceOverGithub(t *testing.T) {
@@ -59,29 +50,21 @@ func TestOwnersRootTakesPrecedenceOverGithub(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunOwners(nil, fsys, "README.md", &out, false); err != nil {
-		t.Fatalf("RunOwners: %v", err)
-	}
+	require.NoError(t, cli.RunOwners(nil, fsys, "README.md", &out, false))
 
-	if !strings.Contains(out.String(), "@org/root-team") || strings.Contains(out.String(), "@org/github-team") {
-		t.Errorf("root CODEOWNERS should win over .github/CODEOWNERS when both exist\n%s", out.String())
-	}
+	assert.Contains(t, out.String(), "@org/root-team", "root CODEOWNERS should win when both exist")
+	assert.NotContains(t, out.String(), "@org/github-team", ".github/CODEOWNERS should not be used when a root file exists")
 }
 
 func TestOwnersJSONEmitsOwners(t *testing.T) {
 	var out bytes.Buffer
-	if err := cli.RunOwners(nil, ownersWorkspace(), "README.md", &out, true); err != nil {
-		t.Fatalf("RunOwners: %v", err)
-	}
+	require.NoError(t, cli.RunOwners(nil, ownersWorkspace(), "README.md", &out, true))
 
 	var got struct {
 		Path   string   `json:"path"`
 		Owners []string `json:"owners"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
-	}
-	if got.Path != "README.md" || len(got.Owners) != 1 || got.Owners[0] != "@org/default" {
-		t.Errorf("got %+v, want README.md owned by @org/default", got)
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
+	assert.Equal(t, "README.md", got.Path)
+	assert.Equal(t, []string{"@org/default"}, got.Owners, "README.md should be owned by @org/default")
 }

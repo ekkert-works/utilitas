@@ -3,6 +3,8 @@ package cli_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
@@ -21,8 +23,6 @@ func TestNewRootCommandRegistersEveryCommand(t *testing.T) {
 	}
 
 	for _, name := range want {
-		if !registered[name] {
-			t.Errorf("NewRootCommand() is missing the %q subcommand", name)
-		}
+		assert.Truef(t, registered[name], "NewRootCommand() is missing the %q subcommand", name)
 	}
 }
