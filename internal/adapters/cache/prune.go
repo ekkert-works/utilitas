@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -16,20 +17,29 @@ type entry struct {
 }
 
 // Prune enforces the cache limits and returns the number of entries removed and
-// the bytes they freed. Entries older than ttl are removed. A zero ttl disables
-// expiry. now is the reference time for entry ages.
+// the bytes they freed. Entries older than ttl are removed first; then, while the
+// total size still exceeds maxSize, the least-recently-used entries are removed. A
+// zero ttl disables expiry and a zero maxSize disables size eviction. now is the
+// reference time for entry ages.
 func (s *Store) Prune(maxSize int64, ttl time.Duration, now time.Time) (int, int64, error) {
 	entries, err := s.listEntries()
 	if err != nil {
 		return 0, 0, err
 	}
 
-	var removed int
-	var freed int64
+	var toRemove, kept []entry
 	for _, e := range entries {
-		if !expired(e, ttl, now) {
+		if expired(e, ttl, now) {
+			toRemove = append(toRemove, e)
 			continue
 		}
+		kept = append(kept, e)
+	}
+	toRemove = append(toRemove, overCapacity(kept, maxSize)...)
+
+	var removed int
+	var freed int64
+	for _, e := range toRemove {
 		if err := s.remove(e.key); err != nil {
 			return removed, freed, err
 		}
@@ -37,6 +47,40 @@ func (s *Store) Prune(maxSize int64, ttl time.Duration, now time.Time) (int, int
 		freed += e.size
 	}
 	return removed, freed, nil
+}
+
+// overCapacity returns the least-recently-used entries to remove so the remainder
+// fits within maxSize. A zero maxSize disables size eviction.
+func overCapacity(entries []entry, maxSize int64) []entry {
+	if maxSize <= 0 {
+		return nil
+	}
+	total := totalSize(entries)
+	if total <= maxSize {
+		return nil
+	}
+
+	byAge := slices.Clone(entries)
+	slices.SortFunc(byAge, func(a, b entry) int { return a.mtime.Compare(b.mtime) })
+
+	var toRemove []entry
+	for _, e := range byAge {
+		if total <= maxSize {
+			break
+		}
+		toRemove = append(toRemove, e)
+		total -= e.size
+	}
+	return toRemove
+}
+
+// totalSize sums the on-disk sizes of the entries.
+func totalSize(entries []entry) int64 {
+	var total int64
+	for _, e := range entries {
+		total += e.size
+	}
+	return total
 }
 
 // expired reports whether an entry's age exceeds the ttl. A zero ttl never expires.
