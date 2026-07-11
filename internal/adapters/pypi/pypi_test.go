@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -29,17 +32,13 @@ func fakeTools(t *testing.T, code int) {
 
 func writeExecutable(t *testing.T, path, content string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o755))
 }
 
 func readRan(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("expected the tool to run in the project directory: %v", err)
-	}
+	require.NoError(t, err, "expected the tool to run in the project directory")
 	return strings.TrimSpace(string(data))
 }
 
@@ -48,24 +47,19 @@ func TestPublishBuildsAndUploadsInProjectDir(t *testing.T) {
 	root := t.TempDir()
 	proj := project.Project{Name: "svc", Root: root}
 
-	if err := (pypi.Publisher{}).Publish(proj, "1.2.3"); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
+	require.NoError(t, (pypi.Publisher{}).Publish(proj, "1.2.3"))
 
-	if ran := readRan(t, filepath.Join(root, "python-ran")); !strings.Contains(ran, "build") {
-		t.Errorf("python args = %q, want a build invocation", ran)
-	}
-	ran := readRan(t, filepath.Join(root, "twine-ran"))
-	if !strings.Contains(ran, "upload") || !strings.Contains(ran, "pkg.whl") {
-		t.Errorf("twine args = %q, want an upload of the built artifact", ran)
-	}
+	pythonRan := readRan(t, filepath.Join(root, "python-ran"))
+	assert.Contains(t, pythonRan, "build", "python args should be a build invocation")
+
+	twineRan := readRan(t, filepath.Join(root, "twine-ran"))
+	assert.Contains(t, twineRan, "upload", "twine args should be an upload")
+	assert.Contains(t, twineRan, "pkg.whl", "twine should upload the built artifact")
 }
 
 func TestPublishErrorsWhenAToolExitsNonZero(t *testing.T) {
 	fakeTools(t, 1)
 	proj := project.Project{Name: "svc", Root: t.TempDir()}
 
-	if err := (pypi.Publisher{}).Publish(proj, "1.2.3"); err == nil {
-		t.Fatal("expected an error when a build or upload step exits non-zero")
-	}
+	require.Error(t, (pypi.Publisher{}).Publish(proj, "1.2.3"), "a non-zero build or upload step should error")
 }
