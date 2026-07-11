@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/adapters/npm"
 	"github.com/ekkert/utilitas/internal/project"
 )
@@ -18,9 +21,7 @@ func fakeNpm(t *testing.T, code int) {
 	t.Helper()
 	binDir := t.TempDir()
 	script := "#!/bin/sh\necho \"$@\" > npm-ran\nexit " + strconv.Itoa(code) + "\n"
-	if err := os.WriteFile(filepath.Join(binDir, "npm"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "npm"), []byte(script), 0o755))
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
@@ -29,24 +30,16 @@ func TestPublishRunsNpmPublishInProjectDir(t *testing.T) {
 	root := t.TempDir()
 	proj := project.Project{Name: "@org/web", Root: root}
 
-	if err := (npm.Publisher{}).Publish(proj, "1.2.3"); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
+	require.NoError(t, (npm.Publisher{}).Publish(proj, "1.2.3"))
 
 	ran, err := os.ReadFile(filepath.Join(root, "npm-ran"))
-	if err != nil {
-		t.Fatalf("npm was not run in the project directory: %v", err)
-	}
-	if strings.TrimSpace(string(ran)) != "publish" {
-		t.Errorf("npm args = %q, want \"publish\"", strings.TrimSpace(string(ran)))
-	}
+	require.NoError(t, err, "npm was not run in the project directory")
+	assert.Equal(t, "publish", strings.TrimSpace(string(ran)), "npm args")
 }
 
 func TestPublishErrorsWhenNpmExitsNonZero(t *testing.T) {
 	fakeNpm(t, 1)
 	proj := project.Project{Name: "@org/web", Root: t.TempDir()}
 
-	if err := (npm.Publisher{}).Publish(proj, "1.2.3"); err == nil {
-		t.Fatal("expected an error when npm publish exits non-zero")
-	}
+	require.Error(t, (npm.Publisher{}).Publish(proj, "1.2.3"), "npm publish exiting non-zero should error")
 }
