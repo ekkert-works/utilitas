@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/adapters/git"
 )
 
@@ -14,18 +17,12 @@ func TestCreateTagAnnotatesHead(t *testing.T) {
 	writeFile(t, dir, "a.txt", "1")
 	gitCommit(t, dir, "init")
 
-	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err != nil {
-		t.Fatalf("CreateTag: %v", err)
-	}
+	require.NoError(t, git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"))
 
 	// An annotated tag creates a tag object; a lightweight one points straight at
 	// the commit. for-each-ref sidesteps the "@" in the ref name.
-	if typ := gitOut(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/api@1.1.0"); typ != "tag" {
-		t.Errorf("tag object type = %q, want tag (annotated)", typ)
-	}
-	if msg := gitOut(t, dir, "for-each-ref", "--format=%(contents:subject)", "refs/tags/api@1.1.0"); msg != "Release api 1.1.0" {
-		t.Errorf("tag message = %q, want %q", msg, "Release api 1.1.0")
-	}
+	assert.Equal(t, "tag", gitOut(t, dir, "for-each-ref", "--format=%(objecttype)", "refs/tags/api@1.1.0"), "tag should be annotated")
+	assert.Equal(t, "Release api 1.1.0", gitOut(t, dir, "for-each-ref", "--format=%(contents:subject)", "refs/tags/api@1.1.0"), "tag message")
 }
 
 func TestCreateTagFailsWhenTagExists(t *testing.T) {
@@ -34,12 +31,8 @@ func TestCreateTagFailsWhenTagExists(t *testing.T) {
 	writeFile(t, dir, "a.txt", "1")
 	gitCommit(t, dir, "init")
 
-	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err != nil {
-		t.Fatalf("first CreateTag: %v", err)
-	}
-	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err == nil {
-		t.Fatal("second CreateTag on an existing tag returned nil, want an error")
-	}
+	require.NoError(t, git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"), "first CreateTag")
+	require.Error(t, git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"), "second CreateTag on an existing tag should error")
 }
 
 func TestTagExistsReportsPresence(t *testing.T) {
@@ -49,24 +42,14 @@ func TestTagExistsReportsPresence(t *testing.T) {
 	gitCommit(t, dir, "init")
 
 	exists, err := git.TagExists(dir, "api@1.1.0")
-	if err != nil {
-		t.Fatalf("TagExists before create: %v", err)
-	}
-	if exists {
-		t.Fatal("TagExists = true before the tag is created, want false")
-	}
+	require.NoError(t, err, "TagExists before create")
+	require.False(t, exists, "TagExists should be false before the tag is created")
 
-	if err := git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"); err != nil {
-		t.Fatalf("CreateTag: %v", err)
-	}
+	require.NoError(t, git.CreateTag(dir, "api@1.1.0", "Release api 1.1.0"))
 
 	exists, err = git.TagExists(dir, "api@1.1.0")
-	if err != nil {
-		t.Fatalf("TagExists after create: %v", err)
-	}
-	if !exists {
-		t.Fatal("TagExists = false after the tag is created, want true")
-	}
+	require.NoError(t, err, "TagExists after create")
+	require.True(t, exists, "TagExists should be true after the tag is created")
 }
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -74,8 +57,6 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	require.NoErrorf(t, err, "git %v\n%s", args, out)
 	return strings.TrimSpace(string(out))
 }

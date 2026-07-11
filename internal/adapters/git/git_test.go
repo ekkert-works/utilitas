@@ -4,8 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 )
@@ -23,15 +25,11 @@ func TestChangedFilesBetweenBaseAndWorkingTree(t *testing.T) {
 	writeFile(t, dir, "b.txt", "2") // uncommitted working-tree change
 
 	files, err := git.ChangedFiles(dir, "main", "")
-	if err != nil {
-		t.Fatalf("ChangedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
 	// a.txt changed in a branch commit, b.txt in the working tree; both since main.
 	for _, want := range []string{"a.txt", "b.txt"} {
-		if !slices.Contains(files, want) {
-			t.Errorf("ChangedFiles = %v, want it to contain %q", files, want)
-		}
+		assert.Containsf(t, files, want, "should contain %q", want)
 	}
 }
 
@@ -52,16 +50,10 @@ func TestChangedFilesComparesAgainstMergeBaseNotBaseTip(t *testing.T) {
 	gitRun(t, dir, "checkout", "feature")
 
 	files, err := git.ChangedFiles(dir, "main", "")
-	if err != nil {
-		t.Fatalf("ChangedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !slices.Contains(files, "feature.txt") {
-		t.Errorf("ChangedFiles = %v, want it to contain feature.txt", files)
-	}
-	if slices.Contains(files, "onmain.txt") {
-		t.Errorf("ChangedFiles = %v, must not contain the base's divergent commit onmain.txt", files)
-	}
+	assert.Contains(t, files, "feature.txt", "should contain the feature-branch change")
+	assert.NotContains(t, files, "onmain.txt", "must not contain the base's divergent commit")
 }
 
 func TestChangedFilesBetweenTwoCommits(t *testing.T) {
@@ -79,13 +71,9 @@ func TestChangedFilesBetweenTwoCommits(t *testing.T) {
 	gitRun(t, dir, "checkout", "main")
 
 	files, err := git.ChangedFiles(dir, "main", "feature")
-	if err != nil {
-		t.Fatalf("ChangedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !slices.Contains(files, "feature.txt") {
-		t.Errorf("ChangedFiles = %v, want it to contain feature.txt", files)
-	}
+	assert.Contains(t, files, "feature.txt", "the head argument should drive the diff")
 }
 
 func TestChangedFilesBetweenTwoCommitsIgnoresWorkingTree(t *testing.T) {
@@ -101,22 +89,17 @@ func TestChangedFilesBetweenTwoCommitsIgnoresWorkingTree(t *testing.T) {
 	writeFile(t, dir, "seed.txt", "2") // uncommitted working-tree modification
 
 	files, err := git.ChangedFiles(dir, "main", "feature")
-	if err != nil {
-		t.Fatalf("ChangedFiles: %v", err)
-	}
+	require.NoError(t, err)
 
-	if slices.Contains(files, "seed.txt") {
-		t.Errorf("ChangedFiles = %v, must exclude the working-tree-only change to seed.txt", files)
-	}
+	assert.NotContains(t, files, "seed.txt", "must exclude the working-tree-only change")
 }
 
 func gitRun(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
+	out, err := cmd.CombinedOutput()
+	require.NoErrorf(t, err, "git %v\n%s", args, out)
 }
 
 func gitInit(t *testing.T, dir string) {
@@ -135,7 +118,5 @@ func gitCommit(t *testing.T, dir, message string) {
 
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
 }
