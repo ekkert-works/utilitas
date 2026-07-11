@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/project"
@@ -27,13 +29,10 @@ func TestRunCachePruneReportsWhatWasPruned(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	if err := cli.RunCachePrune(nil, fsys, pruner, &out); err != nil {
-		t.Fatalf("RunCachePrune: %v", err)
-	}
+	require.NoError(t, cli.RunCachePrune(nil, fsys, pruner, &out))
 
-	if !strings.Contains(out.String(), "3") || !strings.Contains(out.String(), "4096") {
-		t.Errorf("output = %q, want it to report 3 entries removed and 4096 bytes freed", out.String())
-	}
+	assert.Contains(t, out.String(), "3", "output should report 3 entries removed")
+	assert.Contains(t, out.String(), "4096", "output should report 4096 bytes freed")
 }
 
 func TestStartCacheCleanupPrunesWithConfiguredLimits(t *testing.T) {
@@ -53,11 +52,10 @@ func TestStartCacheCleanupPrunesWithConfiguredLimits(t *testing.T) {
 
 	select {
 	case got := <-pruned:
-		if got.MaxSize != 2<<10 || got.TTL != 48*time.Hour {
-			t.Errorf("pruner limits = %+v, want max_size 2KiB and ttl 48h", got)
-		}
+		assert.Equal(t, int64(2<<10), got.MaxSize, "pruner should receive max_size 2KiB")
+		assert.Equal(t, 48*time.Hour, got.TTL, "pruner should receive ttl 48h")
 	default:
-		t.Error("join returned before the pruner ran; cleanup was not joined")
+		require.Fail(t, "join returned before the pruner ran; cleanup was not joined")
 	}
 }
 
@@ -78,9 +76,7 @@ func TestStartCacheCleanupSwallowsPruneErrors(t *testing.T) {
 	join := cli.StartCacheCleanup(logger, fsys, pruner)
 	join()
 
-	if !strings.Contains(logs.String(), "disk gone") {
-		t.Errorf("logs = %q, want the prune error logged", logs.String())
-	}
+	assert.Contains(t, logs.String(), "disk gone", "logs should carry the prune error")
 }
 
 func TestCachePruneCommandPrunesTheCache(t *testing.T) {
@@ -92,26 +88,16 @@ func TestCachePruneCommandPrunesTheCache(t *testing.T) {
 	stalePath := filepath.Join(dir, ".utilitas", "cache", "stale.json")
 	freshPath := filepath.Join(dir, ".utilitas", "cache", "fresh.json")
 	old := time.Now().Add(-1000 * time.Hour)
-	if err := os.Chtimes(stalePath, old, old); err != nil {
-		t.Fatalf("Chtimes: %v", err)
-	}
+	require.NoError(t, os.Chtimes(stalePath, old, old))
 
 	cmd := cli.NewRootCommand()
 	var stdout, stderr bytes.Buffer
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"cache", "prune", "--root", dir})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("cache prune: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "cache prune\nstderr:\n%s", stderr.String())
 
-	if _, err := os.Stat(stalePath); !os.IsNotExist(err) {
-		t.Errorf("stale entry still present after prune (stat err = %v)", err)
-	}
-	if _, err := os.Stat(freshPath); err != nil {
-		t.Errorf("fresh entry was removed by prune: %v", err)
-	}
-	if !strings.Contains(stdout.String(), "1") {
-		t.Errorf("output = %q, want it to report 1 entry pruned", stdout.String())
-	}
+	assert.NoFileExists(t, stalePath, "stale entry should be pruned")
+	assert.FileExists(t, freshPath, "fresh entry should survive prune")
+	assert.Contains(t, stdout.String(), "1", "output should report 1 entry pruned")
 }

@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
@@ -28,12 +31,9 @@ func TestChangelogCommandUsesEachProjectsOwnBaseline(t *testing.T) {
 	runChangelogCommand(t, dir)
 
 	alpha := readRepoFile(t, dir, "alpha/CHANGELOG.md")
-	if !contains(alpha, "## 1.1.0") || !contains(alpha, "alpha feature") {
-		t.Errorf("alpha/CHANGELOG.md =\n%q\nwant a 1.1.0 section listing the feat", alpha)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "beta", "CHANGELOG.md")); !os.IsNotExist(err) {
-		t.Errorf("beta/CHANGELOG.md should not exist; beta was not released")
-	}
+	assert.Contains(t, alpha, "## 1.1.0", "alpha/CHANGELOG.md should have a 1.1.0 section")
+	assert.Contains(t, alpha, "alpha feature", "alpha/CHANGELOG.md should list the feat")
+	assert.NoFileExists(t, filepath.Join(dir, "beta", "CHANGELOG.md"), "beta/CHANGELOG.md should not exist; beta was not released")
 }
 
 func runChangelogCommand(t *testing.T, dir string) {
@@ -43,20 +43,12 @@ func runChangelogCommand(t *testing.T, dir string) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"changelog", "--root", dir})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("changelog command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "changelog command\nstderr:\n%s", stderr.String())
 }
 
 func readRepoFile(t *testing.T, dir, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
-	if err != nil {
-		t.Fatalf("read %s: %v", name, err)
-	}
+	require.NoErrorf(t, err, "read %s", name)
 	return string(data)
-}
-
-func contains(haystack, needle string) bool {
-	return bytes.Contains([]byte(haystack), []byte(needle))
 }

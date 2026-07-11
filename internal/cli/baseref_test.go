@@ -1,27 +1,25 @@
 package cli
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func constDetect(value string) func() string {
 	return func() string { return value }
 }
 
 func TestBaseRefUsesExplicitBaseOverDetected(t *testing.T) {
-	if got := baseRef("develop", constDetect("master")); got != "develop" {
-		t.Errorf("baseRef with explicit --base = %q, want develop", got)
-	}
+	assert.Equal(t, "develop", baseRef("develop", constDetect("master")), "explicit --base should win")
 }
 
 func TestBaseRefFallsBackToDetectedBranch(t *testing.T) {
-	if got := baseRef("", constDetect("master")); got != "master" {
-		t.Errorf("baseRef without --base = %q, want the detected master", got)
-	}
+	assert.Equal(t, "master", baseRef("", constDetect("master")), "without --base should use the detected branch")
 }
 
 func TestBaseRefDefaultsToMainWhenNothingDetected(t *testing.T) {
-	if got := baseRef("", constDetect("")); got != "main" {
-		t.Errorf("baseRef with nothing detected = %q, want main", got)
-	}
+	assert.Equal(t, "main", baseRef("", constDetect("")), "with nothing detected should default to main")
 }
 
 func TestBaseRefDoesNotDetectWhenBaseIsExplicit(t *testing.T) {
@@ -31,9 +29,7 @@ func TestBaseRefDoesNotDetectWhenBaseIsExplicit(t *testing.T) {
 		return "master"
 	}
 	baseRef("develop", detect)
-	if calls != 0 {
-		t.Errorf("detect called %d times, want 0 when --base is explicit", calls)
-	}
+	assert.Zero(t, calls, "detect should not be called when --base is explicit")
 }
 
 func TestBaseRefDetectsOnlyWhenNoBaseGiven(t *testing.T) {
@@ -42,10 +38,6 @@ func TestBaseRefDetectsOnlyWhenNoBaseGiven(t *testing.T) {
 		calls++
 		return "master"
 	}
-	if got := baseRef("", detect); got != "master" {
-		t.Errorf("baseRef = %q, want master", got)
-	}
-	if calls != 1 {
-		t.Errorf("detect called %d times, want exactly 1", calls)
-	}
+	assert.Equal(t, "master", baseRef("", detect))
+	assert.Equal(t, 1, calls, "detect should be called exactly once")
 }

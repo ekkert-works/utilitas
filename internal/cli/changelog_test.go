@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -23,29 +26,18 @@ func TestChangelogCommandWritesPerProjectFiles(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
-		t.Fatalf("RunChangelog: %v", err)
-	}
+	require.NoError(t, cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false))
 
 	got, ok := readWorkspaceFile(t, dir, "api/CHANGELOG.md")
-	if !ok {
-		t.Fatal("api/CHANGELOG.md should exist")
-	}
-	if !strings.Contains(got, "## 1.1.0") || !strings.Contains(got, "- add health endpoint") {
-		t.Errorf("api changelog missing the new release:\n%s", got)
-	}
-	if !strings.Contains(got, "## 1.0.0") {
-		t.Errorf("api changelog dropped the existing release:\n%s", got)
-	}
-	if strings.Index(got, "## 1.1.0") > strings.Index(got, "## 1.0.0") {
-		t.Errorf("new release should sit above the old one:\n%s", got)
-	}
-	if strings.Count(got, "# Changelog") != 1 {
-		t.Errorf("changelog should keep a single title:\n%s", got)
-	}
-	if _, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md"); ok {
-		t.Error("web is unreleased and must not get a changelog")
-	}
+	require.True(t, ok, "api/CHANGELOG.md should exist")
+	assert.Contains(t, got, "## 1.1.0", "api changelog should list the new release")
+	assert.Contains(t, got, "- add health endpoint", "api changelog should list the new change")
+	assert.Contains(t, got, "## 1.0.0", "api changelog should keep the existing release")
+	assert.Less(t, strings.Index(got, "## 1.1.0"), strings.Index(got, "## 1.0.0"), "new release should sit above the old one")
+	assert.Equal(t, 1, strings.Count(got, "# Changelog"), "changelog should keep a single title")
+
+	_, webOK := readWorkspaceFile(t, dir, "web/CHANGELOG.md")
+	assert.False(t, webOK, "web is unreleased and must not get a changelog")
 }
 
 func TestChangelogDefaultsToConfiguredProjectsOnly(t *testing.T) {
@@ -59,13 +51,10 @@ func TestChangelogDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
-		t.Fatalf("RunChangelog: %v", err)
-	}
+	require.NoError(t, cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false))
 
-	if _, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md"); ok {
-		t.Error("unconfigured project web should not get a changelog by default")
-	}
+	_, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md")
+	assert.False(t, ok, "unconfigured project web should not get a changelog by default")
 }
 
 func TestChangelogAllIncludesUnconfiguredProjects(t *testing.T) {
@@ -79,13 +68,10 @@ func TestChangelogAllIncludesUnconfiguredProjects(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, true); err != nil {
-		t.Fatalf("RunChangelog: %v", err)
-	}
+	require.NoError(t, cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, true))
 
-	if _, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md"); !ok {
-		t.Error("--all should write a changelog for the released unconfigured project web")
-	}
+	_, ok := readWorkspaceFile(t, dir, "web/CHANGELOG.md")
+	assert.True(t, ok, "--all should write a changelog for the released unconfigured project web")
 }
 
 func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
@@ -99,14 +85,9 @@ func TestChangelogCommandWritesNothingWithoutReleases(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false); err != nil {
-		t.Fatalf("RunChangelog: %v", err)
-	}
+	require.NoError(t, cli.RunChangelog(nil, dir, "main", commitsReturning(commits...), &out, false))
 
-	if _, ok := readWorkspaceFile(t, dir, "api/CHANGELOG.md"); ok {
-		t.Error("no release means no changelog file")
-	}
-	if out.Len() != 0 {
-		t.Errorf("expected no output, got %q", out.String())
-	}
+	_, ok := readWorkspaceFile(t, dir, "api/CHANGELOG.md")
+	assert.False(t, ok, "no release means no changelog file")
+	assert.Empty(t, out.String(), "expected no output")
 }

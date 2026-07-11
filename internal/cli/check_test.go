@@ -3,10 +3,12 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/project"
@@ -28,17 +30,11 @@ func TestRunCheckListsEveryCycleAndFails(t *testing.T) {
 	var out bytes.Buffer
 
 	err := cli.RunCheck(nil, fsys, &out, false)
-	if err == nil {
-		t.Fatal("RunCheck() = nil error, want a non-nil error for dependency cycles")
-	}
+	require.Error(t, err, "dependency cycles should error")
 	for _, name := range []string{"example.com/a", "example.com/b", "example.com/x", "example.com/y"} {
-		if !strings.Contains(out.String(), name) {
-			t.Errorf("RunCheck output = %q, want it to name cycle member %s", out.String(), name)
-		}
+		assert.Containsf(t, out.String(), name, "output should name cycle member %s", name)
 	}
-	if !strings.Contains(out.String(), "cycle") {
-		t.Errorf("RunCheck output = %q, want it to mention the cycles", out.String())
-	}
+	assert.Contains(t, out.String(), "cycle", "output should mention the cycles")
 }
 
 func TestRunCheckReportsCyclesAndViolationsTogether(t *testing.T) {
@@ -56,15 +52,9 @@ func TestRunCheckReportsCyclesAndViolationsTogether(t *testing.T) {
 	var out bytes.Buffer
 
 	err := cli.RunCheck(nil, fsys, &out, false)
-	if err == nil {
-		t.Fatal("RunCheck() = nil error, want a non-nil error for cycles and violations")
-	}
-	if !strings.Contains(out.String(), "dependency cycle") {
-		t.Errorf("RunCheck output = %q, want it to report the cycle", out.String())
-	}
-	if !strings.Contains(out.String(), "constraint violation") {
-		t.Errorf("RunCheck output = %q, want it to report the constraint violation", out.String())
-	}
+	require.Error(t, err, "cycles and violations should error")
+	assert.Contains(t, out.String(), "dependency cycle", "output should report the cycle")
+	assert.Contains(t, out.String(), "constraint violation", "output should report the constraint violation")
 }
 
 func TestRunCheckRejectsUnknownKeyInRootConfig(t *testing.T) {
@@ -76,16 +66,10 @@ func TestRunCheckRejectsUnknownKeyInRootConfig(t *testing.T) {
 	var out bytes.Buffer
 
 	err := cli.RunCheck(nil, fsys, &out, false)
-	if err == nil {
-		t.Fatal("RunCheck() = nil error, want a ConfigError for the unknown root key")
-	}
+	require.Error(t, err, "an unknown root key should be a ConfigError")
 	var configErr *project.ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("RunCheck() error = %v, want a *project.ConfigError", err)
-	}
-	if configErr.Path != "utilitas.yaml" {
-		t.Errorf("ConfigError.Path = %q, want utilitas.yaml", configErr.Path)
-	}
+	require.ErrorAs(t, err, &configErr)
+	assert.Equal(t, "utilitas.yaml", configErr.Path)
 }
 
 func TestRunCheckJSONEmitsCyclesAndViolations(t *testing.T) {
@@ -102,9 +86,7 @@ func TestRunCheckJSONEmitsCyclesAndViolations(t *testing.T) {
 	var out bytes.Buffer
 
 	err := cli.RunCheck(nil, fsys, &out, true)
-	if err == nil {
-		t.Fatal("RunCheck() = nil error, want a non-nil error for cycles and violations")
-	}
+	require.Error(t, err, "cycles and violations should error")
 
 	var got struct {
 		Cycles     [][]string `json:"cycles"`
@@ -114,15 +96,9 @@ func TestRunCheckJSONEmitsCyclesAndViolations(t *testing.T) {
 			Reason string `json:"reason"`
 		} `json:"violations"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatalf("stdout is not valid JSON: %v\n%s", err, out.String())
-	}
-	if len(got.Cycles) == 0 {
-		t.Errorf("JSON cycles = %#v, want at least one cycle", got.Cycles)
-	}
-	if len(got.Violations) == 0 {
-		t.Errorf("JSON violations = %#v, want at least one violation", got.Violations)
-	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "stdout is not valid JSON\n%s", out.String())
+	assert.NotEmpty(t, got.Cycles, "want at least one cycle")
+	assert.NotEmpty(t, got.Violations, "want at least one violation")
 }
 
 func TestRunCheckSucceedsOnCleanWorkspace(t *testing.T) {
@@ -136,12 +112,8 @@ func TestRunCheckSucceedsOnCleanWorkspace(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	if err := cli.RunCheck(nil, fsys, &out, false); err != nil {
-		t.Fatalf("RunCheck() = %v, want success", err)
-	}
-	if !strings.Contains(strings.ToLower(out.String()), "no cycles or constraint violations") {
-		t.Errorf("RunCheck output = %q, want it to report no cycles or violations", out.String())
-	}
+	require.NoError(t, cli.RunCheck(nil, fsys, &out, false))
+	assert.Contains(t, strings.ToLower(out.String()), "no cycles or constraint violations", "should report no cycles or violations")
 }
 
 func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
@@ -153,12 +125,8 @@ func TestRunCheckReportsSuccessWhenRulesSatisfied(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	if err := cli.RunCheck(nil, fsys, &out, false); err != nil {
-		t.Fatalf("RunCheck() = %v, want success", err)
-	}
-	if !strings.Contains(strings.ToLower(out.String()), "no cycles or constraint violations") {
-		t.Errorf("RunCheck output = %q, want a success message", out.String())
-	}
+	require.NoError(t, cli.RunCheck(nil, fsys, &out, false))
+	assert.Contains(t, strings.ToLower(out.String()), "no cycles or constraint violations", "should report a success message")
 }
 
 func TestRunCheckListsViolationsAndFails(t *testing.T) {
@@ -173,12 +141,9 @@ func TestRunCheckListsViolationsAndFails(t *testing.T) {
 	var out bytes.Buffer
 
 	err := cli.RunCheck(nil, fsys, &out, false)
-	if err == nil {
-		t.Fatal("RunCheck() = nil error, want a non-nil error for a broken rule")
-	}
-	if !strings.Contains(out.String(), "auth") || !strings.Contains(out.String(), "web") {
-		t.Errorf("RunCheck output = %q, want it to name the violating projects", out.String())
-	}
+	require.Error(t, err, "a broken rule should error")
+	assert.Contains(t, out.String(), "auth", "output should name the violating source project")
+	assert.Contains(t, out.String(), "web", "output should name the violating target project")
 }
 
 func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
@@ -192,13 +157,9 @@ func TestCheckCommandRunsAgainstAWorkspace(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"check", "--root", dir})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("check command: %v\nstderr:\n%s", err, stderr.String())
-	}
+	require.NoErrorf(t, cmd.Execute(), "check command\nstderr:\n%s", stderr.String())
 
-	if !strings.Contains(stdout.String(), "no cycles or constraint violations") {
-		t.Errorf("check output = %q, want a success message", stdout.String())
-	}
+	assert.Contains(t, stdout.String(), "no cycles or constraint violations", "should report a success message")
 }
 
 func TestValidateCommandIsRemoved(t *testing.T) {
@@ -209,12 +170,9 @@ func TestValidateCommandIsRemoved(t *testing.T) {
 	cmd.SetArgs([]string{"validate", "--root", t.TempDir()})
 
 	err := cmd.Execute()
-	if err == nil {
-		t.Fatal("validate command: got nil error, want an unknown-command error")
-	}
-	if !strings.Contains(err.Error(), "unknown command") || !strings.Contains(err.Error(), "validate") {
-		t.Errorf("error %q should report validate as an unknown command", err)
-	}
+	require.Error(t, err, "validate should be an unknown command")
+	assert.ErrorContains(t, err, "unknown command", "error should report an unknown command")
+	assert.ErrorContains(t, err, "validate", "error should name validate")
 }
 
 func TestCheckCommandJSONReportsCycles(t *testing.T) {
@@ -229,17 +187,11 @@ func TestCheckCommandJSONReportsCycles(t *testing.T) {
 	cmd.SetOut(&stdout)
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{"check", "--root", dir, "--json"})
-	if err := cmd.Execute(); err == nil {
-		t.Fatal("check --json with a cycle: got nil error, want a non-zero exit")
-	}
+	require.Error(t, cmd.Execute(), "check --json with a cycle should exit non-zero")
 
 	var got struct {
 		Cycles [][]string `json:"cycles"`
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
-		t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout.String())
-	}
-	if len(got.Cycles) == 0 {
-		t.Errorf("check --json cycles = %#v, want at least one cycle", got.Cycles)
-	}
+	require.NoErrorf(t, json.Unmarshal(stdout.Bytes(), &got), "stdout is not valid JSON\n%s", stdout.String())
+	assert.NotEmpty(t, got.Cycles, "want at least one cycle")
 }

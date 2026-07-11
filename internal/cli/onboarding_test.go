@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/onboarding"
@@ -14,12 +16,8 @@ import (
 func writeWorkspaceFile(t *testing.T, root, rel, content string) {
 	t.Helper()
 	full := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
+	require.NoError(t, os.WriteFile(full, []byte(content), 0o644))
 }
 
 func readWorkspaceFile(t *testing.T, root, rel string) (string, bool) {
@@ -28,9 +26,7 @@ func readWorkspaceFile(t *testing.T, root, rel string) (string, bool) {
 	if os.IsNotExist(err) {
 		return "", false
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return string(data), true
 }
 
@@ -40,29 +36,22 @@ func TestOnboardingAppliesPlanAndPrintsExamples(t *testing.T) {
 
 	var out bytes.Buffer
 	prereqs := onboarding.Prerequisites{GitInstalled: true, BaseBranch: "main"}
-	if err := cli.RunOnboard(dir, prereqs, false, &out); err != nil {
-		t.Fatalf("RunOnboard: %v", err)
-	}
+	require.NoError(t, cli.RunOnboard(dir, prereqs, false, &out))
 
-	gitignore, ok := readWorkspaceFile(t, dir, ".gitignore")
-	if !ok || !strings.Contains(gitignore, ".utilitas/") {
-		t.Errorf(".gitignore should ignore the cache dir, got %q", gitignore)
-	}
-	if _, ok := readWorkspaceFile(t, dir, "CODEOWNERS"); !ok {
-		t.Error("CODEOWNERS should have been created")
-	}
-	config, ok := readWorkspaceFile(t, dir, "api/utilitas.yaml")
-	if !ok || !strings.Contains(config, "name: example.com/api") {
-		t.Errorf("api/utilitas.yaml should have been scaffolded, got %q", config)
-	}
+	gitignore, gitignoreOK := readWorkspaceFile(t, dir, ".gitignore")
+	require.True(t, gitignoreOK, ".gitignore should exist")
+	assert.Contains(t, gitignore, ".utilitas/", ".gitignore should ignore the cache dir")
+
+	_, codeownersOK := readWorkspaceFile(t, dir, "CODEOWNERS")
+	assert.True(t, codeownersOK, "CODEOWNERS should have been created")
+
+	config, configOK := readWorkspaceFile(t, dir, "api/utilitas.yaml")
+	require.True(t, configOK, "api/utilitas.yaml should exist")
+	assert.Contains(t, config, "name: example.com/api", "api/utilitas.yaml should have been scaffolded")
 
 	text := out.String()
-	if !strings.Contains(text, "utilitas run test") {
-		t.Errorf("report should list example commands:\n%s", text)
-	}
-	if !strings.Contains(text, "main") {
-		t.Errorf("report should mention the detected base branch:\n%s", text)
-	}
+	assert.Contains(t, text, "utilitas run test", "report should list example commands")
+	assert.Contains(t, text, "main", "report should mention the detected base branch")
 }
 
 func TestOnboardingDryRunDoesNotModifyWorkspace(t *testing.T) {
@@ -71,21 +60,14 @@ func TestOnboardingDryRunDoesNotModifyWorkspace(t *testing.T) {
 
 	var out bytes.Buffer
 	prereqs := onboarding.Prerequisites{GitInstalled: true, BaseBranch: "main"}
-	if err := cli.RunOnboard(dir, prereqs, true, &out); err != nil {
-		t.Fatalf("RunOnboard: %v", err)
-	}
+	require.NoError(t, cli.RunOnboard(dir, prereqs, true, &out))
 
 	for _, path := range []string{".gitignore", "CODEOWNERS", "api/utilitas.yaml"} {
-		if _, ok := readWorkspaceFile(t, dir, path); ok {
-			t.Errorf("dry-run must not write %s", path)
-		}
+		_, ok := readWorkspaceFile(t, dir, path)
+		assert.Falsef(t, ok, "dry-run must not write %s", path)
 	}
 
 	text := out.String()
-	if !strings.Contains(text, "plan") {
-		t.Errorf("dry-run should report planned actions:\n%s", text)
-	}
-	if !strings.Contains(text, "utilitas run test") {
-		t.Errorf("dry-run should still show examples:\n%s", text)
-	}
+	assert.Contains(t, text, "plan", "dry-run should report planned actions")
+	assert.Contains(t, text, "utilitas run test", "dry-run should still show examples")
 }

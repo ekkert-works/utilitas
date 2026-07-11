@@ -3,6 +3,8 @@ package cli
 import (
 	"log/slog"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestParseLevel(t *testing.T) {
@@ -17,8 +19,6 @@ func TestParseLevel(t *testing.T) {
 		"bogus":   slog.LevelInfo,
 	}
 	for in, want := range cases {
-		if got := parseLevel(in); got != want {
-			t.Errorf("parseLevel(%q) = %v, want %v", in, got, want)
-		}
+		assert.Equalf(t, want, parseLevel(in), "parseLevel(%q)", in)
 	}
 }

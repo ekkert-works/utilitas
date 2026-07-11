@@ -5,6 +5,9 @@ import (
 	"io"
 	"sync"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLinePrefixerPrefixesEachLineAcrossWrites(t *testing.T) {
@@ -16,9 +19,7 @@ func TestLinePrefixerPrefixesEachLineAcrossWrites(t *testing.T) {
 	io.WriteString(w, "ond\n")
 
 	want := "api | first\napi | second\n"
-	if sink.String() != want {
-		t.Errorf("got %q, want %q", sink.String(), want)
-	}
+	assert.Equal(t, want, sink.String())
 }
 
 func TestLinePrefixerFlushesTrailingPartialLine(t *testing.T) {
@@ -27,12 +28,8 @@ func TestLinePrefixerFlushesTrailingPartialLine(t *testing.T) {
 	w := &linePrefixer{prefix: "api | ", sink: &sink, mu: &mu}
 
 	io.WriteString(w, "no trailing newline")
-	if err := w.Flush(); err != nil {
-		t.Fatalf("Flush: %v", err)
-	}
+	require.NoError(t, w.Flush())
 
 	want := "api | no trailing newline\n"
-	if sink.String() != want {
-		t.Errorf("got %q, want %q", sink.String(), want)
-	}
+	assert.Equal(t, want, sink.String())
 }
