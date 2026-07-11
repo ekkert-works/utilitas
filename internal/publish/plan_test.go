@@ -1,9 +1,11 @@
 package publish_test
 
 import (
-	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/publish"
@@ -18,18 +20,10 @@ func TestPlanRoutesNodeToNpmWithManifestVersion(t *testing.T) {
 	}
 
 	actions, err := publish.Plan(fsys, projects)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	if len(actions) != 1 {
-		t.Fatalf("want 1 action, got %d: %+v", len(actions), actions)
-	}
-	if actions[0].Kind != publish.Npm {
-		t.Errorf("kind = %v, want Npm", actions[0].Kind)
-	}
-	if actions[0].Version != "1.2.3" {
-		t.Errorf("version = %q, want the package.json version 1.2.3", actions[0].Version)
-	}
+	require.NoError(t, err)
+	require.Len(t, actions, 1)
+	assert.Equal(t, publish.Npm, actions[0].Kind)
+	assert.Equal(t, "1.2.3", actions[0].Version, "version should come from package.json")
 }
 
 func TestPlanRoutesGoToPublishedByTag(t *testing.T) {
@@ -38,12 +32,9 @@ func TestPlanRoutesGoToPublishedByTag(t *testing.T) {
 	}
 
 	actions, err := publish.Plan(nil, projects)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	if len(actions) != 1 || actions[0].Kind != publish.GoTag {
-		t.Errorf("want a single GoTag action, got %+v", actions)
-	}
+	require.NoError(t, err)
+	require.Len(t, actions, 1)
+	assert.Equal(t, publish.GoTag, actions[0].Kind)
 }
 
 func TestPlanRoutesPythonToPypiWithManifestVersion(t *testing.T) {
@@ -55,18 +46,10 @@ func TestPlanRoutesPythonToPypiWithManifestVersion(t *testing.T) {
 	}
 
 	actions, err := publish.Plan(fsys, projects)
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	if len(actions) != 1 {
-		t.Fatalf("want 1 action, got %d: %+v", len(actions), actions)
-	}
-	if actions[0].Kind != publish.Pypi {
-		t.Errorf("kind = %v, want Pypi", actions[0].Kind)
-	}
-	if actions[0].Version != "3.0.0" {
-		t.Errorf("version = %q, want the pyproject.toml version 3.0.0", actions[0].Version)
-	}
+	require.NoError(t, err)
+	require.Len(t, actions, 1)
+	assert.Equal(t, publish.Pypi, actions[0].Kind)
+	assert.Equal(t, "3.0.0", actions[0].Version, "version should come from pyproject.toml")
 }
 
 func TestPlanErrorsOnPythonVersionMismatch(t *testing.T) {
@@ -78,12 +61,8 @@ func TestPlanErrorsOnPythonVersionMismatch(t *testing.T) {
 	}
 
 	_, err := publish.Plan(fsys, projects)
-	if err == nil {
-		t.Fatal("expected an error when pyproject.toml and utilitas.yaml versions disagree")
-	}
-	if !strings.Contains(err.Error(), "svc") {
-		t.Errorf("error should name the project, got: %v", err)
-	}
+	require.Error(t, err, "disagreeing pyproject.toml and utilitas.yaml versions should error")
+	assert.ErrorContains(t, err, "svc", "error should name the project")
 }
 
 func TestPlanErrorsOnVersionMismatch(t *testing.T) {
@@ -95,10 +74,6 @@ func TestPlanErrorsOnVersionMismatch(t *testing.T) {
 	}
 
 	_, err := publish.Plan(fsys, projects)
-	if err == nil {
-		t.Fatal("expected an error when package.json and utilitas.yaml versions disagree")
-	}
-	if !strings.Contains(err.Error(), "@org/web") {
-		t.Errorf("error should name the project, got: %v", err)
-	}
+	require.Error(t, err, "disagreeing package.json and utilitas.yaml versions should error")
+	assert.ErrorContains(t, err, "@org/web", "error should name the project")
 }
