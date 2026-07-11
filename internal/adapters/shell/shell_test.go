@@ -3,12 +3,13 @@ package shell_test
 import (
 	"bytes"
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 )
@@ -16,38 +17,22 @@ import (
 func TestRunStreamedWritesToOutWhileCapturing(t *testing.T) {
 	var live bytes.Buffer
 	res, err := shell.Runner{}.RunStreamed(context.Background(), t.TempDir(), "echo streamed", &live)
-	if err != nil {
-		t.Fatalf("RunStreamed: %v", err)
-	}
-	if !strings.Contains(live.String(), "streamed") {
-		t.Errorf("live writer = %q, want it to receive the output as produced", live.String())
-	}
-	if !strings.Contains(res.Output, "streamed") {
-		t.Errorf("captured output = %q, want it to also contain the output", res.Output)
-	}
+	require.NoError(t, err)
+	assert.Contains(t, live.String(), "streamed", "live writer should receive the output as produced")
+	assert.Contains(t, res.Output, "streamed", "captured output should also contain the output")
 }
 
 func TestRunCapturesOutputAndZeroExit(t *testing.T) {
 	res, err := shell.Runner{}.Run(context.Background(), t.TempDir(), "echo hello")
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if res.ExitCode != 0 {
-		t.Errorf("exit code = %d, want 0", res.ExitCode)
-	}
-	if !strings.Contains(res.Output, "hello") {
-		t.Errorf("output %q should contain hello", res.Output)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, 0, res.ExitCode)
+	assert.Contains(t, res.Output, "hello")
 }
 
 func TestRunCapturesNonZeroExit(t *testing.T) {
 	res, err := shell.Runner{}.Run(context.Background(), t.TempDir(), "exit 3")
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if res.ExitCode != 3 {
-		t.Errorf("exit code = %d, want 3", res.ExitCode)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, 3, res.ExitCode)
 }
 
 func TestRunStopsWhenContextCanceled(t *testing.T) {
@@ -55,9 +40,7 @@ func TestRunStopsWhenContextCanceled(t *testing.T) {
 	cancel()
 
 	_, err := shell.Runner{}.Run(ctx, t.TempDir(), "echo should-not-run")
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want context.Canceled", err)
-	}
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 func TestRunCancelTerminatesRunningCommand(t *testing.T) {
@@ -80,7 +63,7 @@ func TestRunCancelTerminatesRunningCommand(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
-		t.Fatal("Run did not return after the running command was canceled")
+		require.Fail(t, "Run did not return after the running command was canceled")
 	}
 }
 
@@ -93,5 +76,5 @@ func awaitFile(t *testing.T, path string) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("command did not start in time")
+	require.Fail(t, "command did not start in time")
 }
