@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/ekkert/utilitas/internal/task"
 )
@@ -41,7 +42,16 @@ func (s *Store) Get(key string) (task.Result, bool) {
 	if err := json.Unmarshal(data, &result); err != nil {
 		return task.Result{}, false
 	}
+	s.markUsed(key)
 	return result, true
+}
+
+// markUsed refreshes an entry's modification time so recency tracks the last read
+// as well as the last write, which is what makes eviction least-recently-used. It
+// is best-effort: a failed touch never turns a hit into a miss.
+func (s *Store) markUsed(key string) {
+	now := time.Now()
+	_ = os.Chtimes(s.path(key), now, now)
 }
 
 // Put writes the result for key, creating the cache directory if needed. The
