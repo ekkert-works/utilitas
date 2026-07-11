@@ -3,6 +3,7 @@ package cache_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,5 +62,45 @@ func TestPruneRemovesEntriesPastTheTTL(t *testing.T) {
 	}
 	if freed != oldSize {
 		t.Errorf("freed = %d, want %d (the removed entry's size)", freed, oldSize)
+	}
+}
+
+func TestPruneEvictsLeastRecentlyUsedOverTheSizeLimit(t *testing.T) {
+	dir := t.TempDir()
+	store := cache.New(dir)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	// Three equal-sized entries, ordered oldest to newest by mtime.
+	payload := task.Result{Output: strings.Repeat("x", 1000)}
+	for _, key := range []string{"oldest", "middle", "newest"} {
+		if err := store.Put(key, payload); err != nil {
+			t.Fatalf("Put %s: %v", key, err)
+		}
+	}
+	setMtime(t, dir, "oldest", now.Add(-3*time.Hour))
+	setMtime(t, dir, "middle", now.Add(-2*time.Hour))
+	setMtime(t, dir, "newest", now.Add(-1*time.Hour))
+	size := entrySize(t, dir, "newest")
+
+	// A max that fits one entry forces evicting the two oldest. A zero ttl disables expiry.
+	removed, freed, err := store.Prune(size, 0, now)
+	if err != nil {
+		t.Fatalf("Prune: %v", err)
+	}
+
+	if _, ok := store.Get("oldest"); ok {
+		t.Error("Get(oldest) hit; the least-recently-used entry should be evicted first")
+	}
+	if _, ok := store.Get("middle"); ok {
+		t.Error("Get(middle) hit; the second least-recently-used entry should be evicted")
+	}
+	if _, ok := store.Get("newest"); !ok {
+		t.Error("Get(newest) missed; the most-recently-used entry should survive")
+	}
+	if removed != 2 {
+		t.Errorf("removed = %d, want 2", removed)
+	}
+	if freed != 2*size {
+		t.Errorf("freed = %d, want %d", freed, 2*size)
 	}
 }
