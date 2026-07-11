@@ -34,3 +34,28 @@ func TestPruneCacheForwardsConfiguredLimits(t *testing.T) {
 		t.Errorf("result = %+v, want the pruner's result %+v passed through", result, want)
 	}
 }
+
+func TestPruneCacheSkipsThePrunerWhenNoLimitsConfigured(t *testing.T) {
+	fsys := fstest.MapFS{
+		"utilitas.yaml": &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\n")},
+	}
+	called := false
+	pruner := usecases.CachePruner{
+		Prune: func(project.CacheLimits) (usecases.CachePruneResult, error) {
+			called = true
+			return usecases.CachePruneResult{}, nil
+		},
+	}
+
+	result, err := usecases.PruneCache(fsys, pruner)
+	if err != nil {
+		t.Fatalf("PruneCache: %v", err)
+	}
+
+	if called {
+		t.Error("pruner was invoked with no cache limits configured; it should be skipped")
+	}
+	if result != (usecases.CachePruneResult{}) {
+		t.Errorf("result = %+v, want the zero result when nothing is configured", result)
+	}
+}
