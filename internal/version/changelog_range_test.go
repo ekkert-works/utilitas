@@ -3,6 +3,8 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -35,10 +37,6 @@ func TestChangelogByRangeSectionsEachProjectFromItsOwnRange(t *testing.T) {
 	for _, log := range logs {
 		sections[log.Project.Name] = log.Section
 	}
-	if want := "## 1.1.0\n\n### Features\n- api endpoint\n"; sections["api"] != want {
-		t.Errorf("api section =\n%q\nwant\n%q", sections["api"], want)
-	}
-	if want := "## 2.0.1\n\n### Bug Fixes\n- web only\n"; sections["web"] != want {
-		t.Errorf("web section =\n%q\nwant\n%q", sections["web"], want)
-	}
+	assert.Equal(t, "## 1.1.0\n\n### Features\n- api endpoint\n", sections["api"], "api section")
+	assert.Equal(t, "## 2.0.1\n\n### Bug Fixes\n- web only\n", sections["web"], "web section")
 }

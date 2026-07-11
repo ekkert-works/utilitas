@@ -3,6 +3,9 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
@@ -17,9 +20,7 @@ func chainGraph(t *testing.T) *graph.Graph {
 		{Name: "db", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	return g
 }
 
@@ -34,9 +35,7 @@ func TestCascadeMirrorsUpstreamBumpThroughChain(t *testing.T) {
 	effective := version.CascadeBumps(g, direct)
 
 	for _, name := range []string{"db", "api", "web"} {
-		if effective[name] != version.Major {
-			t.Errorf("effective[%q] = %v, want Major mirrored from db", name, effective[name])
-		}
+		assert.Equalf(t, version.Major, effective[name], "effective[%q] should mirror Major from db", name)
 	}
 }
 
@@ -50,10 +49,6 @@ func TestCascadeTakesMaxOfOwnAndUpstream(t *testing.T) {
 
 	effective := version.CascadeBumps(g, direct)
 
-	if effective["api"] != version.Minor {
-		t.Errorf("effective[api] = %v, want Minor (own minor beats upstream patch)", effective["api"])
-	}
-	if effective["web"] != version.Minor {
-		t.Errorf("effective[web] = %v, want Minor mirrored from api", effective["web"])
-	}
+	assert.Equal(t, version.Minor, effective["api"], "own minor beats upstream patch")
+	assert.Equal(t, version.Minor, effective["web"], "web mirrors Minor from api")
 }

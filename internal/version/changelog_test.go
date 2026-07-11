@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -33,16 +36,10 @@ func TestChangelogRendersFeatureCommit(t *testing.T) {
 
 	logs := version.Changelog(projects, entries, commits)
 
-	if len(logs) != 1 {
-		t.Fatalf("Changelog returned %d changelogs, want 1", len(logs))
-	}
-	if logs[0].Project.Name != "api" {
-		t.Errorf("changelog project = %q, want api", logs[0].Project.Name)
-	}
+	require.Len(t, logs, 1)
+	assert.Equal(t, "api", logs[0].Project.Name)
 	want := "## 1.1.0\n\n### Features\n- add health endpoint\n"
-	if logs[0].Section != want {
-		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
-	}
+	assert.Equal(t, want, logs[0].Section)
 }
 
 func TestChangelogRendersBreakingChangesSection(t *testing.T) {
@@ -56,9 +53,7 @@ func TestChangelogRendersBreakingChangesSection(t *testing.T) {
 
 	section := breakingChangelog(commits)
 
-	if !strings.Contains(section, "### Breaking Changes\n- list endpoints now require a cursor.\n") {
-		t.Errorf("section missing the Breaking Changes footer note:\n%s", section)
-	}
+	assert.Contains(t, section, "### Breaking Changes\n- list endpoints now require a cursor.\n", "section should include the Breaking Changes footer note")
 }
 
 func TestChangelogBreakingChangesSectionAppearsFirst(t *testing.T) {
@@ -70,12 +65,9 @@ func TestChangelogBreakingChangesSectionAppearsFirst(t *testing.T) {
 
 	breaking := strings.Index(section, "### Breaking Changes")
 	features := strings.Index(section, "### Features")
-	if breaking < 0 || features < 0 {
-		t.Fatalf("expected both sections, got:\n%s", section)
-	}
-	if breaking > features {
-		t.Errorf("Breaking Changes should precede Features:\n%s", section)
-	}
+	require.GreaterOrEqual(t, breaking, 0, "expected a Breaking Changes section")
+	require.GreaterOrEqual(t, features, 0, "expected a Features section")
+	assert.Less(t, breaking, features, "Breaking Changes should precede Features")
 }
 
 func TestChangelogBreakingFeatAppearsInBothSections(t *testing.T) {
@@ -85,12 +77,8 @@ func TestChangelogBreakingFeatAppearsInBothSections(t *testing.T) {
 
 	section := breakingChangelog(commits)
 
-	if !strings.Contains(section, "### Breaking Changes\n- cursor required.\n") {
-		t.Errorf("missing the breaking entry:\n%s", section)
-	}
-	if !strings.Contains(section, "### Features\n- paginate lists\n") {
-		t.Errorf("a breaking feat should still appear under Features:\n%s", section)
-	}
+	assert.Contains(t, section, "### Breaking Changes\n- cursor required.\n", "missing the breaking entry")
+	assert.Contains(t, section, "### Features\n- paginate lists\n", "a breaking feat should still appear under Features")
 }
 
 func TestChangelogBreakingFallsBackToSubjectWithoutFooter(t *testing.T) {
@@ -100,9 +88,7 @@ func TestChangelogBreakingFallsBackToSubjectWithoutFooter(t *testing.T) {
 
 	section := breakingChangelog(commits)
 
-	if !strings.Contains(section, "### Breaking Changes\n- **api:** drop legacy field\n") {
-		t.Errorf("expected the scoped subject description under Breaking Changes:\n%s", section)
-	}
+	assert.Contains(t, section, "### Breaking Changes\n- **api:** drop legacy field\n", "expected the scoped subject description under Breaking Changes")
 }
 
 func TestChangelogRendersScopeInline(t *testing.T) {
@@ -121,9 +107,7 @@ func TestChangelogRendersScopeInline(t *testing.T) {
 
 	want := "## 1.1.0\n\n" +
 		"### Features\n- **auth:** support tokens\n- add health endpoint\n"
-	if logs[0].Section != want {
-		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
-	}
+	assert.Equal(t, want, logs[0].Section)
 }
 
 func TestChangelogPlacesOtherTypesUnderOther(t *testing.T) {
@@ -143,9 +127,7 @@ func TestChangelogPlacesOtherTypesUnderOther(t *testing.T) {
 	want := "## 1.1.0\n\n" +
 		"### Features\n- add health endpoint\n\n" +
 		"### Other\n- docs: document the endpoint\n"
-	if logs[0].Section != want {
-		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
-	}
+	assert.Equal(t, want, logs[0].Section)
 }
 
 func TestChangelogExcludesNonConventionalCommits(t *testing.T) {
@@ -163,9 +145,7 @@ func TestChangelogExcludesNonConventionalCommits(t *testing.T) {
 	logs := version.Changelog(projects, entries, commits)
 
 	want := "## 1.1.0\n\n### Features\n- add health endpoint\n"
-	if logs[0].Section != want {
-		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
-	}
+	assert.Equal(t, want, logs[0].Section)
 }
 
 func TestChangelogAttributesCommitsToOwningProject(t *testing.T) {
@@ -188,12 +168,8 @@ func TestChangelogAttributesCommitsToOwningProject(t *testing.T) {
 	for _, log := range logs {
 		sections[log.Project.Name] = log.Section
 	}
-	if want := "## 1.1.0\n\n### Features\n- api endpoint\n"; sections["api"] != want {
-		t.Errorf("api section =\n%q\nwant\n%q", sections["api"], want)
-	}
-	if want := "## 2.0.1\n\n### Bug Fixes\n- web layout\n"; sections["web"] != want {
-		t.Errorf("web section =\n%q\nwant\n%q", sections["web"], want)
-	}
+	assert.Equal(t, "## 1.1.0\n\n### Features\n- api endpoint\n", sections["api"], "api section")
+	assert.Equal(t, "## 2.0.1\n\n### Bug Fixes\n- web layout\n", sections["web"], "web section")
 }
 
 func TestChangelogAttributesNestedFileToDeepestProject(t *testing.T) {
@@ -217,12 +193,8 @@ func TestChangelogAttributesNestedFileToDeepestProject(t *testing.T) {
 	for _, log := range logs {
 		sections[log.Project.Name] = log.Section
 	}
-	if want := "## 1.1.0\n\n### Features\n- api endpoint\n"; sections["api"] != want {
-		t.Errorf("api section =\n%q\nwant\n%q", sections["api"], want)
-	}
-	if want := "## 0.2.0\n\n### Features\n- tools generator\n"; sections["tools"] != want {
-		t.Errorf("tools section =\n%q\nwant\n%q", sections["tools"], want)
-	}
+	assert.Equal(t, "## 1.1.0\n\n### Features\n- api endpoint\n", sections["api"], "api section")
+	assert.Equal(t, "## 0.2.0\n\n### Features\n- tools generator\n", sections["tools"], "tools section")
 }
 
 func TestChangelogNotesDependencyOnlyReleases(t *testing.T) {
@@ -246,9 +218,7 @@ func TestChangelogNotesDependencyOnlyReleases(t *testing.T) {
 	for _, log := range logs {
 		sections[log.Project.Name] = log.Section
 	}
-	if want := "## 2.1.0\n\n- Dependency updates\n"; sections["web"] != want {
-		t.Errorf("web section =\n%q\nwant\n%q", sections["web"], want)
-	}
+	assert.Equal(t, "## 2.1.0\n\n- Dependency updates\n", sections["web"], "web dependency-only section")
 }
 
 func TestChangelogOmitsUnreleasedProjects(t *testing.T) {
@@ -266,9 +236,8 @@ func TestChangelogOmitsUnreleasedProjects(t *testing.T) {
 
 	logs := version.Changelog(projects, entries, commits)
 
-	if len(logs) != 1 || logs[0].Project.Name != "api" {
-		t.Errorf("changelogs = %+v, want only api", logs)
-	}
+	require.Len(t, logs, 1)
+	assert.Equal(t, "api", logs[0].Project.Name, "only api should be released")
 }
 
 func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
@@ -290,7 +259,5 @@ func TestChangelogGroupsByTypeInFixedOrder(t *testing.T) {
 		"### Features\n- add health endpoint\n\n" +
 		"### Bug Fixes\n- handle nil request\n\n" +
 		"### Performance\n- cache lookups\n"
-	if logs[0].Section != want {
-		t.Errorf("section =\n%q\nwant\n%q", logs[0].Section, want)
-	}
+	assert.Equal(t, want, logs[0].Section)
 }

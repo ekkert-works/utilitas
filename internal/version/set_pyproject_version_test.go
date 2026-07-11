@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -20,12 +23,8 @@ dependencies = ["requests>=2"]
 	want := strings.Replace(existing, "1.0.0", "1.1.0", 1)
 
 	got, err := version.SetPyprojectVersion(existing, "1.1.0")
-	if err != nil {
-		t.Fatalf("SetPyprojectVersion: %v", err)
-	}
-	if got != want {
-		t.Errorf("did not preserve everything but the version value\ngot:\n%s\nwant:\n%s", got, want)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, want, got, "should preserve everything but the version value")
 }
 
 func TestSetPyprojectVersionLeavesOtherTableVersionUntouched(t *testing.T) {
@@ -37,16 +36,10 @@ name = "svc"
 version = "1.0.0"
 `
 	got, err := version.SetPyprojectVersion(existing, "1.1.0")
-	if err != nil {
-		t.Fatalf("SetPyprojectVersion: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !strings.Contains(got, `version = "0.0.1"`) {
-		t.Errorf("the [tool.poetry] version was changed:\n%s", got)
-	}
-	if !strings.Contains(got, `version = "1.1.0"`) {
-		t.Errorf("the [project] version was not updated to 1.1.0:\n%s", got)
-	}
+	assert.Contains(t, got, `version = "0.0.1"`, "the [tool.poetry] version should be untouched")
+	assert.Contains(t, got, `version = "1.1.0"`, "the [project] version should be updated to 1.1.0")
 }
 
 func TestSetPyprojectVersionErrorsWhenNoProjectVersion(t *testing.T) {
@@ -55,7 +48,5 @@ name = "svc"
 dynamic = ["version"]
 `
 	_, err := version.SetPyprojectVersion(existing, "1.1.0")
-	if err == nil {
-		t.Fatal("expected an error when pyproject.toml has no [project] version, got nil")
-	}
+	require.Error(t, err, "pyproject.toml with no [project] version should error")
 }

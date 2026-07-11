@@ -3,6 +3,8 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -23,24 +25,18 @@ func TestParseBumpFromConventionalCommit(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if got := version.ParseBump(tc.subject, ""); got != tc.want {
-			t.Errorf("ParseBump(%q) = %v, want %v", tc.subject, got, tc.want)
-		}
+		assert.Equalf(t, tc.want, version.ParseBump(tc.subject, ""), "ParseBump(%q)", tc.subject)
 	}
 }
 
 func TestParseBumpHonorsBreakingChangeFooter(t *testing.T) {
 	body := "Add pagination to list endpoints.\n\nBREAKING CHANGE: list endpoints now require a cursor."
-	if got := version.ParseBump("feat: paginate lists", body); got != version.Major {
-		t.Errorf("ParseBump with a BREAKING CHANGE footer = %v, want Major", got)
-	}
+	assert.Equal(t, version.Major, version.ParseBump("feat: paginate lists", body), "a BREAKING CHANGE footer should force Major")
 }
 
 func TestParseBumpHonorsHyphenatedBreakingChangeFooter(t *testing.T) {
 	body := "BREAKING-CHANGE: config keys were renamed."
-	if got := version.ParseBump("fix: rename config keys", body); got != version.Major {
-		t.Errorf("ParseBump with a BREAKING-CHANGE footer = %v, want Major", got)
-	}
+	assert.Equal(t, version.Major, version.ParseBump("fix: rename config keys", body), "a BREAKING-CHANGE footer should force Major")
 }
 
 func TestParseBumpIgnoresNonFooterBreakingMention(t *testing.T) {
@@ -53,9 +49,7 @@ func TestParseBumpIgnoresNonFooterBreakingMention(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if got := version.ParseBump("feat: a change", tc.body); got != version.Minor {
-			t.Errorf("%s: ParseBump = %v, want Minor (no footer)", tc.name, got)
-		}
+		assert.Equalf(t, version.Minor, version.ParseBump("feat: a change", tc.body), "%s: no footer so Minor", tc.name)
 	}
 }
 
@@ -74,30 +68,20 @@ func TestIncrementBySemverBump(t *testing.T) {
 
 	for _, tc := range cases {
 		got, err := version.Increment(tc.current, tc.bump)
-		if err != nil {
-			t.Errorf("Increment(%q, %v) errored: %v", tc.current, tc.bump, err)
+		if !assert.NoErrorf(t, err, "Increment(%q, %v)", tc.current, tc.bump) {
 			continue
 		}
-		if got != tc.want {
-			t.Errorf("Increment(%q, %v) = %q, want %q", tc.current, tc.bump, got, tc.want)
-		}
+		assert.Equalf(t, tc.want, got, "Increment(%q, %v)", tc.current, tc.bump)
 	}
 }
 
 func TestIncrementRejectsInvalidVersion(t *testing.T) {
-	if _, err := version.Increment("not-a-version", version.Patch); err == nil {
-		t.Error("expected an error for an invalid version")
-	}
+	_, err := version.Increment("not-a-version", version.Patch)
+	assert.Error(t, err, "expected an error for an invalid version")
 }
 
 func TestHighestBumpWins(t *testing.T) {
-	if got := version.HighestBump([]string{"fix: a", "feat: b", "chore: c"}); got != version.Minor {
-		t.Errorf("HighestBump(patch,minor,none) = %v, want Minor", got)
-	}
-	if got := version.HighestBump([]string{"fix: a", "feat!: b"}); got != version.Major {
-		t.Errorf("HighestBump(patch,major) = %v, want Major", got)
-	}
-	if got := version.HighestBump(nil); got != version.None {
-		t.Errorf("HighestBump(none) = %v, want None", got)
-	}
+	assert.Equal(t, version.Minor, version.HighestBump([]string{"fix: a", "feat: b", "chore: c"}), "highest of patch,minor,none is Minor")
+	assert.Equal(t, version.Major, version.HighestBump([]string{"fix: a", "feat!: b"}), "highest of patch,major is Major")
+	assert.Equal(t, version.None, version.HighestBump(nil), "no commits is None")
 }

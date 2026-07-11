@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -11,16 +14,10 @@ func TestSetVersionUpdatesExistingVersion(t *testing.T) {
 	existing := "name: example.com/api\nversion: 1.0.0\n"
 
 	got, err := version.SetVersion(existing, "1.1.0")
-	if err != nil {
-		t.Fatalf("SetVersion: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !strings.Contains(got, "version: 1.1.0") {
-		t.Errorf("version not updated to 1.1.0:\n%s", got)
-	}
-	if strings.Contains(got, "1.0.0") {
-		t.Errorf("old version 1.0.0 still present:\n%s", got)
-	}
+	assert.Contains(t, got, "version: 1.1.0", "version should be updated to 1.1.0")
+	assert.NotContains(t, got, "1.0.0", "old version 1.0.0 should be gone")
 }
 
 func TestSetVersionPreservesCommentsAndOtherKeys(t *testing.T) {
@@ -31,9 +28,7 @@ func TestSetVersionPreservesCommentsAndOtherKeys(t *testing.T) {
 		"  test: go test ./...\n"
 
 	got, err := version.SetVersion(existing, "2.0.0")
-	if err != nil {
-		t.Fatalf("SetVersion: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, want := range []string{
 		"version: 2.0.0",
@@ -42,36 +37,25 @@ func TestSetVersionPreservesCommentsAndOtherKeys(t *testing.T) {
 		"build: go build ./...",
 		"test: go test ./...",
 	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("output dropped %q:\n%s", want, got)
-		}
+		assert.Containsf(t, got, want, "output dropped %q", want)
 	}
 
-	if !(strings.Index(got, "name:") < strings.Index(got, "version:") &&
-		strings.Index(got, "version:") < strings.Index(got, "tasks:")) {
-		t.Errorf("key order not preserved:\n%s", got)
-	}
+	assert.Less(t, strings.Index(got, "name:"), strings.Index(got, "version:"), "name should come before version")
+	assert.Less(t, strings.Index(got, "version:"), strings.Index(got, "tasks:"), "version should come before tasks")
 }
 
 func TestSetVersionInsertsVersionWhenAbsent(t *testing.T) {
 	existing := "name: example.com/api\ntasks:\n  build: go build ./...\n"
 
 	got, err := version.SetVersion(existing, "1.0.0")
-	if err != nil {
-		t.Fatalf("SetVersion: %v", err)
-	}
+	require.NoError(t, err)
 
-	if !strings.Contains(got, "version: 1.0.0") {
-		t.Errorf("version field not inserted:\n%s", got)
-	}
-	if !strings.Contains(got, "name: example.com/api") || !strings.Contains(got, "build: go build ./...") {
-		t.Errorf("existing keys dropped when inserting version:\n%s", got)
-	}
+	assert.Contains(t, got, "version: 1.0.0", "version field should be inserted")
+	assert.Contains(t, got, "name: example.com/api", "existing name key should be preserved")
+	assert.Contains(t, got, "build: go build ./...", "existing tasks should be preserved")
 }
 
 func TestSetVersionErrorsOnMalformedYAML(t *testing.T) {
 	_, err := version.SetVersion("version: [1, 2", "1.0.0")
-	if err == nil {
-		t.Fatal("expected an error for malformed YAML, got nil")
-	}
+	require.Error(t, err, "malformed YAML should error")
 }

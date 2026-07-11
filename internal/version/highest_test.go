@@ -3,6 +3,9 @@ package version_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -20,18 +23,13 @@ func TestHighestOrdersNumerically(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			got, err := version.Highest(c.versions)
-			if err != nil {
-				t.Fatalf("Highest(%v): %v", c.versions, err)
-			}
-			if got != c.want {
-				t.Errorf("Highest(%v) = %q, want %q", c.versions, got, c.want)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, c.want, got)
 		})
 	}
 }
 
 func TestHighestRejectsInvalidVersion(t *testing.T) {
-	if _, err := version.Highest([]string{"1.0.0", "not-semver"}); err == nil {
-		t.Error("Highest with an invalid version = nil error, want an error")
-	}
+	_, err := version.Highest([]string{"1.0.0", "not-semver"})
+	assert.Error(t, err, "Highest with an invalid version should return an error")
 }
