@@ -3,6 +3,8 @@ package graph_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/benchfixture"
 	"github.com/ekkert/utilitas/internal/graph"
 )
@@ -24,9 +26,7 @@ func BenchmarkBuild(b *testing.B) {
 func BenchmarkTopologicalOrder(b *testing.B) {
 	for _, ns := range benchfixture.Specs() {
 		g, err := benchfixture.Graph(ns.Spec)
-		if err != nil {
-			b.Fatal(err)
-		}
+		require.NoError(b, err)
 		b.Run(ns.Name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {

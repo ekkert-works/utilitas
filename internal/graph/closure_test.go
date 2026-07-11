@@ -1,8 +1,10 @@
 package graph_test
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -18,9 +20,7 @@ func diamondGraph(t *testing.T) *graph.Graph {
 		{Name: "d", Language: project.Go},
 	}
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	return g
 }
 
@@ -30,9 +30,7 @@ func TestDependencyClosureIncludesTransitiveDependencies(t *testing.T) {
 	got := g.DependencyClosure([]string{"a"})
 
 	want := []string{"a", "b", "c", "d"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("closure of {a} = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDependencyClosureOfALeafIsItself(t *testing.T) {
@@ -41,9 +39,7 @@ func TestDependencyClosureOfALeafIsItself(t *testing.T) {
 	got := g.DependencyClosure([]string{"d"})
 
 	want := []string{"d"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("closure of {d} = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestDependencyClosureStopsAtSharedDependency(t *testing.T) {
@@ -53,7 +49,5 @@ func TestDependencyClosureStopsAtSharedDependency(t *testing.T) {
 
 	// b pulls in d but not the unrelated a or c.
 	want := []string{"b", "d"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("closure of {b} = %v, want %v", got, want)
-	}
+	assert.Equal(t, want, got)
 }
