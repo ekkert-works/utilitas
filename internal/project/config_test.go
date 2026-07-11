@@ -70,6 +70,29 @@ func TestGlobalDependenciesInNonRootConfigIsRejected(t *testing.T) {
 	}
 }
 
+func TestCacheInNonRootConfigIsRejected(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("name: api\ncache:\n  max_size: 1GiB\n")},
+	}
+
+	_, err := project.Discover(fsys)
+	if err == nil {
+		t.Fatal("Discover() = nil error, want a ConfigError for cache outside the root")
+	}
+
+	var configErr *project.ConfigError
+	if !errors.As(err, &configErr) {
+		t.Fatalf("Discover() error = %v, want a *project.ConfigError", err)
+	}
+	if configErr.Path != "services/api/utilitas.yaml" {
+		t.Errorf("ConfigError.Path = %q, want the config file path", configErr.Path)
+	}
+	if !strings.Contains(err.Error(), "cache") || !strings.Contains(err.Error(), "root") {
+		t.Errorf("error %q should explain cache is root-only", err)
+	}
+}
+
 func TestBlankDependsOnEntryIsRejected(t *testing.T) {
 	fsys := fstest.MapFS{
 		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module example.com/api\n")},
