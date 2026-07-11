@@ -417,6 +417,7 @@ type config struct {
 	GlobalDependencies    []string          `yaml:"global_dependencies"`
 	Versioning            string            `yaml:"versioning"`
 	DependencyConstraints []ConstraintRule  `yaml:"dependency_constraints"`
+	Cache                 cacheConfig       `yaml:"cache"`
 }
 
 // applyTo merges the config onto a base project: a non-empty name overrides the
