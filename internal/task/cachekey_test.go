@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -12,17 +15,11 @@ import (
 func keysFor(t *testing.T, fsys fstest.MapFS) map[string]string {
 	t.Helper()
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 	keys, err := task.CacheKeys(fsys, g, projects, "build")
-	if err != nil {
-		t.Fatalf("CacheKeys: %v", err)
-	}
+	require.NoError(t, err)
 	return keys
 }
 
@@ -34,12 +31,8 @@ func TestCacheKeyIsDeterministicAndNonEmpty(t *testing.T) {
 
 	first := keysFor(t, fsys)["example.com/api"]
 	second := keysFor(t, fsys)["example.com/api"]
-	if first == "" {
-		t.Fatal("cache key is empty")
-	}
-	if first != second {
-		t.Errorf("cache key not deterministic: %q vs %q", first, second)
-	}
+	require.NotEmpty(t, first, "cache key is empty")
+	assert.Equal(t, first, second, "cache key should be deterministic")
 }
 
 func TestUpstreamChangeInvalidatesDownstreamKey(t *testing.T) {
@@ -57,9 +50,7 @@ func TestUpstreamChangeInvalidatesDownstreamKey(t *testing.T) {
 		"web/main.go": &fstest.MapFile{Data: []byte("package web\n")},
 	})
 
-	if before["example.com/web"] == after["example.com/web"] {
-		t.Error("downstream cache key did not change when an upstream project changed")
-	}
+	assert.NotEqual(t, before["example.com/web"], after["example.com/web"], "downstream cache key did not change when an upstream project changed")
 }
 
 func TestCacheKeyIgnoresFilesUnderAGitignoredDirectory(t *testing.T) {
@@ -78,9 +69,7 @@ func TestCacheKeyIgnoresFilesUnderAGitignoredDirectory(t *testing.T) {
 		"api/node_modules/dep/extra.txt": &fstest.MapFile{Data: []byte("noise\n")},
 	})
 
-	if without["example.com/api"] != with["example.com/api"] {
-		t.Error("cache key changed when a gitignored file was added; ignored files must not affect the key")
-	}
+	assert.Equal(t, without["example.com/api"], with["example.com/api"], "cache key changed when a gitignored file was added; ignored files must not affect the key")
 }
 
 func TestCacheKeyIgnoresTheGitDirectory(t *testing.T) {
@@ -97,9 +86,7 @@ func TestCacheKeyIgnoresTheGitDirectory(t *testing.T) {
 		".git/objects/blob1": &fstest.MapFile{Data: []byte("noise\n")},
 	})
 
-	if without["example.com/root"] != with["example.com/root"] {
-		t.Error("cache key changed when .git contents were added; the .git directory must be excluded")
-	}
+	assert.Equal(t, without["example.com/root"], with["example.com/root"], "cache key changed when .git contents were added; the .git directory must be excluded")
 }
 
 func TestCacheKeyHonorsAnAncestorGitignore(t *testing.T) {
@@ -117,9 +104,7 @@ func TestCacheKeyHonorsAnAncestorGitignore(t *testing.T) {
 		"web/node_modules/dep/index.js": &fstest.MapFile{Data: []byte("module.exports = 1\n")},
 	})
 
-	if without["example.com/web"] != with["example.com/web"] {
-		t.Error("cache key changed when a file ignored by an ancestor .gitignore was added")
-	}
+	assert.Equal(t, without["example.com/web"], with["example.com/web"], "cache key changed when a file ignored by an ancestor .gitignore was added")
 }
 
 func TestCacheKeyChangesWhenFileChanges(t *testing.T) {
@@ -132,7 +117,5 @@ func TestCacheKeyChangesWhenFileChanges(t *testing.T) {
 		"api/main.go": &fstest.MapFile{Data: []byte("package main // edited\n")},
 	})
 
-	if before["example.com/api"] == after["example.com/api"] {
-		t.Error("cache key did not change when a source file changed")
-	}
+	assert.NotEqual(t, before["example.com/api"], after["example.com/api"], "cache key did not change when a source file changed")
 }

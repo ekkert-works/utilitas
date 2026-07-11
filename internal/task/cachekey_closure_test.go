@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/task"
@@ -17,31 +20,19 @@ func keyingOverClosureMatchesFullGraph(t *testing.T, fsys fstest.MapFS, changed 
 	t.Helper()
 
 	projects, err := project.Discover(fsys)
-	if err != nil {
-		t.Fatalf("Discover: %v", err)
-	}
+	require.NoError(t, err)
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+	require.NoError(t, err)
 
 	full, err := task.CacheKeys(fsys, g, projects, "build")
-	if err != nil {
-		t.Fatalf("CacheKeys (full): %v", err)
-	}
+	require.NoError(t, err)
 
 	closure := selectByName(projects, g.DependencyClosure([]string{changed}))
 	partial, err := task.CacheKeys(fsys, g, closure, "build")
-	if err != nil {
-		t.Fatalf("CacheKeys (closure): %v", err)
-	}
+	require.NoError(t, err)
 
-	if partial[changed] == "" {
-		t.Fatalf("closure did not produce a key for %q", changed)
-	}
-	if partial[changed] != full[changed] {
-		t.Errorf("key for %q over closure = %q, want %q (full graph)", changed, partial[changed], full[changed])
-	}
+	require.NotEmptyf(t, partial[changed], "closure did not produce a key for %q", changed)
+	assert.Equalf(t, full[changed], partial[changed], "key for %q over closure should match the full graph", changed)
 }
 
 func selectByName(projects []project.Project, names []string) []project.Project {
