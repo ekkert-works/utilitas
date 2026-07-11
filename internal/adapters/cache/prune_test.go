@@ -65,6 +65,30 @@ func TestPruneRemovesEntriesPastTheTTL(t *testing.T) {
 	}
 }
 
+func TestGetRefreshesModificationTimeOnAHit(t *testing.T) {
+	dir := t.TempDir()
+	store := cache.New(dir)
+
+	if err := store.Put("used", task.Result{Output: "value"}); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	// Backdate the entry so a refresh on read is observable.
+	stale := time.Now().Add(-48 * time.Hour)
+	setMtime(t, dir, "used", stale)
+
+	if _, ok := store.Get("used"); !ok {
+		t.Fatal("Get missed a present entry")
+	}
+
+	info, err := os.Stat(filepath.Join(dir, "used.json"))
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
+	if !info.ModTime().After(stale) {
+		t.Errorf("mtime = %v, want it advanced past the backdated %v after a hit", info.ModTime(), stale)
+	}
+}
+
 func TestPruneWithZeroLimitsRemovesNothing(t *testing.T) {
 	dir := t.TempDir()
 	store := cache.New(dir)
