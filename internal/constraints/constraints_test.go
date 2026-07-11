@@ -1,9 +1,10 @@
 package constraints_test
 
 import (
-	"reflect"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/constraints"
 	"github.com/ekkert/utilitas/internal/graph"
@@ -13,9 +14,7 @@ import (
 func mustBuild(t *testing.T, projects []project.Project) *graph.Graph {
 	t.Helper()
 	g, err := graph.Build(projects)
-	if err != nil {
-		t.Fatalf("graph.Build() = %v, want success", err)
-	}
+	require.NoError(t, err, "graph.Build() should succeed")
 	return g
 }
 
@@ -26,9 +25,7 @@ func TestCheckReturnsNoViolationsWithoutRules(t *testing.T) {
 	}
 	g := mustBuild(t, projects)
 
-	if violations := constraints.Check(projects, g, nil); len(violations) != 0 {
-		t.Errorf("Check with no rules = %v, want no violations", violations)
-	}
+	assert.Empty(t, constraints.Check(projects, g, nil), "Check with no rules should yield no violations")
 }
 
 func TestDenyRuleFlagsDirectDependency(t *testing.T) {
@@ -41,12 +38,9 @@ func TestDenyRuleFlagsDirectDependency(t *testing.T) {
 
 	violations := constraints.Check(projects, g, rules)
 
-	if len(violations) != 1 {
-		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
-	}
-	if violations[0].Source != "auth" || violations[0].Target != "web" {
-		t.Errorf("violation = %+v, want source auth, target web", violations[0])
-	}
+	require.Len(t, violations, 1)
+	assert.Equal(t, "auth", violations[0].Source)
+	assert.Equal(t, "web", violations[0].Target)
 }
 
 func TestDenyRuleFlagsTransitiveDependency(t *testing.T) {
@@ -60,12 +54,9 @@ func TestDenyRuleFlagsTransitiveDependency(t *testing.T) {
 
 	violations := constraints.Check(projects, g, rules)
 
-	if len(violations) != 1 {
-		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
-	}
-	if violations[0].Source != "auth" || violations[0].Target != "web" {
-		t.Errorf("violation = %+v, want source auth, target web (transitive)", violations[0])
-	}
+	require.Len(t, violations, 1)
+	assert.Equal(t, "auth", violations[0].Source)
+	assert.Equal(t, "web", violations[0].Target)
 }
 
 func TestDenyRuleAllowsUnforbiddenDependency(t *testing.T) {
@@ -76,9 +67,7 @@ func TestDenyRuleAllowsUnforbiddenDependency(t *testing.T) {
 	g := mustBuild(t, projects)
 	rules := []project.ConstraintRule{{Source: "libs/**", Deny: []string{"apps/**"}}}
 
-	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
-		t.Errorf("Check() = %v, want no violations", violations)
-	}
+	assert.Empty(t, constraints.Check(projects, g, rules), "an unforbidden dependency should not be flagged")
 }
 
 func TestAllowRuleFlagsDependencyOutsideAllowlist(t *testing.T) {
@@ -91,12 +80,9 @@ func TestAllowRuleFlagsDependencyOutsideAllowlist(t *testing.T) {
 
 	violations := constraints.Check(projects, g, rules)
 
-	if len(violations) != 1 {
-		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
-	}
-	if violations[0].Source != "auth" || violations[0].Target != "web" {
-		t.Errorf("violation = %+v, want source auth, target web", violations[0])
-	}
+	require.Len(t, violations, 1)
+	assert.Equal(t, "auth", violations[0].Source)
+	assert.Equal(t, "web", violations[0].Target)
 }
 
 func TestAllowRuleAllowsClosureWithinAllowlist(t *testing.T) {
@@ -108,9 +94,7 @@ func TestAllowRuleAllowsClosureWithinAllowlist(t *testing.T) {
 	g := mustBuild(t, projects)
 	rules := []project.ConstraintRule{{Source: "libs/**", Allow: []string{"libs/**", "utils/**"}}}
 
-	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
-		t.Errorf("Check() = %v, want no violations", violations)
-	}
+	assert.Empty(t, constraints.Check(projects, g, rules), "a closure within the allowlist should not be flagged")
 }
 
 func TestDenyOverridesAllowWithinRule(t *testing.T) {
@@ -127,15 +111,9 @@ func TestDenyOverridesAllowWithinRule(t *testing.T) {
 
 	violations := constraints.Check(projects, g, rules)
 
-	if len(violations) != 1 {
-		t.Fatalf("Check() = %d violations, want 1: %v", len(violations), violations)
-	}
-	if violations[0].Target != "experimental" {
-		t.Errorf("violation target = %q, want experimental", violations[0].Target)
-	}
-	if !strings.Contains(violations[0].Reason, "denied") {
-		t.Errorf("violation reason = %q, want it to cite the deny rule", violations[0].Reason)
-	}
+	require.Len(t, violations, 1)
+	assert.Equal(t, "experimental", violations[0].Target)
+	assert.Contains(t, violations[0].Reason, "denied", "violation reason should cite the deny rule")
 }
 
 func TestSourceExcludedFromOwnClosure(t *testing.T) {
@@ -145,9 +123,7 @@ func TestSourceExcludedFromOwnClosure(t *testing.T) {
 	g := mustBuild(t, projects)
 	rules := []project.ConstraintRule{{Source: "apps/**", Deny: []string{"apps/**"}}}
 
-	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
-		t.Errorf("Check() = %v, want no self-violation", violations)
-	}
+	assert.Empty(t, constraints.Check(projects, g, rules), "a source should not violate against its own closure")
 }
 
 func TestSourceGlobFlagsEachMatchingProject(t *testing.T) {
@@ -166,9 +142,7 @@ func TestSourceGlobFlagsEachMatchingProject(t *testing.T) {
 		got = append(got, v.Source+"->"+v.Target)
 	}
 	want := []string{"authlib->web", "corelib->web"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("violations = %v, want %v in order", got, want)
-	}
+	assert.Equal(t, want, got, "violations should be reported in order")
 }
 
 func TestSourceGlobMatchingNoProjectYieldsNoViolations(t *testing.T) {
@@ -179,7 +153,5 @@ func TestSourceGlobMatchingNoProjectYieldsNoViolations(t *testing.T) {
 	g := mustBuild(t, projects)
 	rules := []project.ConstraintRule{{Source: "apps/**", Deny: []string{"libs/**"}}}
 
-	if violations := constraints.Check(projects, g, rules); len(violations) != 0 {
-		t.Errorf("Check() = %v, want no violations for a source matching nothing", violations)
-	}
+	assert.Empty(t, constraints.Check(projects, g, rules), "a source matching nothing should yield no violations")
 }
