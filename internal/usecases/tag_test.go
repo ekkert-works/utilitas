@@ -3,6 +3,9 @@ package usecases_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -15,13 +18,7 @@ func TestPlanTagsNamesEachReleasedProject(t *testing.T) {
 	}.source()
 
 	tags, err := usecases.PlanTags(versionWorkspace(), "main", false, source)
-	if err != nil {
-		t.Fatalf("PlanTags: %v", err)
-	}
-	if len(tags) != 1 {
-		t.Fatalf("tags = %d, want 1", len(tags))
-	}
-	if tags[0].Name != "example.com/api@1.1.0" {
-		t.Errorf("tag name = %q, want example.com/api@1.1.0", tags[0].Name)
-	}
+	require.NoError(t, err)
+	require.Len(t, tags, 1)
+	assert.Equal(t, "example.com/api@1.1.0", tags[0].Name)
 }

@@ -3,6 +3,9 @@ package usecases_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 )
 
@@ -11,17 +14,9 @@ import (
 // depends on it.
 func TestAffectedReturnsProjectsAffectedByChangedFiles(t *testing.T) {
 	names, err := usecases.Affected(affectedWorkspace(), []string{"db/schema.sql"}, true)
-	if err != nil {
-		t.Fatalf("Affected: %v", err)
-	}
+	require.NoError(t, err)
 
-	got := map[string]bool{}
-	for _, name := range names {
-		got[name] = true
-	}
 	for _, name := range []string{"example.com/db", "example.com/api", "example.com/web"} {
-		if !got[name] {
-			t.Errorf("affected = %v, want it to include %q", names, name)
-		}
+		assert.Containsf(t, names, name, "affected should include %q", name)
 	}
 }

@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -19,18 +22,12 @@ func TestPublishSelectsReleasedProjectsPerRegistry(t *testing.T) {
 	}
 
 	actions, err := usecases.PlanPublish(fsys, false)
-	if err != nil {
-		t.Fatalf("PlanPublish: %v", err)
-	}
+	require.NoError(t, err)
 
 	kinds := map[string]publish.Kind{}
 	for _, a := range actions {
 		kinds[a.Project.Name] = a.Kind
 	}
-	if kinds["@org/web"] != publish.Npm {
-		t.Errorf("web kind = %v, want npm", kinds["@org/web"])
-	}
-	if kinds["svc"] != publish.Pypi {
-		t.Errorf("svc kind = %v, want pypi", kinds["svc"])
-	}
+	assert.Equal(t, publish.Npm, kinds["@org/web"], "web kind")
+	assert.Equal(t, publish.Pypi, kinds["svc"], "svc kind")
 }

@@ -1,8 +1,10 @@
 package usecases_test
 
 import (
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
@@ -16,13 +18,8 @@ func TestChangelogRendersEntriesPerProject(t *testing.T) {
 	}.source()
 
 	changelogs, err := usecases.PlanChangelogs(versionWorkspace(), "main", false, source)
-	if err != nil {
-		t.Fatalf("PlanChangelogs: %v", err)
-	}
-	if len(changelogs) != 1 {
-		t.Fatalf("changelogs = %d, want 1", len(changelogs))
-	}
-	if !strings.Contains(changelogs[0].Section, "1.1.0") || !strings.Contains(changelogs[0].Section, "add endpoint") {
-		t.Errorf("section missing the release:\n%s", changelogs[0].Section)
-	}
+	require.NoError(t, err)
+	require.Len(t, changelogs, 1)
+	assert.Contains(t, changelogs[0].Section, "1.1.0", "section should name the new version")
+	assert.Contains(t, changelogs[0].Section, "add endpoint", "section should name the change")
 }

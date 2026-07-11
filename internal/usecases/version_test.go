@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 )
@@ -24,13 +27,7 @@ func TestPlanVersionsComputesBumpsFromCommits(t *testing.T) {
 	}.source()
 
 	entries, err := usecases.PlanVersions(versionWorkspace(), "main", false, source)
-	if err != nil {
-		t.Fatalf("PlanVersions: %v", err)
-	}
-	if len(entries) != 1 {
-		t.Fatalf("entries = %d, want 1", len(entries))
-	}
-	if entries[0].Next != "1.1.0" {
-		t.Errorf("Next = %q, want 1.1.0", entries[0].Next)
-	}
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "1.1.0", entries[0].Next)
 }

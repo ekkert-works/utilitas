@@ -4,6 +4,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/ekkert/utilitas/internal/usecases"
 )
 
@@ -23,13 +26,7 @@ func TestCheckReturnsCyclesAndConstraintViolations(t *testing.T) {
 	}
 
 	result, err := usecases.Check(fsys)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if len(result.Cycles) == 0 {
-		t.Errorf("Cycles = %v, want at least one cycle", result.Cycles)
-	}
-	if len(result.Violations) == 0 {
-		t.Errorf("Violations = %v, want the libs -> apps violation", result.Violations)
-	}
+	require.NoError(t, err)
+	assert.NotEmpty(t, result.Cycles, "want at least one cycle")
+	assert.NotEmpty(t, result.Violations, "want the libs -> apps violation")
 }

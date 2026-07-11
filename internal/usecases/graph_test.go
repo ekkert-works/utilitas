@@ -1,8 +1,10 @@
 package usecases_test
 
 import (
-	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -12,19 +14,11 @@ import (
 // dependency as an edge.
 func TestBuildGraphReturnsProjectsAndEdges(t *testing.T) {
 	g, err := usecases.BuildGraph(affectedWorkspace(), true)
-	if err != nil {
-		t.Fatalf("BuildGraph: %v", err)
-	}
+	require.NoError(t, err)
 
 	for _, want := range []string{"example.com/db", "example.com/api", "example.com/web"} {
-		if !slices.Contains(g.Nodes(), want) {
-			t.Errorf("nodes = %v, want %q", g.Nodes(), want)
-		}
+		assert.Containsf(t, g.Nodes(), want, "nodes should include %q", want)
 	}
-	if deps := g.Dependencies("example.com/api"); !slices.Contains(deps, "example.com/db") {
-		t.Errorf("api dependencies = %v, want example.com/db", deps)
-	}
-	if deps := g.Dependencies("example.com/web"); !slices.Contains(deps, "example.com/api") {
-		t.Errorf("web dependencies = %v, want example.com/api", deps)
-	}
+	assert.Contains(t, g.Dependencies("example.com/api"), "example.com/db", "api should depend on db")
+	assert.Contains(t, g.Dependencies("example.com/web"), "example.com/api", "web should depend on api")
 }

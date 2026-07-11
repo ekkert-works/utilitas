@@ -1,9 +1,11 @@
 package usecases_test
 
 import (
-	"slices"
 	"testing"
 	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/usecases"
 )
@@ -16,10 +18,6 @@ func TestResolveOwnersReturnsOwnersForPath(t *testing.T) {
 	}
 
 	resolved, err := usecases.ResolveOwners(fsys, "services/api/main.go")
-	if err != nil {
-		t.Fatalf("ResolveOwners: %v", err)
-	}
-	if !slices.Contains(resolved, "@org/go-team") {
-		t.Errorf("resolved = %v, want it to include @org/go-team", resolved)
-	}
+	require.NoError(t, err)
+	assert.Contains(t, resolved, "@org/go-team", "should include @org/go-team")
 }
