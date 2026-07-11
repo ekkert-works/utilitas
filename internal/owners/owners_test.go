@@ -1,8 +1,9 @@
 package owners_test
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 
 	"github.com/ekkert/utilitas/internal/owners"
 )
@@ -23,9 +24,7 @@ func TestParseOrdersRulesAndSkipsCommentsAndBlanks(t *testing.T) {
 		{Pattern: "/docs/", Owners: []string{"@org/docs-team"}},
 		{Pattern: "*.go", Owners: []string{"@org/go-team", "@alice"}},
 	}
-	if !reflect.DeepEqual(rules, want) {
-		t.Errorf("Parse = %#v, want %#v", rules, want)
-	}
+	assert.Equal(t, want, rules)
 }
 
 func TestResolveUsesLastMatchingRule(t *testing.T) {
@@ -41,16 +40,14 @@ func TestResolveUsesLastMatchingRule(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, ok := owners.Resolve(rules, tc.path)
-		if !ok || !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("Resolve(%q) = (%v, %v), want %v", tc.path, got, ok, tc.want)
-		}
+		assert.Truef(t, ok, "Resolve(%q) should find an owner", tc.path)
+		assert.Equalf(t, tc.want, got, "Resolve(%q)", tc.path)
 	}
 }
 
 func TestResolveReportsNoMatch(t *testing.T) {
 	rules := []owners.Rule{{Pattern: "/docs/", Owners: []string{"@org/docs-team"}}}
 
-	if _, ok := owners.Resolve(rules, "src/main.go"); ok {
-		t.Error("Resolve reported an owner for a path no rule matches")
-	}
+	_, ok := owners.Resolve(rules, "src/main.go")
+	assert.False(t, ok, "Resolve reported an owner for a path no rule matches")
 }
