@@ -45,3 +45,9 @@ func TestPlanRepoSkipsExistingRootFile(t *testing.T) {
 	assert.False(t, actionFor(t, actions, "myrepo/README.md").Pending, "an existing root file should be skipped, not overwritten")
 	assert.True(t, actionFor(t, actions, "myrepo/go.work").Pending, "an absent root file should still be pending")
 }
+
+func TestPlanRepoRejectsNameWithPathSeparator(t *testing.T) {
+	_, err := bootstrap.PlanRepo(fstest.MapFS{}, "nested/repo", "1.26.4")
+	require.Error(t, err, "a repo name with a path separator should be rejected")
+	assert.Contains(t, err.Error(), "nested/repo")
+}

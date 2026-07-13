@@ -3,8 +3,10 @@
 package bootstrap
 
 import (
+	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 )
 
 // Action is one planned file write. A pending action needs Content written to
@@ -33,6 +35,9 @@ const rootConfigContent = `# utilitas workspace configuration.
 // PlanRepo computes the root scaffold for a new monorepo named name: the
 // workspace files under name/, with goVersion written into go.work.
 func PlanRepo(fsys fs.FS, name, goVersion string) ([]Action, error) {
+	if name == "" || strings.Contains(name, "/") {
+		return nil, fmt.Errorf("invalid repo name %q: must be a single path segment", name)
+	}
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.work"), "go workspace", "go "+goVersion+"\n"),
 		fileAction(fsys, path.Join(name, "utilitas.yaml"), "workspace config", rootConfigContent),
