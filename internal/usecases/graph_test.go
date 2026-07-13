@@ -80,3 +80,10 @@ func TestShowProjectErrorsOnUnknownProject(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "nope", "error should name the unknown project")
 }
+
+func TestWhyPathReturnsTheDependencyPath(t *testing.T) {
+	result, err := usecases.WhyPath(introspectWorkspace(), "frontend", "db", true)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"frontend", "web", "api", "db"}, result.Path)
+}
