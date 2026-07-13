@@ -3,6 +3,7 @@ package usecases
 import (
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/ekkert/utilitas/internal/graph"
 	"github.com/ekkert/utilitas/internal/project"
@@ -20,18 +21,26 @@ func BuildGraph(fsys fs.FS, includeAll bool) (*graph.Graph, error) {
 	return graph.Build(projects)
 }
 
-// ProjectDetail is the introspection result for a single project: its facts and
-// the commands that run its tasks.
+// ProjectDetail is the introspection result for a single project: its facts, the
+// commands that run its tasks, and its dependency relationships in both
+// directions. Each transitive list is the full reachable set excluding the
+// project itself, so it is a superset of the matching direct list. All lists are
+// sorted.
 type ProjectDetail struct {
-	Name     string
-	Language project.Language
-	Root     string
-	Tasks    map[string]string
+	Name                   string
+	Language               project.Language
+	Root                   string
+	Tasks                  map[string]string
+	Dependencies           []string
+	TransitiveDependencies []string
+	Dependents             []string
+	TransitiveDependents   []string
 }
 
 // ShowProject discovers the managed projects and returns the named project's
-// facts. It errors when no managed project has that name. By default only opted-in
-// projects are considered; includeAll considers every discovered project.
+// facts and dependency relationships. It errors when no managed project has that
+// name. By default only opted-in projects are considered; includeAll considers
+// every discovered project.
 func ShowProject(fsys fs.FS, name string, includeAll bool) (ProjectDetail, error) {
 	projects, err := ListProjects(fsys, includeAll)
 	if err != nil {
@@ -41,12 +50,40 @@ func ShowProject(fsys fs.FS, name string, includeAll bool) (ProjectDetail, error
 	if !ok {
 		return ProjectDetail{}, fmt.Errorf("unknown project %q", name)
 	}
+	g, err := graph.Build(projects)
+	if err != nil {
+		return ProjectDetail{}, err
+	}
 	return ProjectDetail{
-		Name:     target.Name,
-		Language: target.Language,
-		Root:     target.Root,
-		Tasks:    task.ResolvedCommands(target),
+		Name:                   target.Name,
+		Language:               target.Language,
+		Root:                   target.Root,
+		Tasks:                  task.ResolvedCommands(target),
+		Dependencies:           sortedNames(g.Dependencies(name)),
+		TransitiveDependencies: sortedNames(withoutSelf(g.DependencyClosure([]string{name}), name)),
+		Dependents:             sortedNames(g.Dependents(name)),
+		TransitiveDependents:   sortedNames(withoutSelf(g.DependentsClosure([]string{name}), name)),
 	}, nil
+}
+
+// sortedNames returns a sorted copy, so callers never see the graph's internal
+// slices or discovery order.
+func sortedNames(names []string) []string {
+	out := slices.Clone(names)
+	slices.Sort(out)
+	return out
+}
+
+// withoutSelf drops the project's own name from a closure, leaving only the
+// projects it reaches.
+func withoutSelf(names []string, self string) []string {
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		if name != self {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // findProject returns the project with the given name, or false when none has it.
