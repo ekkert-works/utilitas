@@ -79,6 +79,15 @@ func TestExplicitTasksMapReplacesLanguageDefaults(t *testing.T) {
 	assert.False(t, ok, "ResolveCommand fell back to the language default for a project with an explicit tasks map")
 }
 
+func TestResolvedCommandsFallsBackToLanguageDefaults(t *testing.T) {
+	p := project.Project{Language: project.Go}
+
+	got := task.ResolvedCommands(p)
+
+	want := map[string]string{"build": "go build ./...", "test": "go test ./..."}
+	assert.Equal(t, want, got)
+}
+
 type fakeRunner struct {
 	gotWorkdir string
 	gotCommand string
