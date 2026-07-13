@@ -81,7 +81,16 @@ type DependencyPath struct {
 // holds. By default only opted-in projects are considered; includeAll considers
 // every discovered project.
 func WhyPath(fsys fs.FS, from, to string, includeAll bool) (DependencyPath, error) {
-	g, err := BuildGraph(fsys, includeAll)
+	projects, err := ListProjects(fsys, includeAll)
+	if err != nil {
+		return DependencyPath{}, err
+	}
+	for _, name := range []string{from, to} {
+		if _, ok := findProject(projects, name); !ok {
+			return DependencyPath{}, fmt.Errorf("unknown project %q", name)
+		}
+	}
+	g, err := graph.Build(projects)
 	if err != nil {
 		return DependencyPath{}, err
 	}

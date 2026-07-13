@@ -96,3 +96,13 @@ func TestWhyPathFlagsTheReverseRelationship(t *testing.T) {
 	assert.Nil(t, result.Path, "there is no forward path from db to frontend")
 	assert.True(t, result.ReverseExists, "frontend depends on db, so the reverse holds")
 }
+
+func TestWhyPathErrorsOnUnknownProject(t *testing.T) {
+	_, fromErr := usecases.WhyPath(introspectWorkspace(), "nope", "db", true)
+	require.Error(t, fromErr)
+	assert.ErrorContains(t, fromErr, "nope", "error should name the unknown source")
+
+	_, toErr := usecases.WhyPath(introspectWorkspace(), "db", "nope", true)
+	require.Error(t, toErr)
+	assert.ErrorContains(t, toErr, "nope", "error should name the unknown target")
+}
