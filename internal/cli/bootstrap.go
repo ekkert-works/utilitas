@@ -20,6 +20,17 @@ func RunBootstrapRepo(root, name, goVersion string, dryRun bool, out io.Writer) 
 	return applyBootstrap(out, root, actions, dryRun)
 }
 
+// RunBootstrapApp scaffolds a Go application named name under root with module
+// path modulePath: it writes the hexagonal skeleton, registers the app in the
+// root go.work, and reports what it did. It never overwrites an existing file.
+func RunBootstrapApp(root, name, modulePath, goVersion string, dryRun bool, out io.Writer) error {
+	actions, err := usecases.BootstrapApp(os.DirFS(root), name, modulePath, goVersion)
+	if err != nil {
+		return err
+	}
+	return applyBootstrap(out, root, actions, dryRun)
+}
+
 func applyBootstrap(out io.Writer, root string, actions []bootstrap.Action, dryRun bool) error {
 	for _, action := range actions {
 		switch {
