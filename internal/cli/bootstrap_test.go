@@ -25,3 +25,16 @@ func TestBootstrapRepoWritesRootFiles(t *testing.T) {
 	assert.Contains(t, work, "go 1.26.4", "go.work should carry the Go version")
 	assert.Contains(t, out.String(), "create", "report should print a create line")
 }
+
+func TestBootstrapRepoDryRunWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+
+	var out bytes.Buffer
+	require.NoError(t, cli.RunBootstrapRepo(dir, "myrepo", "1.26.4", true, &out))
+
+	for _, rel := range []string{"myrepo/go.work", "myrepo/utilitas.yaml", "myrepo/.gitignore", "myrepo/README.md"} {
+		_, ok := readWorkspaceFile(t, dir, rel)
+		assert.Falsef(t, ok, "dry-run must not write %s", rel)
+	}
+	assert.Contains(t, out.String(), "plan", "dry-run should report planned actions")
+}

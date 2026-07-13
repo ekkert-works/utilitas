@@ -17,19 +17,22 @@ func RunBootstrapRepo(root, name, goVersion string, dryRun bool, out io.Writer) 
 	if err != nil {
 		return err
 	}
-	return applyBootstrap(out, root, actions)
+	return applyBootstrap(out, root, actions, dryRun)
 }
 
-func applyBootstrap(out io.Writer, root string, actions []bootstrap.Action) error {
+func applyBootstrap(out io.Writer, root string, actions []bootstrap.Action, dryRun bool) error {
 	for _, action := range actions {
-		if !action.Pending {
+		switch {
+		case !action.Pending:
 			fmt.Fprintf(out, "  skip    %s (%s)\n", action.Description, action.Path)
-			continue
+		case dryRun:
+			fmt.Fprintf(out, "  plan    %s (%s)\n", action.Description, action.Path)
+		default:
+			if err := writeUnder(root, action.Path, action.Content); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "  create  %s (%s)\n", action.Description, action.Path)
 		}
-		if err := writeUnder(root, action.Path, action.Content); err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "  create  %s (%s)\n", action.Description, action.Path)
 	}
 	return nil
 }
