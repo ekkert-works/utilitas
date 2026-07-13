@@ -27,6 +27,62 @@ project-oriented commands manage only opted-in projects by default and accept
 
 ## Commands
 
+### bootstrap
+
+Scaffolds a new Go monorepo, or a new application within one, in the hexagonal
+layout utilitas expects. It never overwrites an existing file, and `--dry-run`
+previews the plan on either subcommand.
+
+`bootstrap repo <name>` writes the workspace root into a new `<name>/` directory:
+
+```sh
+utilitas bootstrap repo demo
+utilitas bootstrap repo demo --dry-run
+```
+
+```
+  create  go workspace (demo/go.work)
+  create  workspace config (demo/utilitas.yaml)
+  create  ignore the cache directory (demo/.gitignore)
+  create  readme (demo/README.md)
+```
+
+`bootstrap app <name>` scaffolds one application as its own Go module and
+registers it in the root `go.work`. Run it from the repository root:
+
+```sh
+utilitas bootstrap app payments
+utilitas bootstrap app my-service                  # a hyphenated name is allowed
+utilitas bootstrap app payments --module example.com/team
+```
+
+```
+  create  go module (payments/go.mod)
+  create  entry point (payments/cmd/payments/main.go)
+  create  domain package (payments/internal/payments/doc.go)
+  create  use cases package (payments/internal/usecases/doc.go)
+  create  adapters package (payments/internal/adapters/doc.go)
+  create  boundary test (payments/internal/architecture/boundary_test.go)
+  create  project config (payments/utilitas.yaml)
+  create  register payments in go.work (go.work)
+```
+
+The application is a framework-free domain (`internal/<name>`) surrounded by
+`internal/usecases` and `internal/adapters`, with an entry point under
+`cmd/<name>` and an architecture test (`internal/architecture/boundary_test.go`)
+that fails the build if the domain imports an adapter. It builds and tests with
+no third-party dependencies.
+
+The module path is `<prefix>/<name>`. The prefix comes from the repository's
+`origin` git remote (`git@github.com:org/repo.git` and
+`https://github.com/org/repo` both give `github.com/org/repo`); `--module` sets
+the prefix explicitly, which is needed when there is no remote yet. A hyphenated
+name keeps the hyphen in the directory, module path, and binary, while its domain
+package drops it (`my-service` gives package `myservice`).
+
+Re-running either subcommand reports each already-present file as `skip`, and
+`bootstrap app` reports an already-registered `go.work` entry as `skip` too.
+
 ### onboarding
 
 Sets up the workspace for utilitas and shows example commands. Run this first.
