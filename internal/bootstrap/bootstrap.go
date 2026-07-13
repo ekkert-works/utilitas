@@ -5,6 +5,7 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
+	"go/token"
 	"io/fs"
 	"path"
 	"strings"
@@ -72,6 +73,9 @@ package adapters
 // PlanApp computes the hexagonal skeleton for a Go application named name: a
 // per-app module at name/ with module path modulePath and goVersion in go.mod.
 func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
+	if !token.IsIdentifier(name) {
+		return nil, fmt.Errorf("invalid app name %q: must be a valid Go package identifier", name)
+	}
 	work, err := goWorkAction(fsys, name, goVersion)
 	if err != nil {
 		return nil, err
