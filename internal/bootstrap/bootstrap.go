@@ -3,6 +3,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -71,6 +72,10 @@ package adapters
 // PlanApp computes the hexagonal skeleton for a Go application named name: a
 // per-app module at name/ with module path modulePath and goVersion in go.mod.
 func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
+	work, err := goWorkAction(fsys, name, goVersion)
+	if err != nil {
+		return nil, err
+	}
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
 		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
@@ -79,7 +84,26 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
 		fileAction(fsys, path.Join(name, "internal", "architecture", "boundary_test.go"), "boundary test", boundaryTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "utilitas.yaml"), "project config", appConfigContent(name)),
+		work,
 	}, nil
+}
+
+// goWorkAction registers the app in the root go.work, creating the file with the
+// Go version when it does not exist yet.
+func goWorkAction(fsys fs.FS, name, goVersion string) (Action, error) {
+	_, err := fs.ReadFile(fsys, "go.work")
+	if errors.Is(err, fs.ErrNotExist) {
+		content := "go " + goVersion + "\n\n" + useDirective(name) + "\n"
+		return Action{Description: "register " + name + " in go.work", Path: "go.work", Content: content, Pending: true}, nil
+	}
+	if err != nil {
+		return Action{}, err
+	}
+	return Action{Path: "go.work"}, nil
+}
+
+func useDirective(name string) string {
+	return "use ./" + name
 }
 
 func goModContent(modulePath, goVersion string) string {
