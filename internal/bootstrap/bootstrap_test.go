@@ -75,3 +75,14 @@ func TestPlanAppScaffoldsHexagonalSkeleton(t *testing.T) {
 	assert.Contains(t, actionFor(t, actions, "payments/internal/payments/doc.go").Content, "package payments")
 	assert.Contains(t, actionFor(t, actions, "payments/utilitas.yaml").Content, "name: payments")
 }
+
+func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	boundary := actionFor(t, actions, "payments/internal/architecture/boundary_test.go").Content
+
+	assert.Contains(t, boundary, "github.com/org/repo/payments", "boundary test should carry the app module path")
+	assert.Contains(t, boundary, "/internal/adapters", "boundary test should forbid importing the adapters package")
+	assert.NotContains(t, boundary, "testify", "boundary test should import only the standard library")
+}
