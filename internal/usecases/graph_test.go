@@ -62,3 +62,14 @@ func TestShowProjectReturnsFacts(t *testing.T) {
 	assert.Equal(t, "api", detail.Root)
 	assert.Equal(t, map[string]string{"build": "go build ./...", "test": "go test ./..."}, detail.Tasks)
 }
+
+func TestShowProjectReturnsDependencyLists(t *testing.T) {
+	detail, err := usecases.ShowProject(introspectWorkspace(), "api", true)
+	require.NoError(t, err)
+
+	// api → db → util downward, frontend → web → api upward.
+	assert.Equal(t, []string{"db"}, detail.Dependencies)
+	assert.Equal(t, []string{"db", "util"}, detail.TransitiveDependencies)
+	assert.Equal(t, []string{"web"}, detail.Dependents)
+	assert.Equal(t, []string{"frontend", "web"}, detail.TransitiveDependents)
+}
