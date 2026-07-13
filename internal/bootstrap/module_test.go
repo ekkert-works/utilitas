@@ -14,3 +14,14 @@ func TestModulePrefixFromScpStyleRemote(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "github.com/org/repo", prefix)
 }
+
+func TestModulePrefixFromHttpsRemote(t *testing.T) {
+	for _, remote := range []string{
+		"https://github.com/org/repo.git",
+		"https://github.com/org/repo",
+	} {
+		prefix, err := bootstrap.ModulePrefixFromRemote(remote)
+		require.NoErrorf(t, err, "remote %q should parse", remote)
+		assert.Equalf(t, "github.com/org/repo", prefix, "remote %q", remote)
+	}
+}
