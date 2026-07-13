@@ -95,10 +95,6 @@ func appConfigContent(name string) string {
 	return "name: " + name + "\ntasks:\n  build: go build ./...\n  test: go test ./...\n"
 }
 
-func boundaryTestContent(modulePath string) string {
-	return "package architecture_test\n"
-}
-
 func readmeContent(name string) string {
 	return "# " + name + `
 
