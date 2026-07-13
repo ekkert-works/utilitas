@@ -76,3 +76,21 @@ func TestBootstrapAppDryRunWritesNothing(t *testing.T) {
 	assert.NotContains(t, work, "use ./payments", "dry-run must not modify go.work")
 	assert.Contains(t, out.String(), "plan", "dry-run should report planned actions")
 }
+
+func TestBootstrapCommandRegistersSubcommands(t *testing.T) {
+	subs := map[string]bool{}
+	found := false
+	for _, c := range cli.NewRootCommand().Commands() {
+		if c.Name() != "bootstrap" {
+			continue
+		}
+		found = true
+		for _, sub := range c.Commands() {
+			subs[sub.Name()] = true
+		}
+	}
+
+	require.True(t, found, "bootstrap command should be registered")
+	assert.True(t, subs["repo"], "bootstrap should have a repo subcommand")
+	assert.True(t, subs["app"], "bootstrap should have an app subcommand")
+}
