@@ -51,3 +51,27 @@ func TestPlanRepoRejectsNameWithPathSeparator(t *testing.T) {
 	require.Error(t, err, "a repo name with a path separator should be rejected")
 	assert.Contains(t, err.Error(), "nested/repo")
 }
+
+func TestPlanAppScaffoldsHexagonalSkeleton(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	for _, path := range []string{
+		"payments/go.mod",
+		"payments/cmd/payments/main.go",
+		"payments/internal/payments/doc.go",
+		"payments/internal/usecases/doc.go",
+		"payments/internal/adapters/doc.go",
+		"payments/internal/architecture/boundary_test.go",
+		"payments/utilitas.yaml",
+	} {
+		assert.Truef(t, actionFor(t, actions, path).Pending, "%s should be pending on a fresh app", path)
+	}
+
+	goMod := actionFor(t, actions, "payments/go.mod").Content
+	assert.Contains(t, goMod, "module github.com/org/repo/payments", "go.mod should carry the module path")
+	assert.Contains(t, goMod, "go 1.26.4", "go.mod should carry the Go version")
+	assert.Contains(t, actionFor(t, actions, "payments/cmd/payments/main.go").Content, "package main")
+	assert.Contains(t, actionFor(t, actions, "payments/internal/payments/doc.go").Content, "package payments")
+	assert.Contains(t, actionFor(t, actions, "payments/utilitas.yaml").Content, "name: payments")
+}
