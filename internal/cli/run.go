@@ -116,7 +116,7 @@ func logProject(logger *slog.Logger, taskName string, r task.ProjectResult) {
 	logger.Info("task finished",
 		"task", taskName,
 		"project", r.Project.Name,
-		"status", statusOf(r),
+		"status", statusWord(r.Status()),
 		"cached", r.Cached,
 		"exitCode", r.Result.ExitCode,
 		"durationMs", r.Duration.Milliseconds(),
@@ -127,14 +127,14 @@ func logProject(logger *slog.Logger, taskName string, r task.ProjectResult) {
 func logRunSummary(logger *slog.Logger, taskName string, results []task.ProjectResult, elapsed time.Duration) {
 	var ran, cached, skipped, failed, notask int
 	for _, r := range results {
-		switch {
-		case r.NoTask:
+		switch r.Status() {
+		case task.StatusNoTask:
 			notask++
-		case r.Skipped:
+		case task.StatusSkipped:
 			skipped++
-		case !succeeded(r):
+		case task.StatusError, task.StatusFailed:
 			failed++
-		case r.Cached:
+		case task.StatusCached:
 			cached++
 		default:
 			ran++
@@ -176,7 +176,7 @@ func writeSummary(out io.Writer, results []task.ProjectResult, asJSON, color boo
 func runOutcome(results []task.ProjectResult) error {
 	var failures []string
 	for _, r := range results {
-		if !succeeded(r) {
+		if !r.Succeeded() {
 			failures = append(failures, r.Project.Name)
 		}
 	}
@@ -186,24 +186,18 @@ func runOutcome(results []task.ProjectResult) error {
 	return fmt.Errorf("%d of %d projects failed: %s", len(failures), len(results), strings.Join(failures, ", "))
 }
 
-// succeeded reports whether a project's task passed. A cached result counts as
-// success; a skipped project does not, because a dependency of it failed.
-func succeeded(r task.ProjectResult) bool {
-	return r.Err == nil && !r.Skipped && r.Result.ExitCode == 0
-}
-
-// statusOf names the outcome of a project's task for display.
-func statusOf(r task.ProjectResult) string {
-	switch {
-	case r.NoTask:
+// statusWord is the display word for a task status.
+func statusWord(s task.Status) string {
+	switch s {
+	case task.StatusNoTask:
 		return "n/a"
-	case r.Skipped:
+	case task.StatusSkipped:
 		return "skipped"
-	case r.Err != nil:
+	case task.StatusError:
 		return "error"
-	case r.Cached:
+	case task.StatusCached:
 		return "cached"
-	case r.Result.ExitCode != 0:
+	case task.StatusFailed:
 		return "failed"
 	default:
 		return "ok"
@@ -219,7 +213,7 @@ func writeRunText(out io.Writer, results []task.ProjectResult, color bool) error
 	statusWidth := len("STATUS")
 	statuses := make([]string, len(results))
 	for i, r := range results {
-		statuses[i] = statusOf(r)
+		statuses[i] = statusWord(r.Status())
 		nameWidth = max(nameWidth, len(r.Project.Name))
 		statusWidth = max(statusWidth, len(statuses[i]))
 	}
@@ -249,7 +243,7 @@ func writeFailureDetails(out io.Writer, results []task.ProjectResult) error {
 		if detail == "" {
 			continue
 		}
-		if _, err := fmt.Fprintf(out, "\n%s %s:\n%s\n", r.Project.Name, statusOf(r), detail); err != nil {
+		if _, err := fmt.Fprintf(out, "\n%s %s:\n%s\n", r.Project.Name, statusWord(r.Status()), detail); err != nil {
 			return err
 		}
 	}
@@ -277,7 +271,7 @@ type runView struct {
 func writeRunJSON(out io.Writer, results []task.ProjectResult) error {
 	views := make([]runView, len(results))
 	for i, r := range results {
-		views[i] = runView{Name: r.Project.Name, Status: statusOf(r), ExitCode: r.Result.ExitCode}
+		views[i] = runView{Name: r.Project.Name, Status: statusWord(r.Status()), ExitCode: r.Result.ExitCode}
 	}
 
 	encoded, err := json.MarshalIndent(views, "", "  ")
