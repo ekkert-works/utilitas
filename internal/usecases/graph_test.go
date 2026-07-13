@@ -87,3 +87,12 @@ func TestWhyPathReturnsTheDependencyPath(t *testing.T) {
 
 	assert.Equal(t, []string{"frontend", "web", "api", "db"}, result.Path)
 }
+
+func TestWhyPathFlagsTheReverseRelationship(t *testing.T) {
+	// db does not depend on frontend, but frontend transitively depends on db.
+	result, err := usecases.WhyPath(introspectWorkspace(), "db", "frontend", true)
+	require.NoError(t, err)
+
+	assert.Nil(t, result.Path, "there is no forward path from db to frontend")
+	assert.True(t, result.ReverseExists, "frontend depends on db, so the reverse holds")
+}
