@@ -51,3 +51,26 @@ func TestDependencyClosureStopsAtSharedDependency(t *testing.T) {
 	want := []string{"b", "d"}
 	assert.Equal(t, want, got)
 }
+
+// chainGraph builds a → b → c (a depends on b, b depends on c).
+func chainGraph(t *testing.T) *graph.Graph {
+	t.Helper()
+	projects := []project.Project{
+		{Name: "a", Language: project.Go, DependsOn: []string{"b"}},
+		{Name: "b", Language: project.Go, DependsOn: []string{"c"}},
+		{Name: "c", Language: project.Go},
+	}
+	g, err := graph.Build(projects)
+	require.NoError(t, err)
+	return g
+}
+
+func TestDependentsClosureIncludesTransitiveDependents(t *testing.T) {
+	g := chainGraph(t)
+
+	got := g.DependentsClosure([]string{"c"})
+
+	// c is depended on by b, which is depended on by a.
+	want := []string{"a", "b", "c"}
+	assert.Equal(t, want, got)
+}
