@@ -113,6 +113,45 @@ web
 `--format=json` emits `{ "nodes": [...], "edges": [{"from": ..., "to": ...}] }`. The
 older `--json` flag is a deprecated alias for `--format=json`.
 
+#### graph show
+
+Prints one project's facts and its dependency relationships: language, root, the
+commands that run its tasks, and its direct and transitive dependencies and
+dependents.
+
+```sh
+utilitas graph show api
+utilitas graph show api --format=json
+```
+
+```
+api
+language: go
+root: services/api
+tasks:
+  build: go build ./...
+  test: go test ./...
+dependencies: db
+transitive dependencies: db, util
+dependents: web
+transitive dependents: frontend, web
+```
+
+#### graph why
+
+Prints the shortest dependency path from one project to another, explaining why the
+first depends on the second. When there is no such path it says so, and notes when the
+reverse dependency holds instead.
+
+```sh
+utilitas graph why frontend db   # frontend -> web -> api -> db
+utilitas graph why db frontend   # no dependency path from db to frontend; frontend depends on db
+utilitas graph why frontend db --format=json
+```
+
+Both subcommands default to the opted-in projects and take `--include-unconfigured` to
+consider every discovered project, and `--format` to select `text` (default) or `json`.
+
 ### affected
 
 Lists the projects affected by the changes on the current branch: those whose own
