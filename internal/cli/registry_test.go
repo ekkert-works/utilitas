@@ -12,7 +12,7 @@ import (
 // exposes, so the self-registration wiring cannot silently drop one.
 func TestNewRootCommandRegistersEveryCommand(t *testing.T) {
 	want := []string{
-		"affected", "changelog", "check", "graph", "list",
+		"affected", "bootstrap", "changelog", "check", "graph", "list",
 		"onboarding", "owners", "publish", "release", "run",
 		"tag", "version",
 	}
