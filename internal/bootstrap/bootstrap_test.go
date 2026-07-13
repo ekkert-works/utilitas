@@ -33,3 +33,15 @@ func TestPlanRepoScaffoldsRootFiles(t *testing.T) {
 	assert.Contains(t, actionFor(t, actions, "myrepo/.gitignore").Content, ".utilitas/", "gitignore should ignore the cache dir")
 	assert.Contains(t, actionFor(t, actions, "myrepo/README.md").Content, "myrepo", "README should name the repo")
 }
+
+func TestPlanRepoSkipsExistingRootFile(t *testing.T) {
+	fsys := fstest.MapFS{
+		"myrepo/README.md": &fstest.MapFile{Data: []byte("# keep me\n")},
+	}
+
+	actions, err := bootstrap.PlanRepo(fsys, "myrepo", "1.26.4")
+	require.NoError(t, err)
+
+	assert.False(t, actionFor(t, actions, "myrepo/README.md").Pending, "an existing root file should be skipped, not overwritten")
+	assert.True(t, actionFor(t, actions, "myrepo/go.work").Pending, "an absent root file should still be pending")
+}

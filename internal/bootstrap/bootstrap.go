@@ -34,11 +34,20 @@ const rootConfigContent = `# utilitas workspace configuration.
 // workspace files under name/, with goVersion written into go.work.
 func PlanRepo(fsys fs.FS, name, goVersion string) ([]Action, error) {
 	return []Action{
-		{Description: "go workspace", Path: path.Join(name, "go.work"), Content: "go " + goVersion + "\n", Pending: true},
-		{Description: "workspace config", Path: path.Join(name, "utilitas.yaml"), Content: rootConfigContent, Pending: true},
-		{Description: "ignore the cache directory", Path: path.Join(name, ".gitignore"), Content: gitignoreContent, Pending: true},
-		{Description: "readme", Path: path.Join(name, "README.md"), Content: readmeContent(name), Pending: true},
+		fileAction(fsys, path.Join(name, "go.work"), "go workspace", "go "+goVersion+"\n"),
+		fileAction(fsys, path.Join(name, "utilitas.yaml"), "workspace config", rootConfigContent),
+		fileAction(fsys, path.Join(name, ".gitignore"), "ignore the cache directory", gitignoreContent),
+		fileAction(fsys, path.Join(name, "README.md"), "readme", readmeContent(name)),
 	}, nil
+}
+
+// fileAction plans a file write, marking it pending only when the target is
+// absent so an existing file is never overwritten.
+func fileAction(fsys fs.FS, filePath, description, content string) Action {
+	if _, err := fs.Stat(fsys, filePath); err == nil {
+		return Action{Description: description + " (exists)", Path: filePath}
+	}
+	return Action{Description: description, Path: filePath, Content: content, Pending: true}
 }
 
 func readmeContent(name string) string {
