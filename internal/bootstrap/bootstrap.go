@@ -91,7 +91,7 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 // goWorkAction registers the app in the root go.work, creating the file with the
 // Go version when it does not exist yet.
 func goWorkAction(fsys fs.FS, name, goVersion string) (Action, error) {
-	_, err := fs.ReadFile(fsys, "go.work")
+	existing, err := fs.ReadFile(fsys, "go.work")
 	if errors.Is(err, fs.ErrNotExist) {
 		content := "go " + goVersion + "\n\n" + useDirective(name) + "\n"
 		return Action{Description: "register " + name + " in go.work", Path: "go.work", Content: content, Pending: true}, nil
@@ -99,11 +99,25 @@ func goWorkAction(fsys fs.FS, name, goVersion string) (Action, error) {
 	if err != nil {
 		return Action{}, err
 	}
-	return Action{Path: "go.work"}, nil
+	return Action{
+		Description: "register " + name + " in go.work",
+		Path:        "go.work",
+		Content:     appendLine(string(existing), useDirective(name)),
+		Pending:     true,
+	}, nil
 }
 
 func useDirective(name string) string {
 	return "use ./" + name
+}
+
+// appendLine adds line to content, ensuring a trailing newline first so the new
+// line stands on its own.
+func appendLine(content, line string) string {
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	return content + line + "\n"
 }
 
 func goModContent(modulePath, goVersion string) string {
