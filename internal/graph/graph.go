@@ -3,6 +3,7 @@ package graph
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -195,6 +196,43 @@ func (g *Graph) DependentsClosure(names []string) []string {
 		}
 	}
 	return closure
+}
+
+// Path returns the shortest dependency path from one project to another, as the
+// sequence of names from `from` through to `to` inclusive. It follows dependency
+// edges, so a path means `from` transitively depends on `to`. It returns nil when
+// no such path exists.
+func (g *Graph) Path(from, to string) []string {
+	// previous maps a reached node to the node it was reached from; the empty
+	// string marks the start, which no project name can be.
+	previous := map[string]string{from: ""}
+	queue := []string{from}
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		for _, dep := range g.edges[name] {
+			if _, seen := previous[dep]; seen {
+				continue
+			}
+			previous[dep] = name
+			if dep == to {
+				return tracePath(previous, to)
+			}
+			queue = append(queue, dep)
+		}
+	}
+	return nil
+}
+
+// tracePath walks the previous-links back from `to` to the start and returns the
+// path in forward order.
+func tracePath(previous map[string]string, to string) []string {
+	var path []string
+	for at := to; at != ""; at = previous[at] {
+		path = append(path, at)
+	}
+	slices.Reverse(path)
+	return path
 }
 
 // TopologicalOrder returns the project names ordered so every dependency comes
