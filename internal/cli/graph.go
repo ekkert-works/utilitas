@@ -44,6 +44,7 @@ func newGraphCommand(a *app) *cobra.Command {
 	_ = graphCmd.Flags().MarkHidden("json")
 	graphCmd.MarkFlagsMutuallyExclusive("json", "format")
 	graphCmd.Flags().BoolVar(&graphAll, "include-unconfigured", false, "include projects without a utilitas.yaml")
+	graphCmd.AddCommand(newGraphShowCommand(a))
 	return graphCmd
 }
 
