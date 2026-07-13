@@ -1,0 +1,35 @@
+package bootstrap_test
+
+import (
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/ekkert/utilitas/internal/bootstrap"
+)
+
+func actionFor(t *testing.T, actions []bootstrap.Action, path string) bootstrap.Action {
+	t.Helper()
+	for _, a := range actions {
+		if a.Path == path {
+			return a
+		}
+	}
+	require.Failf(t, "action not found", "no action for path %q in %+v", path, actions)
+	return bootstrap.Action{}
+}
+
+func TestPlanRepoScaffoldsRootFiles(t *testing.T) {
+	actions, err := bootstrap.PlanRepo(fstest.MapFS{}, "myrepo", "1.26.4")
+	require.NoError(t, err)
+
+	for _, path := range []string{"myrepo/go.work", "myrepo/utilitas.yaml", "myrepo/.gitignore", "myrepo/README.md"} {
+		assert.Truef(t, actionFor(t, actions, path).Pending, "%s should be pending on a fresh repo", path)
+	}
+
+	assert.Contains(t, actionFor(t, actions, "myrepo/go.work").Content, "go 1.26.4", "go.work should carry the Go version")
+	assert.Contains(t, actionFor(t, actions, "myrepo/.gitignore").Content, ".utilitas/", "gitignore should ignore the cache dir")
+	assert.Contains(t, actionFor(t, actions, "myrepo/README.md").Content, "myrepo", "README should name the repo")
+}
