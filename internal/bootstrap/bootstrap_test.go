@@ -86,3 +86,13 @@ func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
 	assert.Contains(t, boundary, "/internal/adapters", "boundary test should forbid importing the adapters package")
 	assert.NotContains(t, boundary, "testify", "boundary test should import only the standard library")
 }
+
+func TestPlanAppCreatesGoWorkWhenAbsent(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	work := actionFor(t, actions, "go.work")
+	assert.True(t, work.Pending, "go.work should be created when absent")
+	assert.Contains(t, work.Content, "use ./payments", "go.work should register the app")
+	assert.Contains(t, work.Content, "go 1.26.4", "a new go.work should carry the Go version")
+}
