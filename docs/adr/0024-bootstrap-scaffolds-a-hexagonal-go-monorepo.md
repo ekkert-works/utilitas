@@ -37,9 +37,11 @@ module was rejected because utilitas would then see one project rather than a mo
 projects. An `apps/` grouping directory was rejected to keep the layout flat.
 
 Each application mirrors this repository's own layout: `cmd/<name>/main.go`, a domain package
-`internal/<name>`, `internal/usecases`, `internal/adapters`, and
-`internal/architecture/boundary_test.go`. The application name must be a valid Go package
-identifier, so the directory, package clause, and module suffix stay consistent.
+under `internal/`, `internal/usecases`, `internal/adapters`, and
+`internal/architecture/boundary_test.go`. The application name may contain hyphens: the
+directory, module path, and binary keep them, while the domain package drops them to stay a
+valid Go package identifier, so `my-service` yields the package `myservice` under
+`internal/myservice`.
 
 The module path is derived from the repository's `origin` git remote:
 `git@github.com:org/repo.git` and `https://github.com/org/repo` both yield `github.com/org/repo`,
