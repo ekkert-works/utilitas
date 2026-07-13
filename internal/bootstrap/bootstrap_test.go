@@ -121,3 +121,15 @@ func TestPlanAppSkipsGoWorkWhenAlreadyRegistered(t *testing.T) {
 
 	assert.False(t, actionFor(t, actions, "go.work").Pending, "go.work should be skipped when the app is already registered")
 }
+
+func TestPlanAppSkipsExistingAppFile(t *testing.T) {
+	fsys := fstest.MapFS{
+		"payments/go.mod": &fstest.MapFile{Data: []byte("module keep.me\n")},
+	}
+
+	actions, err := bootstrap.PlanApp(fsys, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	assert.False(t, actionFor(t, actions, "payments/go.mod").Pending, "an existing app file should be skipped, not overwritten")
+	assert.True(t, actionFor(t, actions, "payments/utilitas.yaml").Pending, "an absent app file should still be pending")
+}
