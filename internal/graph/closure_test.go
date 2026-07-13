@@ -74,3 +74,13 @@ func TestDependentsClosureIncludesTransitiveDependents(t *testing.T) {
 	want := []string{"a", "b", "c"}
 	assert.Equal(t, want, got)
 }
+
+func TestDependentsClosureDeduplicatesSharedDependents(t *testing.T) {
+	g := diamondGraph(t)
+
+	got := g.DependentsClosure([]string{"d"})
+
+	// a reaches d through both b and c but appears once.
+	want := []string{"a", "b", "c", "d"}
+	assert.Equal(t, want, got)
+}
