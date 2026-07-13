@@ -40,8 +40,13 @@ func DefaultCommands(language project.Language) map[string]string {
 }
 
 // ResolvedCommands returns every task defined for the project mapped to the
-// command that runs it, with config overrides already applied.
+// command that runs it, with config overrides already applied. A project that
+// declares its own tasks is taken at its word; one that declares none falls back
+// to the language defaults, mirroring ResolveCommand.
 func ResolvedCommands(p project.Project) map[string]string {
+	if p.Tasks != nil {
+		return maps.Clone(p.Tasks)
+	}
 	return DefaultCommands(p.Language)
 }
 
