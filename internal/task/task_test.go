@@ -88,6 +88,19 @@ func TestResolvedCommandsFallsBackToLanguageDefaults(t *testing.T) {
 	assert.Equal(t, want, got)
 }
 
+func TestResolvedCommandsUsesDeclaredTasks(t *testing.T) {
+	p := project.Project{
+		Language: project.Node,
+		Tasks:    map[string]string{"lint": "npm run lint"},
+	}
+
+	got := task.ResolvedCommands(p)
+
+	// A declared tasks map is the project's complete set; language defaults drop.
+	want := map[string]string{"lint": "npm run lint"}
+	assert.Equal(t, want, got)
+}
+
 type fakeRunner struct {
 	gotWorkdir string
 	gotCommand string
