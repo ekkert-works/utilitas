@@ -61,3 +61,18 @@ func TestBootstrapAppWritesSkeletonAndUpdatesGoWork(t *testing.T) {
 	assert.Contains(t, work, "use ./payments", "go.work should register the app")
 	assert.Contains(t, out.String(), "create", "report should print a create line")
 }
+
+func TestBootstrapAppDryRunWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "go.work", "go 1.26.4\n")
+
+	var out bytes.Buffer
+	require.NoError(t, cli.RunBootstrapApp(dir, "payments", "github.com/org/repo/payments", "1.26.4", true, &out))
+
+	_, ok := readWorkspaceFile(t, dir, "payments/go.mod")
+	assert.False(t, ok, "dry-run must not write the app module")
+
+	work, _ := readWorkspaceFile(t, dir, "go.work")
+	assert.NotContains(t, work, "use ./payments", "dry-run must not modify go.work")
+	assert.Contains(t, out.String(), "plan", "dry-run should report planned actions")
+}
