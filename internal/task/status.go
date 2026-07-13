@@ -21,6 +21,22 @@ const (
 	StatusFailed
 )
 
+// Succeeded reports whether this status counts as the task passing: it ran and
+// exited zero, was replayed from the cache, or the project had no such task.
+func (s Status) Succeeded() bool {
+	switch s {
+	case StatusOK, StatusCached, StatusNoTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Succeeded reports whether a project's task passed.
+func (r ProjectResult) Succeeded() bool {
+	return r.Status().Succeeded()
+}
+
 // Status classifies the outcome of a project's task.
 func (r ProjectResult) Status() Status {
 	switch {
