@@ -25,3 +25,10 @@ func TestModulePrefixFromHttpsRemote(t *testing.T) {
 		assert.Equalf(t, "github.com/org/repo", prefix, "remote %q", remote)
 	}
 }
+
+func TestModulePrefixRejectsUnparseableRemote(t *testing.T) {
+	for _, remote := range []string{"", "   ", "justtext"} {
+		_, err := bootstrap.ModulePrefixFromRemote(remote)
+		require.Errorf(t, err, "remote %q has no host/path and should be rejected", remote)
+	}
+}
