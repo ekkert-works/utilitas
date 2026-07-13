@@ -73,23 +73,41 @@ package adapters
 // PlanApp computes the hexagonal skeleton for a Go application named name: a
 // per-app module at name/ with module path modulePath and goVersion in go.mod.
 func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
-	if !token.IsIdentifier(name) {
-		return nil, fmt.Errorf("invalid app name %q: must be a valid Go package identifier", name)
+	if !validAppName(name) {
+		return nil, fmt.Errorf("invalid app name %q: must start with a letter and reduce to a valid Go package identifier", name)
 	}
 	work, err := goWorkAction(fsys, name, goVersion)
 	if err != nil {
 		return nil, err
 	}
+	pkg := appPackageName(name)
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
 		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
-		fileAction(fsys, path.Join(name, "internal", name, "doc.go"), "domain package", domainDoc(name)),
+		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
 		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
 		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
 		fileAction(fsys, path.Join(name, "internal", "architecture", "boundary_test.go"), "boundary test", boundaryTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "utilitas.yaml"), "project config", appConfigContent(name)),
 		work,
 	}, nil
+}
+
+// appPackageName derives the domain package identifier from an app directory
+// name by dropping hyphens: my-service becomes myservice. The directory and
+// module path keep the hyphen; the package clause cannot.
+func appPackageName(name string) string {
+	return strings.ReplaceAll(name, "-", "")
+}
+
+// validAppName reports whether name is usable as an app directory: it starts
+// with a letter, so it is not mistaken for a flag, and drops to a valid Go
+// package identifier once hyphens are removed.
+func validAppName(name string) bool {
+	if name == "" || name[0] == '-' {
+		return false
+	}
+	return token.IsIdentifier(appPackageName(name))
 }
 
 // goWorkAction registers the app in the root go.work, creating the file with the

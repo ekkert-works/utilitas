@@ -135,8 +135,19 @@ func TestPlanAppSkipsExistingAppFile(t *testing.T) {
 }
 
 func TestPlanAppRejectsInvalidName(t *testing.T) {
-	for _, name := range []string{"my-service", "", "9lives", "svc/api"} {
+	for _, name := range []string{"", "9lives", "svc/api", "-foo"} {
 		_, err := bootstrap.PlanApp(fstest.MapFS{}, name, "example.com/"+name, "1.26.4")
-		require.Errorf(t, err, "app name %q is not a valid Go package identifier and should be rejected", name)
+		require.Errorf(t, err, "app name %q should be rejected", name)
 	}
+}
+
+func TestPlanAppAllowsHyphenatedName(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "my-service", "example.com/my-service", "1.26.4")
+	require.NoError(t, err, "a hyphenated app name should be allowed")
+
+	// The directory keeps the hyphen; the domain package drops it to stay a valid identifier.
+	assert.True(t, actionFor(t, actions, "my-service/cmd/my-service/main.go").Pending, "the app directory should keep the hyphen")
+	doc := actionFor(t, actions, "my-service/internal/myservice/doc.go")
+	assert.True(t, doc.Pending, "the domain package directory should drop the hyphen")
+	assert.Contains(t, doc.Content, "package myservice", "the package clause should be a valid identifier")
 }
