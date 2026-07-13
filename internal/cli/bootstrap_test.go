@@ -1,0 +1,27 @@
+package cli_test
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/ekkert/utilitas/internal/cli"
+)
+
+func TestBootstrapRepoWritesRootFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	var out bytes.Buffer
+	require.NoError(t, cli.RunBootstrapRepo(dir, "myrepo", "1.26.4", false, &out))
+
+	for _, rel := range []string{"myrepo/go.work", "myrepo/utilitas.yaml", "myrepo/.gitignore", "myrepo/README.md"} {
+		_, ok := readWorkspaceFile(t, dir, rel)
+		assert.Truef(t, ok, "%s should have been written", rel)
+	}
+
+	work, _ := readWorkspaceFile(t, dir, "myrepo/go.work")
+	assert.Contains(t, work, "go 1.26.4", "go.work should carry the Go version")
+	assert.Contains(t, out.String(), "create", "report should print a create line")
+}
