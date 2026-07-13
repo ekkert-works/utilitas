@@ -2,12 +2,42 @@ package usecases_test
 
 import (
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/usecases"
 )
+
+// introspectWorkspace lays down the Go chain frontend → web → api → db → util,
+// every project opted in. api sits in the middle so it has both transitive
+// dependencies (db, util) and transitive dependents (web, frontend).
+func introspectWorkspace() fstest.MapFS {
+	goModule := func(module, requires string) *fstest.MapFile {
+		body := "module " + module + "\n"
+		if requires != "" {
+			body += "\nrequire " + requires + " v0.0.0\n"
+		}
+		return &fstest.MapFile{Data: []byte(body)}
+	}
+	config := func(name string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("name: " + name + "\n")}
+	}
+	return fstest.MapFS{
+		"util/go.mod":            goModule("example.com/util", ""),
+		"util/utilitas.yaml":     config("util"),
+		"db/go.mod":              goModule("example.com/db", "example.com/util"),
+		"db/utilitas.yaml":       config("db"),
+		"api/go.mod":             goModule("example.com/api", "example.com/db"),
+		"api/utilitas.yaml":      config("api"),
+		"web/go.mod":             goModule("example.com/web", "example.com/api"),
+		"web/utilitas.yaml":      config("web"),
+		"frontend/go.mod":        goModule("example.com/frontend", "example.com/web"),
+		"frontend/utilitas.yaml": config("frontend"),
+	}
+}
 
 // TestBuildGraphReturnsProjectsAndEdges checks that the graph over the
 // db <- api <- web chain carries every project as a node and each in-repo
@@ -21,4 +51,14 @@ func TestBuildGraphReturnsProjectsAndEdges(t *testing.T) {
 	}
 	assert.Contains(t, g.Dependencies("example.com/api"), "example.com/db", "api should depend on db")
 	assert.Contains(t, g.Dependencies("example.com/web"), "example.com/api", "web should depend on api")
+}
+
+func TestShowProjectReturnsFacts(t *testing.T) {
+	detail, err := usecases.ShowProject(introspectWorkspace(), "api", true)
+	require.NoError(t, err)
+
+	assert.Equal(t, "api", detail.Name)
+	assert.Equal(t, project.Go, detail.Language)
+	assert.Equal(t, "api", detail.Root)
+	assert.Equal(t, map[string]string{"build": "go build ./...", "test": "go test ./..."}, detail.Tasks)
 }
