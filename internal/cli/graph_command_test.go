@@ -35,6 +35,18 @@ func writeChainWorkspace(t *testing.T, dir string) {
 	writeRepoFile(t, dir, "db/utilitas.yaml", "name: db\n")
 }
 
+func TestGraphCommandWithoutSubcommandStillEmitsDOT(t *testing.T) {
+	dir := t.TempDir()
+	writeChainWorkspace(t, dir)
+
+	stdout, stderr, err := runGraphCommand(t, dir)
+	require.NoErrorf(t, err, "graph command\nstderr:\n%s", stderr)
+
+	// Adding show/why as subcommands must not change the default DOT output.
+	assert.Contains(t, stdout, "digraph utilitas {", "bare graph should still print DOT")
+	assert.Contains(t, stdout, `"web" -> "api"`, "DOT should carry the dependency edges")
+}
+
 func TestGraphCommandFormatTreeEmitsTree(t *testing.T) {
 	dir := t.TempDir()
 	writeChainWorkspace(t, dir)
