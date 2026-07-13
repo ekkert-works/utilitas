@@ -55,6 +55,50 @@ func fileAction(fsys fs.FS, filePath, description, content string) Action {
 	return Action{Description: description, Path: filePath, Content: content, Pending: true}
 }
 
+const mainContent = `package main
+
+func main() {}
+`
+
+const usecasesDoc = `// Package usecases holds the application services that orchestrate the domain.
+package usecases
+`
+
+const adaptersDoc = `// Package adapters holds the outbound adapters that talk to the outside world.
+package adapters
+`
+
+// PlanApp computes the hexagonal skeleton for a Go application named name: a
+// per-app module at name/ with module path modulePath and goVersion in go.mod.
+func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
+	return []Action{
+		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
+		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
+		fileAction(fsys, path.Join(name, "internal", name, "doc.go"), "domain package", domainDoc(name)),
+		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
+		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
+		fileAction(fsys, path.Join(name, "internal", "architecture", "boundary_test.go"), "boundary test", boundaryTestContent(modulePath)),
+		fileAction(fsys, path.Join(name, "utilitas.yaml"), "project config", appConfigContent(name)),
+	}, nil
+}
+
+func goModContent(modulePath, goVersion string) string {
+	return "module " + modulePath + "\n\ngo " + goVersion + "\n"
+}
+
+func domainDoc(name string) string {
+	return "// Package " + name + " holds the domain: business logic with no framework\n" +
+		"// or I/O dependencies.\npackage " + name + "\n"
+}
+
+func appConfigContent(name string) string {
+	return "name: " + name + "\ntasks:\n  build: go build ./...\n  test: go test ./...\n"
+}
+
+func boundaryTestContent(modulePath string) string {
+	return "package architecture_test\n"
+}
+
 func readmeContent(name string) string {
 	return "# " + name + `
 
