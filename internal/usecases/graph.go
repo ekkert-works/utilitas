@@ -66,6 +66,26 @@ func ShowProject(fsys fs.FS, name string, includeAll bool) (ProjectDetail, error
 	}, nil
 }
 
+// DependencyPath is the introspection result for `why`: the shortest dependency
+// path from one project to another. Path is nil when `from` does not depend on
+// `to`.
+type DependencyPath struct {
+	From string
+	To   string
+	Path []string
+}
+
+// WhyPath returns the shortest dependency path from one managed project to
+// another. By default only opted-in projects are considered; includeAll considers
+// every discovered project.
+func WhyPath(fsys fs.FS, from, to string, includeAll bool) (DependencyPath, error) {
+	g, err := BuildGraph(fsys, includeAll)
+	if err != nil {
+		return DependencyPath{}, err
+	}
+	return DependencyPath{From: from, To: to, Path: g.Path(from, to)}, nil
+}
+
 // sortedNames returns a sorted copy, so callers never see the graph's internal
 // slices or discovery order.
 func sortedNames(names []string) []string {
