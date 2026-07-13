@@ -34,15 +34,6 @@ type ProjectResult struct {
 	Duration time.Duration
 }
 
-// outcome records how a project's task ended, so dependents can decide whether to run.
-type outcome int
-
-const (
-	succeeded outcome = iota
-	failed
-	skipped
-)
-
 // RunRequest describes a task run across a set of projects.
 type RunRequest struct {
 	Runner   Runner
@@ -89,16 +80,16 @@ func Run(ctx context.Context, req RunRequest) []ProjectResult {
 	results := make([]ProjectResult, len(req.Projects))
 
 	var mu sync.Mutex
-	outcomes := make(map[string]outcome, len(req.Projects))
+	statuses := make(map[string]Status, len(req.Projects))
 
 	var wg sync.WaitGroup
 	for i, p := range req.Projects {
 		wg.Go(func() {
 			waitForDependencies(req.Graph, p, done)
 
-			if !req.ContinueOnFailure && dependencyBroke(req.Graph, p, &mu, outcomes, done) {
+			if !req.ContinueOnFailure && dependencyBroke(req.Graph, p, &mu, statuses, done) {
 				results[i] = ProjectResult{Project: p, Skipped: true}
-				record(&mu, outcomes, p.Name, skipped)
+				record(&mu, statuses, p.Name, results[i].Status())
 				report(req, results[i])
 				close(done[p.Name])
 				return
@@ -111,7 +102,7 @@ func Run(ctx context.Context, req RunRequest) []ProjectResult {
 			<-slots
 
 			results[i] = result
-			record(&mu, outcomes, p.Name, outcomeOf(result))
+			record(&mu, statuses, p.Name, result.Status())
 			report(req, results[i])
 			close(done[p.Name])
 		})
@@ -123,23 +114,23 @@ func Run(ctx context.Context, req RunRequest) []ProjectResult {
 
 // dependencyBroke reports whether any in-set dependency of p failed or was
 // skipped. It is called after p's dependencies have finished.
-func dependencyBroke(g *graph.Graph, p project.Project, mu *sync.Mutex, outcomes map[string]outcome, done map[string]chan struct{}) bool {
+func dependencyBroke(g *graph.Graph, p project.Project, mu *sync.Mutex, statuses map[string]Status, done map[string]chan struct{}) bool {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, dep := range g.Dependencies(p.Name) {
 		if _, inSet := done[dep]; !inSet {
 			continue
 		}
-		if outcomes[dep] != succeeded {
+		if !statuses[dep].Succeeded() {
 			return true
 		}
 	}
 	return false
 }
 
-func record(mu *sync.Mutex, outcomes map[string]outcome, name string, o outcome) {
+func record(mu *sync.Mutex, statuses map[string]Status, name string, s Status) {
 	mu.Lock()
-	outcomes[name] = o
+	statuses[name] = s
 	mu.Unlock()
 }
 
@@ -148,13 +139,6 @@ func report(req RunRequest, result ProjectResult) {
 	if req.Report != nil {
 		req.Report(result)
 	}
-}
-
-func outcomeOf(r ProjectResult) outcome {
-	if r.Err != nil || r.Result.ExitCode != 0 {
-		return failed
-	}
-	return succeeded
 }
 
 // runOne replays a cached result when available, otherwise runs the task and
