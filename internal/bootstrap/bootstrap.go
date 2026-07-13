@@ -99,12 +99,24 @@ func goWorkAction(fsys fs.FS, name, goVersion string) (Action, error) {
 	if err != nil {
 		return Action{}, err
 	}
+	if containsLine(string(existing), useDirective(name)) {
+		return Action{Description: name + " already registered in go.work", Path: "go.work"}, nil
+	}
 	return Action{
 		Description: "register " + name + " in go.work",
 		Path:        "go.work",
 		Content:     appendLine(string(existing), useDirective(name)),
 		Pending:     true,
 	}, nil
+}
+
+func containsLine(content, line string) bool {
+	for existing := range strings.SplitSeq(content, "\n") {
+		if strings.TrimSpace(existing) == line {
+			return true
+		}
+	}
+	return false
 }
 
 func useDirective(name string) string {
