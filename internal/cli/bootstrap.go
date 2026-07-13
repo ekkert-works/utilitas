@@ -9,6 +9,28 @@ import (
 	"github.com/ekkert/utilitas/internal/usecases"
 )
 
+// resolveModulePath resolves the module path for an app named name. An explicit
+// --module prefix wins; otherwise the prefix is derived from the origin git
+// remote. It errors when neither is available. The app name is the final path
+// segment in both cases.
+func resolveModulePath(name, moduleFlag string, originRemote func() (string, bool, error)) (string, error) {
+	prefix := moduleFlag
+	if prefix == "" {
+		url, found, err := originRemote()
+		if err != nil {
+			return "", err
+		}
+		if !found {
+			return "", fmt.Errorf("no origin git remote to derive a module path for %q; set one or pass --module", name)
+		}
+		prefix, err = bootstrap.ModulePrefixFromRemote(url)
+		if err != nil {
+			return "", err
+		}
+	}
+	return prefix + "/" + name, nil
+}
+
 // RunBootstrapRepo scaffolds a new monorepo named name under root: it writes the
 // pending root files and reports what it did. It never overwrites an existing
 // file. goVersion is written into go.work.
