@@ -96,3 +96,17 @@ func TestPlanAppCreatesGoWorkWhenAbsent(t *testing.T) {
 	assert.Contains(t, work.Content, "use ./payments", "go.work should register the app")
 	assert.Contains(t, work.Content, "go 1.26.4", "a new go.work should carry the Go version")
 }
+
+func TestPlanAppAppendsToExistingGoWork(t *testing.T) {
+	fsys := fstest.MapFS{
+		"go.work": &fstest.MapFile{Data: []byte("go 1.26.4\n\nuse ./billing\n")},
+	}
+
+	actions, err := bootstrap.PlanApp(fsys, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	work := actionFor(t, actions, "go.work")
+	assert.True(t, work.Pending, "go.work should be updated to add the app")
+	assert.Contains(t, work.Content, "use ./billing", "existing use directives should be preserved")
+	assert.Contains(t, work.Content, "use ./payments", "the app should be appended")
+}
