@@ -73,3 +73,10 @@ func TestShowProjectReturnsDependencyLists(t *testing.T) {
 	assert.Equal(t, []string{"web"}, detail.Dependents)
 	assert.Equal(t, []string{"frontend", "web"}, detail.TransitiveDependents)
 }
+
+func TestShowProjectErrorsOnUnknownProject(t *testing.T) {
+	_, err := usecases.ShowProject(introspectWorkspace(), "nope", true)
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "nope", "error should name the unknown project")
+}
