@@ -133,3 +133,10 @@ func TestPlanAppSkipsExistingAppFile(t *testing.T) {
 	assert.False(t, actionFor(t, actions, "payments/go.mod").Pending, "an existing app file should be skipped, not overwritten")
 	assert.True(t, actionFor(t, actions, "payments/utilitas.yaml").Pending, "an absent app file should still be pending")
 }
+
+func TestPlanAppRejectsInvalidName(t *testing.T) {
+	for _, name := range []string{"my-service", "", "9lives", "svc/api"} {
+		_, err := bootstrap.PlanApp(fstest.MapFS{}, name, "example.com/"+name, "1.26.4")
+		require.Errorf(t, err, "app name %q is not a valid Go package identifier and should be rejected", name)
+	}
+}
