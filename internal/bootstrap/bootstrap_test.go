@@ -110,3 +110,14 @@ func TestPlanAppAppendsToExistingGoWork(t *testing.T) {
 	assert.Contains(t, work.Content, "use ./billing", "existing use directives should be preserved")
 	assert.Contains(t, work.Content, "use ./payments", "the app should be appended")
 }
+
+func TestPlanAppSkipsGoWorkWhenAlreadyRegistered(t *testing.T) {
+	fsys := fstest.MapFS{
+		"go.work": &fstest.MapFile{Data: []byte("go 1.26.4\n\nuse ./payments\n")},
+	}
+
+	actions, err := bootstrap.PlanApp(fsys, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	assert.False(t, actionFor(t, actions, "go.work").Pending, "go.work should be skipped when the app is already registered")
+}
