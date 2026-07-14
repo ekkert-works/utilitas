@@ -254,6 +254,19 @@ func TestConfigOverridesNameAndAddsFields(t *testing.T) {
 	assert.Equal(t, want, projects)
 }
 
+func TestConfigAlwaysRunPopulatesProject(t *testing.T) {
+	fsys := fstest.MapFS{
+		"services/api/go.mod":        &fstest.MapFile{Data: []byte("module github.com/org/repo/services/api\n")},
+		"services/api/utilitas.yaml": &fstest.MapFile{Data: []byte("always_run:\n  - deploy\n  - e2e\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	require.NoError(t, err)
+
+	require.Len(t, projects, 1)
+	assert.Equal(t, []string{"deploy", "e2e"}, projects[0].AlwaysRun, "always_run should populate the project's AlwaysRun")
+}
+
 func TestIgnoresDirectoriesWithoutManifest(t *testing.T) {
 	fsys := fstest.MapFS{
 		"docs/readme.md":   &fstest.MapFile{Data: []byte("# docs\n")},
