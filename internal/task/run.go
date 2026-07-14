@@ -151,6 +151,9 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 	key := req.Keys[p.Name]
 	if req.Cache != nil {
 		if cached, ok := req.Cache.Get(key); ok {
+			if req.Stream != nil {
+				_, _ = io.WriteString(req.Stream(p), cached.Output)
+			}
 			return ProjectResult{Project: p, Result: cached, Cached: true}
 		}
 	}
