@@ -120,6 +120,25 @@ func TestRunCommandContinuePastFailedDependency(t *testing.T) {
 	assert.Containsf(t, stdout.String(), "web-built", "web's task should run under --continue despite api failing\nstderr:\n%s", stderr.String())
 }
 
+// TestRunCommandNoCacheFlagBypassesTheCache drives the run command with
+// --no-cache after a first run has populated the on-disk cache. A plain second
+// run replays from the cache; the --no-cache run executes instead.
+func TestRunCommandNoCacheFlagBypassesTheCache(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "tasks:\n  build: echo built\n")
+	commitAll(t, dir, "init project")
+
+	t.Chdir(dir)
+	runRunCommand(t, "build", "--files", "alpha/service.go") // first run populates the cache
+
+	cached := runRunCommand(t, "build", "--files", "alpha/service.go")
+	require.Contains(t, cached, "cached", "a second run over the same change set should replay from the cache")
+
+	bypassed := runRunCommand(t, "build", "--files", "alpha/service.go", "--no-cache")
+	assert.NotContains(t, bypassed, "cached", "--no-cache should execute the task instead of replaying from the cache")
+}
+
 func runRunCommand(t *testing.T, args ...string) string {
 	t.Helper()
 	cmd := cli.NewRootCommand()
