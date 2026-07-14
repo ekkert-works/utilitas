@@ -132,6 +132,31 @@ func TestCacheHitReplayFlushesStream(t *testing.T) {
 	assert.Equal(t, "no trailing newline", string(writer.flushed), "a cache-hit replay should flush the stream so output without a trailing newline still emits")
 }
 
+func TestAlwaysRunTaskRunsDespiteACacheHit(t *testing.T) {
+	runner := &countingRunner{}
+	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go, AlwaysRun: []string{"build"}}}
+	g, err := graph.Build(projects)
+	require.NoError(t, err)
+	cache := &fakeCache{
+		entries: map[string]task.Result{"KEY1": {ExitCode: 0, Output: "cached output"}},
+		puts:    map[string]task.Result{},
+	}
+
+	results := task.Run(context.Background(), task.RunRequest{
+		Runner:   runner,
+		Graph:    g,
+		Projects: projects,
+		Task:     "build",
+		Limit:    1,
+		Cache:    cache,
+		Keys:     map[string]string{"api": "KEY1"},
+	})
+
+	assert.Equal(t, 1, runner.calls, "an always-run task should execute even when its key is a cache hit")
+	require.Len(t, results, 1)
+	assert.False(t, results[0].Cached, "an always-run task's result must not be marked cached")
+}
+
 func TestCacheMissRunsAndStores(t *testing.T) {
 	g, projects := singleProject(t)
 	runner := &countingRunner{}
