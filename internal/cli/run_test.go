@@ -242,6 +242,23 @@ func TestRunAllProjectsRunsEveryManagedProjectWithoutAChangeSet(t *testing.T) {
 	}
 }
 
+func TestRunAllProjectsReplaysFromCacheWhenNothingChanged(t *testing.T) {
+	runner := &okRunner{}
+	cache := newMemCache()
+	fsys := twoConfiguredWorkspace()
+
+	// First unscoped run populates the cache for every project.
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, nil, runner, cache, "build", 4, 0, false, io.Discard, false, false, true), "first run")
+	afterFirst := runner.calls
+
+	// A second unscoped run with unchanged content replays every project.
+	var out bytes.Buffer
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, nil, runner, cache, "build", 4, 0, false, &out, false, false, true), "second run")
+
+	assert.Equal(t, afterFirst, runner.calls, "unchanged projects should replay from the cache, not run again")
+	assert.Contains(t, out.String(), "cached", "a second unscoped run over unchanged content should be served from the cache")
+}
+
 func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
 	fsys := fstest.MapFS{
 		"a/go.mod":  &fstest.MapFile{Data: []byte("module example.com/a\n")},
