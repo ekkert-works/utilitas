@@ -227,6 +227,23 @@ func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
 	assert.Contains(t, out.String(), "example.com/a | hello from task", "task output should be streamed live, prefixed with the project name")
 }
 
+func TestRunReplaysCachedOutputPrefixedOnASecondRun(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod":  &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go": &fstest.MapFile{Data: []byte("package main\n")},
+	}
+	cache := newMemCache()
+
+	var first bytes.Buffer
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &first, false, true))
+
+	var second bytes.Buffer
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &second, false, true))
+
+	require.Contains(t, second.String(), "cached", "the second run should be served from the cache")
+	assert.Contains(t, second.String(), "example.com/a | hello from task", "cached output should be replayed, prefixed with the project name, on a cache hit")
+}
+
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
 	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
