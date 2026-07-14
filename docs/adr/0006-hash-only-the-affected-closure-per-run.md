@@ -4,6 +4,10 @@
 
 accepted
 
+The closure narrowing applies to scoped runs only, since
+[0025](0025-run-defaults-to-all-projects-and-scopes-on-request.md) made an unscoped `run` cover
+every project.
+
 ## Context
 
 ADR 0002 makes cache keys transitive: a project's key folds in its own file hash, its resolved

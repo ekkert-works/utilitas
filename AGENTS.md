@@ -128,6 +128,12 @@ real I/O.
   `project.ReadGlobalDependencies` and matched by `internal/affected/glob.go`) marks every
   managed project affected, bypassing the graph. This applies to the `affected` and `run`
   commands only; versioning is unaffected. See `docs/adr/0011`.
+- Run scope: `run` filters to the affected set only when a change-scope flag is given (`--base`,
+  `--to`, `--committed`, `--staged`, `--uncommitted`, `--files`). With no such flag it runs
+  every managed project and lets the cache replay the unchanged ones; the CLI decides this in
+  `run.go` via `scopeRequested`, and the use case skips affected detection when
+  `RunInput.AllProjects` is set. The `affected` command always uses the diff-based set. See
+  `docs/adr/0025`.
 - Cache keys are transitive: a project's key hashes its files, its resolved command, and the
   keys of its dependencies, so any upstream change invalidates downstream keys. This is what
   keeps the cache correct across the graph. See `docs/adr/0002`.
