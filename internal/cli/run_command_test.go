@@ -10,6 +10,26 @@ import (
 	"github.com/ekkert/utilitas/internal/cli"
 )
 
+// TestRunCommandWithoutScopeFlagsRunsEveryProject drives the run command with no
+// change-scope flag against a clean tree on main, where a scoped run would find
+// nothing affected. With no scope flag, run manages every project and lets the
+// cache decide replay versus execute.
+func TestRunCommandWithoutScopeFlagsRunsEveryProject(t *testing.T) {
+	dir := newRepo(t)
+	writeRepoFile(t, dir, "alpha/go.mod", "module example.com/alpha\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "alpha/utilitas.yaml", "tasks:\n  build: echo built\n")
+	writeRepoFile(t, dir, "beta/go.mod", "module example.com/beta\n\ngo 1.21\n")
+	writeRepoFile(t, dir, "beta/utilitas.yaml", "tasks:\n  build: echo built\n")
+	commitAll(t, dir, "init projects")
+
+	t.Chdir(dir)
+	out := runRunCommand(t, "build")
+
+	for _, name := range []string{"example.com/alpha", "example.com/beta"} {
+		assert.Containsf(t, out, name, "run with no scope flag should run %q", name)
+	}
+}
+
 // TestRunCommandComparesTwoCommitsWithTo drives the run command end to end with
 // --to, so the tip is an explicit commit rather than the working tree. Only the
 // project changed in the commit range runs the task; a project changed only in

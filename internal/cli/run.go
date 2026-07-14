@@ -39,14 +39,21 @@ func newRunCommand(a *app) *cobra.Command {
 		Short: "Run a task across affected projects with caching and parallelism",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			changed, err := changedFiles(a.root, changeSourceFlags{files: runFiles, base: runBase, to: runTo, committed: runCommitted, staged: runStaged, uncommitted: runUncommitted}, cmd.InOrStdin())
-			if err != nil {
-				return err
+			flags := changeSourceFlags{files: runFiles, base: runBase, to: runTo, committed: runCommitted, staged: runStaged, uncommitted: runUncommitted}
+			// With no scope flag, run every managed project and let the cache decide
+			// replay versus execute; only a scope flag reads a git diff to narrow it.
+			scoped := scopeRequested(flags)
+			var changed []string
+			if scoped {
+				var err error
+				if changed, err = changedFiles(a.root, flags, cmd.InOrStdin()); err != nil {
+					return err
+				}
 			}
 			// Clean the cache alongside the run, joined after the summary is written,
 			// so it overlaps task execution and adds no latency the user waits on.
 			join := StartCacheCleanup(a.logger(cmd.ErrOrStderr()), a.workspace(), a.cachePruner())
-			err = RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll, false)
+			err := RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll, !scoped)
 			join()
 			return err
 		},
