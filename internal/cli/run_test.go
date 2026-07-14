@@ -253,6 +253,15 @@ func TestRunScopedRunsNothingWhenTheChangeSetTouchesNoProject(t *testing.T) {
 	assert.Zerof(t, runner.calls, "a scoped run should skip projects the change set does not affect\n%s", out.String())
 }
 
+func TestRunPrintsANoteWhenThereAreNoProjectsToRun(t *testing.T) {
+	var out bytes.Buffer
+	// A scoped run whose change set maps to no project has an empty result set.
+	err := cli.RunRun(context.Background(), nil, twoConfiguredWorkspace(), []string{"README.md"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, false, false)
+	require.NoError(t, err)
+
+	assert.Contains(t, out.String(), "No projects to run", "an empty run should say so, not print a bare header")
+}
+
 func TestRunAllProjectsReplaysFromCacheWhenNothingChanged(t *testing.T) {
 	runner := &okRunner{}
 	cache := newMemCache()

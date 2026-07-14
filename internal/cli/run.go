@@ -217,6 +217,11 @@ func statusWord(s task.Status) string {
 // invisible ANSI bytes) never disturbs the EXIT column. A tabwriter cannot do
 // this: it counts the escape bytes toward the cell width.
 func writeRunText(out io.Writer, results []task.ProjectResult, color bool) error {
+	if len(results) == 0 {
+		_, err := fmt.Fprintln(out, "No projects to run.")
+		return err
+	}
+
 	nameWidth := len("PROJECT")
 	statusWidth := len("STATUS")
 	statuses := make([]string, len(results))
