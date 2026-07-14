@@ -286,6 +286,10 @@ default such a dependent is `skipped`, and the skip cascades down the chain; wit
 holds, and the flag lifts only the skip. The command still exits non-zero when any
 task failed, so a failure is never hidden. Use it to see every project's result in a
 single run, for example when checking tests or lint across the workspace.
+`--no-cache` disables the cache for the whole run: every task runs and no result is
+stored. Use it to force a clean run or to check a suspected stale replay. To keep
+caching for most tasks while forcing one to always run, mark it with `always_run` in
+`utilitas.yaml` instead (see [Project configuration](#project-configuration)).
 `--base`, `--to`, `--files`, and the `--committed`, `--staged`, and
 `--uncommitted` scope flags narrow the run to the projects affected by that change
 set, computed as they are for `affected`. With none of them set, the run covers
@@ -603,7 +607,16 @@ depends_on:                     # explicit dependencies by project name
 tasks:                          # the project's complete task set (replaces the defaults)
   build: go build -tags prod ./...
   test: go test -race ./...
+always_run:                     # task names that bypass the cache for this project
+  - deploy
 ```
+
+A task named in `always_run` runs every time and its result is never cached, for a
+task with side effects or one that reads outside the workspace (a deploy, an
+end-to-end run, a smoke check) where a cache hit would be wrong. The marking is
+per-project and per-task: the project's other tasks still cache, and the same task in
+another project is unaffected. To disable the cache for a single run instead, use
+`utilitas run --no-cache`.
 
 All fields are optional. A project with no `utilitas.yaml` is still discovered and
 uses its manifest identity and the default tasks for its language, but it is not
