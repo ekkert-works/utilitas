@@ -148,9 +148,16 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 		return ProjectResult{Project: p, NoTask: true}
 	}
 
+	// An always-run task takes the no-cache path: it is never replayed and its
+	// result is never stored.
+	store := req.Cache
+	if p.AlwaysRuns(req.Task) {
+		store = nil
+	}
+
 	key := req.Keys[p.Name]
-	if req.Cache != nil {
-		if cached, ok := req.Cache.Get(key); ok {
+	if store != nil {
+		if cached, ok := store.Get(key); ok {
 			if req.Stream != nil {
 				out := req.Stream(p)
 				_, _ = io.WriteString(out, cached.Output)
@@ -178,9 +185,9 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 	res, err := RunProjectTask(ctx, req.Runner, p, req.Task, out)
 	flush(out)
 
-	if req.Cache != nil && err == nil && res.ExitCode == 0 {
+	if store != nil && err == nil && res.ExitCode == 0 {
 		// A failed cache write does not fail the task; the result still stands.
-		_ = req.Cache.Put(key, res)
+		_ = store.Put(key, res)
 	}
 	return ProjectResult{Project: p, Result: res, Err: err}
 }

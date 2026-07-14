@@ -1,6 +1,8 @@
 // Package project models the projects discovered in a workspace.
 package project
 
+import "slices"
+
 // Language identifies the ecosystem a project belongs to.
 type Language string
 
@@ -33,9 +35,18 @@ type Project struct {
 	// Tasks maps a task name to the command that runs it, from config. It
 	// overrides the per-language default command for that task.
 	Tasks map[string]string
+	// AlwaysRun lists task names that bypass the cache for this project, from
+	// config. Such a task runs every time and its result is never stored.
+	AlwaysRun []string
 	// Configured is true when the project declares a utilitas.yaml. It is the
 	// opt-in signal: a configured-only run manages only these projects.
 	Configured bool
+}
+
+// AlwaysRuns reports whether the named task bypasses the cache for this project,
+// so it runs every time regardless of any cached result.
+func (p Project) AlwaysRuns(task string) bool {
+	return slices.Contains(p.AlwaysRun, task)
 }
 
 // OnlyConfigured returns the projects that declare a utilitas.yaml, the set a
