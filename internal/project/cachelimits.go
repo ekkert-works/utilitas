@@ -56,8 +56,10 @@ func parseCacheLimits(cfg cacheConfig) (CacheLimits, error) {
 	return CacheLimits{MaxSize: maxSize, TTL: ttl}, nil
 }
 
-// byteUnits maps the accepted size suffixes to their multiplier, in IEC binary
-// units. Longer suffixes come first so "GiB" matches before the bare "B".
+// byteUnits maps the accepted size suffixes to their multiplier. Both IEC
+// (KiB, MiB, ...) and SI-style (KB, MB, ...) suffixes are binary multiples, so
+// 1GB equals 1GiB. Longer suffixes come first so "GiB" and "GB" match before
+// the bare "B".
 var byteUnits = []struct {
 	suffix     string
 	multiplier int64
@@ -66,6 +68,10 @@ var byteUnits = []struct {
 	{"GiB", 1 << 30},
 	{"MiB", 1 << 20},
 	{"KiB", 1 << 10},
+	{"TB", 1 << 40},
+	{"GB", 1 << 30},
+	{"MB", 1 << 20},
+	{"KB", 1 << 10},
 	{"B", 1},
 }
 

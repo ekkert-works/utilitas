@@ -31,7 +31,7 @@ func TestReadCacheLimitsRejectsMalformedValues(t *testing.T) {
 		wantField string
 	}{
 		{"non-numeric size", "cache:\n  max_size: banana\n", "max_size"},
-		{"decimal size unit", "cache:\n  max_size: 1MB\n", "max_size"},
+		{"unsupported size unit", "cache:\n  max_size: 1PB\n", "max_size"},
 		{"bad duration", "cache:\n  ttl: soon\n", "ttl"},
 	}
 	for _, c := range cases {
@@ -74,6 +74,10 @@ func TestReadCacheLimitsParsesTheSizeUnits(t *testing.T) {
 		{"3MiB", 3 << 20},
 		{"1GiB", 1 << 30},
 		{"1TiB", 1 << 40},
+		{"512KB", 512 << 10},
+		{"5MB", 5 << 20},
+		{"2GB", 2 << 30},
+		{"1TB", 1 << 40},
 	}
 	for _, c := range cases {
 		t.Run(c.size, func(t *testing.T) {
