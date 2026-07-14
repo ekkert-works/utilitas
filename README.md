@@ -247,12 +247,17 @@ paths, or pass `-` to read newline-separated paths from stdin. It cannot be comb
 
 ### run
 
-Runs a task across the affected projects, in dependency-first order, with caching
-and parallelism.
+Runs a task across the workspace, in dependency-first order, with caching and
+parallelism. By default it runs every managed project and lets the cache decide:
+a project whose files, command, and dependencies are unchanged since its last run
+is replayed from the cache, and the rest run from scratch. Passing a change-scope
+flag narrows the run to the projects affected by that change set. See
+[ADR 0025](docs/adr/0025-run-defaults-to-all-projects-and-scopes-on-request.md).
 
 ```sh
-utilitas run test
+utilitas run test                # every managed project; cache replays unchanged
 utilitas run build --jobs 4
+utilitas run test --base main    # only projects the branch changed vs main
 ```
 
 ```
@@ -282,7 +287,10 @@ holds, and the flag lifts only the skip. The command still exits non-zero when a
 task failed, so a failure is never hidden. Use it to see every project's result in a
 single run, for example when checking tests or lint across the workspace.
 `--base`, `--to`, `--files`, and the `--committed`, `--staged`, and
-`--uncommitted` scope flags work as they do for `affected`.
+`--uncommitted` scope flags narrow the run to the projects affected by that change
+set, computed as they are for `affected`. With none of them set, the run covers
+every managed project. An empty run set, from a scope flag that matches no project
+or a workspace with no managed projects, prints `No projects to run.`
 `--include-unconfigured` includes projects without a `utilitas.yaml`. By default the run manages
 only opted-in projects, so unconfigured directories (the workspace root, a Maven
 module, a dependency-only package) are neither hashed nor run. See
@@ -702,7 +710,7 @@ The on-disk task cache under `.utilitas/cache/` grows as tasks run. Bound it by 
 ```yaml
 # utilitas.yaml (workspace root)
 cache:
-  max_size: 1GiB   # IEC byte size: B, KiB, MiB, GiB, TiB, or a bare byte count
+  max_size: 1GiB   # byte size: B, KiB/MiB/GiB/TiB or KB/MB/GB/TB (both binary), or a bare count
   ttl: 720h        # Go duration, expressed in hours, so 720h is 30 days
 ```
 
