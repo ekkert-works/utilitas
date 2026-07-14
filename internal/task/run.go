@@ -152,7 +152,9 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 	if req.Cache != nil {
 		if cached, ok := req.Cache.Get(key); ok {
 			if req.Stream != nil {
-				_, _ = io.WriteString(req.Stream(p), cached.Output)
+				out := req.Stream(p)
+				_, _ = io.WriteString(out, cached.Output)
+				flush(out)
 			}
 			return ProjectResult{Project: p, Result: cached, Cached: true}
 		}
@@ -174,16 +176,21 @@ func runOne(ctx context.Context, req RunRequest, p project.Project) ProjectResul
 	}
 
 	res, err := RunProjectTask(ctx, req.Runner, p, req.Task, out)
-
-	if flusher, ok := out.(interface{ Flush() error }); ok {
-		_ = flusher.Flush()
-	}
+	flush(out)
 
 	if req.Cache != nil && err == nil && res.ExitCode == 0 {
 		// A failed cache write does not fail the task; the result still stands.
 		_ = req.Cache.Put(key, res)
 	}
 	return ProjectResult{Project: p, Result: res, Err: err}
+}
+
+// flush drains any buffered output when the writer supports it, so a trailing
+// line without a newline still reaches the sink. A nil writer is a no-op.
+func flush(out io.Writer) {
+	if flusher, ok := out.(interface{ Flush() error }); ok {
+		_ = flusher.Flush()
+	}
 }
 
 // waitForDependencies blocks until every dependency of p that is also in the

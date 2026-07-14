@@ -92,6 +92,46 @@ func TestCacheHitReplaysOutputToStream(t *testing.T) {
 	assert.Equal(t, "cached output\n", streamed.String(), "a cache hit should replay the cached output to the stream")
 }
 
+// flushingWriter withholds every write until Flush, so a test can prove the
+// replay flushes rather than leaving output stranded in a buffered writer.
+type flushingWriter struct {
+	pending []byte
+	flushed []byte
+}
+
+func (w *flushingWriter) Write(p []byte) (int, error) {
+	w.pending = append(w.pending, p...)
+	return len(p), nil
+}
+
+func (w *flushingWriter) Flush() error {
+	w.flushed = append(w.flushed, w.pending...)
+	w.pending = nil
+	return nil
+}
+
+func TestCacheHitReplayFlushesStream(t *testing.T) {
+	g, projects := singleProject(t)
+	cache := &fakeCache{
+		entries: map[string]task.Result{"KEY1": {ExitCode: 0, Output: "no trailing newline"}},
+		puts:    map[string]task.Result{},
+	}
+	writer := &flushingWriter{}
+
+	task.Run(context.Background(), task.RunRequest{
+		Runner:   &countingRunner{},
+		Graph:    g,
+		Projects: projects,
+		Task:     "build",
+		Limit:    1,
+		Cache:    cache,
+		Keys:     map[string]string{"api": "KEY1"},
+		Stream:   func(project.Project) io.Writer { return writer },
+	})
+
+	assert.Equal(t, "no trailing newline", string(writer.flushed), "a cache-hit replay should flush the stream so output without a trailing newline still emits")
+}
+
 func TestCacheMissRunsAndStores(t *testing.T) {
 	g, projects := singleProject(t)
 	runner := &countingRunner{}
