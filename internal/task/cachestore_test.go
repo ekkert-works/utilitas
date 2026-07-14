@@ -1,7 +1,9 @@
 package task_test
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -66,6 +68,28 @@ func TestCacheHitSkipsExecutionAndReplaysOutput(t *testing.T) {
 	require.Len(t, results, 1)
 	assert.True(t, results[0].Cached, "result should be a cache hit")
 	assert.Equal(t, "cached output", results[0].Result.Output, "cached output should be replayed")
+}
+
+func TestCacheHitReplaysOutputToStream(t *testing.T) {
+	g, projects := singleProject(t)
+	cache := &fakeCache{
+		entries: map[string]task.Result{"KEY1": {ExitCode: 0, Output: "cached output\n"}},
+		puts:    map[string]task.Result{},
+	}
+	var streamed bytes.Buffer
+
+	task.Run(context.Background(), task.RunRequest{
+		Runner:   &countingRunner{},
+		Graph:    g,
+		Projects: projects,
+		Task:     "build",
+		Limit:    1,
+		Cache:    cache,
+		Keys:     map[string]string{"api": "KEY1"},
+		Stream:   func(project.Project) io.Writer { return &streamed },
+	})
+
+	assert.Equal(t, "cached output\n", streamed.String(), "a cache hit should replay the cached output to the stream")
 }
 
 func TestCacheMissRunsAndStores(t *testing.T) {
