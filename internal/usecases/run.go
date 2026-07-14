@@ -26,7 +26,10 @@ type RunInput struct {
 	Timeout           time.Duration
 	ContinueOnFailure bool
 	IncludeAll        bool
-	Start             func(project.Project)
+	// AllProjects runs every managed project and lets the cache decide replay
+	// versus execute, instead of narrowing to the projects the change set affects.
+	AllProjects bool
+	Start       func(project.Project)
 	Report            func(task.ProjectResult)
 	Stream            func(project.Project) io.Writer
 }
@@ -45,17 +48,16 @@ func Run(ctx context.Context, in RunInput) ([]task.ProjectResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	globalDependencies, err := project.ReadGlobalDependencies(in.FS)
+	// Hash only what a run can touch: the run set and everything it transitively
+	// depends on. A dependency's key folds into its dependents', so the closure is
+	// enough for correct keys, and the untouched majority of a large workspace is
+	// never read. See docs/adr/0006.
+	runNames, err := runSet(in, projects, g)
 	if err != nil {
 		return nil, err
 	}
-	// Hash only what a run can touch: the affected projects and everything they
-	// transitively depend on. A dependency's key folds into its dependents', so
-	// the closure is enough for correct keys, and the untouched majority of a
-	// large workspace is never read. See docs/adr/0006.
-	affectedNames := affected.Affected(projects, g, in.ChangedFiles, globalDependencies)
-	toRun := selectByName(projects, affectedNames)
-	keys, err := task.CacheKeys(in.FS, g, selectByName(projects, g.DependencyClosure(affectedNames)), in.Task)
+	toRun := selectByName(projects, runNames)
+	keys, err := task.CacheKeys(in.FS, g, selectByName(projects, g.DependencyClosure(runNames)), in.Task)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +75,29 @@ func Run(ctx context.Context, in RunInput) ([]task.ProjectResult, error) {
 		Report:            in.Report,
 		Stream:            in.Stream,
 	}), nil
+}
+
+// runSet is the names of the projects to run: every managed project when the run
+// is unscoped, otherwise the projects the change set affects. A changed file
+// matching a global dependency marks every project affected.
+func runSet(in RunInput, projects []project.Project, g *graph.Graph) ([]string, error) {
+	if in.AllProjects {
+		return projectNames(projects), nil
+	}
+	globalDependencies, err := project.ReadGlobalDependencies(in.FS)
+	if err != nil {
+		return nil, err
+	}
+	return affected.Affected(projects, g, in.ChangedFiles, globalDependencies), nil
+}
+
+// projectNames returns the names of the given projects, in discovery order.
+func projectNames(projects []project.Project) []string {
+	names := make([]string, len(projects))
+	for i, p := range projects {
+		names[i] = p.Name
+	}
+	return names
 }
 
 // selectByName returns the projects whose names are in want, in discovery order.

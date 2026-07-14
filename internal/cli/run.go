@@ -46,7 +46,7 @@ func newRunCommand(a *app) *cobra.Command {
 			// Clean the cache alongside the run, joined after the summary is written,
 			// so it overlaps task execution and adds no latency the user waits on.
 			join := StartCacheCleanup(a.logger(cmd.ErrOrStderr()), a.workspace(), a.cachePruner())
-			err = RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll)
+			err = RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll, false)
 			join()
 			return err
 		},
@@ -71,7 +71,7 @@ func newRunCommand(a *app) *cobra.Command {
 // By default only opted-in projects (those that declare a utilitas.yaml) are
 // managed; the rest are neither hashed nor run. includeAll manages every
 // discovered project.
-func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, continueOnFailure bool, out io.Writer, asJSON, includeAll bool) error {
+func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles []string, runner task.Runner, store task.CacheStore, taskName string, limit int, timeout time.Duration, continueOnFailure bool, out io.Writer, asJSON, includeAll, allProjects bool) error {
 	logger = loggerOrDiscard(logger)
 
 	// Stream task output live in text mode; JSON output stays machine-clean.
@@ -90,6 +90,7 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		Timeout:           timeout,
 		ContinueOnFailure: continueOnFailure,
 		IncludeAll:        includeAll,
+		AllProjects:       allProjects,
 		Start:             func(p project.Project) { logStart(logger, taskName, p) },
 		Report:            func(r task.ProjectResult) { logProject(logger, taskName, r) },
 		Stream:            stream,

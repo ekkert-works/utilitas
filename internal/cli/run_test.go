@@ -114,7 +114,7 @@ func TestRunSkipsProjectsThatDoNotDefineTheTask(t *testing.T) {
 	runner := &okRunner{}
 	var out bytes.Buffer
 	// No project in the workspace defines a "lint" task.
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, runner, newMemCache(), "lint", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, runner, newMemCache(), "lint", 4, 0, false, &out, false, true, false)
 	require.NoError(t, err, "want nil when no project defines the task")
 	assert.Zerof(t, runner.calls, "runner ran but no project defines a lint task\n%s", out.String())
 }
@@ -127,7 +127,7 @@ func TestRunSkipsAProjectWhoseTasksMapIsEmpty(t *testing.T) {
 	}
 	var out bytes.Buffer
 	// "test" is a Node default, but an empty tasks map declares no tasks at all.
-	err := cli.RunRun(context.Background(), nil, fsys, []string{"web/index.js"}, runner, newMemCache(), "test", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"web/index.js"}, runner, newMemCache(), "test", 4, 0, false, &out, false, true, false)
 	require.NoError(t, err)
 	assert.Zerof(t, runner.calls, "runner ran but the tasks map is empty\n%s", out.String())
 }
@@ -136,7 +136,7 @@ func TestRunJSONLabelsNoTaskSkipAsNotApplicable(t *testing.T) {
 	var out bytes.Buffer
 	// No project defines "lint", so each is a no-task skip, distinct from the
 	// "skipped" used when a dependency failed.
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, false, &out, true, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, false, &out, true, true, false)
 	require.NoError(t, err)
 
 	var got []struct {
@@ -154,7 +154,7 @@ func TestRunSummaryCountsNoTaskProjectsSeparately(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, false, io.Discard, false, true)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "lint", 4, 0, false, io.Discard, false, true, false)
 	require.NoError(t, err)
 
 	out := logs.String()
@@ -174,7 +174,7 @@ func optInWorkspace() fstest.MapFS {
 
 func TestRunDefaultsToConfiguredProjectsOnly(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, optInWorkspace(), []string{"a/main.go", "b/main.go"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, false)
+	err := cli.RunRun(context.Background(), nil, optInWorkspace(), []string{"a/main.go", "b/main.go"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, false, false)
 	require.NoError(t, err)
 
 	text := out.String()
@@ -184,7 +184,7 @@ func TestRunDefaultsToConfiguredProjectsOnly(t *testing.T) {
 
 func TestRunAllIncludesUnconfiguredProjects(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, optInWorkspace(), []string{"a/main.go", "b/main.go"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, optInWorkspace(), []string{"a/main.go", "b/main.go"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 	require.NoError(t, err)
 
 	text := out.String()
@@ -211,9 +211,35 @@ func TestRunRunsEveryProjectOnGlobalDependencyChange(t *testing.T) {
 	runner := &okRunner{}
 	var out bytes.Buffer
 	// The Dockerfile belongs to no project, but it is a declared global dependency.
-	err := cli.RunRun(context.Background(), nil, globalDepRunWorkspace(), []string{"Dockerfile"}, runner, newMemCache(), "build", 4, 0, false, &out, false, false)
+	err := cli.RunRun(context.Background(), nil, globalDepRunWorkspace(), []string{"Dockerfile"}, runner, newMemCache(), "build", 4, 0, false, &out, false, false, false)
 	require.NoError(t, err)
 	assert.Equalf(t, 2, runner.calls, "every project should run on a global-dependency change\n%s", out.String())
+}
+
+// twoConfiguredWorkspace has two independent projects, each opted in with a
+// build task, so an unscoped run manages both.
+func twoConfiguredWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"a/go.mod":        &fstest.MapFile{Data: []byte("module example.com/a\n")},
+		"a/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+		"a/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks:\n  build: echo a\n")},
+		"b/go.mod":        &fstest.MapFile{Data: []byte("module example.com/b\n")},
+		"b/main.go":       &fstest.MapFile{Data: []byte("package main\n")},
+		"b/utilitas.yaml": &fstest.MapFile{Data: []byte("tasks:\n  build: echo b\n")},
+	}
+}
+
+func TestRunAllProjectsRunsEveryManagedProjectWithoutAChangeSet(t *testing.T) {
+	runner := &okRunner{}
+	var out bytes.Buffer
+	// An unscoped run (allProjects) with no change set runs every managed project.
+	err := cli.RunRun(context.Background(), nil, twoConfiguredWorkspace(), nil, runner, newMemCache(), "build", 4, 0, false, &out, false, false, true)
+	require.NoError(t, err)
+
+	assert.Equalf(t, 2, runner.calls, "every managed project should run when unscoped\n%s", out.String())
+	for _, name := range []string{"example.com/a", "example.com/b"} {
+		assert.Containsf(t, out.String(), name, "summary missing %q", name)
+	}
 }
 
 func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
@@ -222,7 +248,7 @@ func TestRunStreamsTaskOutputPrefixedWithProjectName(t *testing.T) {
 		"a/main.go": &fstest.MapFile{Data: []byte("package main\n")},
 	}
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), "example.com/a | hello from task", "task output should be streamed live, prefixed with the project name")
 }
@@ -235,10 +261,10 @@ func TestRunReplaysCachedOutputPrefixedOnASecondRun(t *testing.T) {
 	cache := newMemCache()
 
 	var first bytes.Buffer
-	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &first, false, true))
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &first, false, true, false))
 
 	var second bytes.Buffer
-	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &second, false, true))
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingRunner{}, cache, "build", 4, 0, false, &second, false, true, false))
 
 	require.Contains(t, second.String(), "cached", "the second run should be served from the cache")
 	assert.Contains(t, second.String(), "example.com/a | hello from task", "cached output should be replayed, prefixed with the project name, on a cache hit")
@@ -246,7 +272,7 @@ func TestRunReplaysCachedOutputPrefixedOnASecondRun(t *testing.T) {
 
 func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 	require.NoError(t, err)
 
 	text := out.String()
@@ -258,7 +284,7 @@ func TestRunReportsStatusForAffectedProjects(t *testing.T) {
 
 func TestRunJSONReportsStatus(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, true, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, &out, true, true, false)
 	require.NoError(t, err)
 
 	var got []struct {
@@ -274,7 +300,7 @@ func TestRunJSONReportsStatus(t *testing.T) {
 
 func TestRunFailsWhenATaskFails(t *testing.T) {
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, failingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 	require.Error(t, err, "want an error when a task fails")
 	assert.Contains(t, out.String(), "failed", "summary should still report the failed task")
 }
@@ -284,7 +310,7 @@ func TestRunContinueRunsDependentsOfFailedDependency(t *testing.T) {
 	// run, and the command still reports a failure because db failed.
 	runner := &trackingRunner{failWorkdir: "db"}
 	var out bytes.Buffer
-	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/go.mod"}, runner, newMemCache(), "build", 4, 0, true, &out, false, true)
+	err := cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/go.mod"}, runner, newMemCache(), "build", 4, 0, true, &out, false, true, false)
 	require.Errorf(t, err, "want an error because db's task failed even under --continue\n%s", out.String())
 
 	runner.mu.Lock()
@@ -300,7 +326,7 @@ func TestRunDoesNotRepeatStreamedOutputForFailedTask(t *testing.T) {
 		"a/main.go": &fstest.MapFile{Data: []byte("package main\n")},
 	}
 	var out bytes.Buffer
-	_ = cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingFailingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	_ = cli.RunRun(context.Background(), nil, fsys, []string{"a/main.go"}, streamingFailingRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 
 	// The output streams live once; it must not be re-printed in the summary.
 	assert.Equalf(t, 1, strings.Count(out.String(), "boom"), "failed task output should stream once, not be repeated\n%s", out.String())
@@ -308,7 +334,7 @@ func TestRunDoesNotRepeatStreamedOutputForFailedTask(t *testing.T) {
 
 func TestRunPrintsErrorWhenCommandCannotRun(t *testing.T) {
 	var out bytes.Buffer
-	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true)
+	_ = cli.RunRun(context.Background(), nil, affectedWorkspace(), []string{"db/schema.sql"}, erroringRunner{}, newMemCache(), "build", 4, 0, false, &out, false, true, false)
 	assert.Contains(t, out.String(), "no such tool", "summary should include the execution error")
 }
 
@@ -316,7 +342,7 @@ func TestRunLogsPerProjectAndSummary(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, io.Discard, false, true)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, io.Discard, false, true, false)
 	require.NoError(t, err)
 
 	out := logs.String()
@@ -332,7 +358,7 @@ func TestRunLogsTaskStart(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, io.Discard, false, true)
+	err := cli.RunRun(context.Background(), logger, affectedWorkspace(), []string{"db/schema.sql"}, &okRunner{}, newMemCache(), "build", 4, 0, false, io.Discard, false, true, false)
 	require.NoError(t, err)
 
 	assert.Contains(t, logs.String(), "task started", "logs missing a task started event")
@@ -345,12 +371,12 @@ func TestRunSummaryReportsCacheHitRate(t *testing.T) {
 	runner := &okRunner{}
 
 	// First run populates the cache for every affected project.
-	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true), "first run")
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true, false), "first run")
 
 	// Second run replays them all, so the hit rate is 100%.
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	require.NoError(t, cli.RunRun(context.Background(), logger, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true), "second run")
+	require.NoError(t, cli.RunRun(context.Background(), logger, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true, false), "second run")
 
 	assert.Contains(t, logs.String(), "cacheHitPct=100", "summary should report a 100% cache hit rate")
 }
@@ -361,11 +387,11 @@ func TestRunReplaysFromCacheOnSecondRun(t *testing.T) {
 	fsys := affectedWorkspace()
 	changed := []string{"db/schema.sql"}
 
-	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true), "first RunRun")
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, io.Discard, false, true, false), "first RunRun")
 	afterFirst := runner.calls
 
 	var out bytes.Buffer
-	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, &out, false, true), "second RunRun")
+	require.NoError(t, cli.RunRun(context.Background(), nil, fsys, changed, runner, cache, "build", 4, 0, false, &out, false, true, false), "second RunRun")
 
 	assert.Equal(t, afterFirst, runner.calls, "runner should not run again on the second run")
 	assert.Contains(t, out.String(), "cached", "second run should report cached")
