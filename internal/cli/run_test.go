@@ -242,6 +242,17 @@ func TestRunAllProjectsRunsEveryManagedProjectWithoutAChangeSet(t *testing.T) {
 	}
 }
 
+func TestRunScopedRunsNothingWhenTheChangeSetTouchesNoProject(t *testing.T) {
+	runner := &okRunner{}
+	var out bytes.Buffer
+	// A scoped run (allProjects=false) whose change set maps to no project runs
+	// nothing, unlike an unscoped run over the same workspace.
+	err := cli.RunRun(context.Background(), nil, twoConfiguredWorkspace(), []string{"README.md"}, runner, newMemCache(), "build", 4, 0, false, &out, false, false, false)
+	require.NoError(t, err)
+
+	assert.Zerof(t, runner.calls, "a scoped run should skip projects the change set does not affect\n%s", out.String())
+}
+
 func TestRunAllProjectsReplaysFromCacheWhenNothingChanged(t *testing.T) {
 	runner := &okRunner{}
 	cache := newMemCache()
