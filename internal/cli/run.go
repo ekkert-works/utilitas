@@ -33,6 +33,7 @@ func newRunCommand(a *app) *cobra.Command {
 		runJobs        int
 		runTimeout     time.Duration
 		runContinue    bool
+		runNoCache     bool
 	)
 	runCmd := &cobra.Command{
 		Use:   "run <task>",
@@ -50,10 +51,16 @@ func newRunCommand(a *app) *cobra.Command {
 					return err
 				}
 			}
+			// A nil store disables the cache for the whole run, so --no-cache reuses
+			// the no-cache path.
+			store := a.cache()
+			if runNoCache {
+				store = nil
+			}
 			// Clean the cache alongside the run, joined after the summary is written,
 			// so it overlaps task execution and adds no latency the user waits on.
 			join := StartCacheCleanup(a.logger(cmd.ErrOrStderr()), a.workspace(), a.cachePruner())
-			err := RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), a.cache(), args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll, !scoped)
+			err := RunRun(cmd.Context(), a.logger(cmd.ErrOrStderr()), a.workspace(), changed, a.runner(), store, args[0], runJobs, runTimeout, runContinue, cmd.OutOrStdout(), runJSON, runAll, !scoped)
 			join()
 			return err
 		},
@@ -69,6 +76,7 @@ func newRunCommand(a *app) *cobra.Command {
 	runCmd.Flags().IntVar(&runJobs, "jobs", runtime.NumCPU(), "max concurrent tasks")
 	runCmd.Flags().DurationVar(&runTimeout, "timeout", 0, "per-task timeout, for example 30s or 5m (0 disables it)")
 	runCmd.Flags().BoolVar(&runContinue, "continue", false, "keep running a project's task even when a dependency's task failed, instead of skipping it")
+	runCmd.Flags().BoolVar(&runNoCache, "no-cache", false, "disable the cache for this run: every task runs and no result is stored")
 	return runCmd
 }
 
