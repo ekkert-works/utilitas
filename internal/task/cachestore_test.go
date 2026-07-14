@@ -157,6 +157,27 @@ func TestAlwaysRunTaskRunsDespiteACacheHit(t *testing.T) {
 	assert.False(t, results[0].Cached, "an always-run task's result must not be marked cached")
 }
 
+func TestAlwaysRunTaskResultIsNotStored(t *testing.T) {
+	runner := &countingRunner{}
+	projects := []project.Project{{Name: "api", Root: "api", Language: project.Go, AlwaysRun: []string{"build"}}}
+	g, err := graph.Build(projects)
+	require.NoError(t, err)
+	cache := &fakeCache{entries: map[string]task.Result{}, puts: map[string]task.Result{}}
+
+	task.Run(context.Background(), task.RunRequest{
+		Runner:   runner,
+		Graph:    g,
+		Projects: projects,
+		Task:     "build",
+		Limit:    1,
+		Cache:    cache,
+		Keys:     map[string]string{"api": "KEY1"},
+	})
+
+	assert.Equal(t, 1, runner.calls, "an always-run task should execute")
+	assert.Empty(t, cache.puts, "an always-run task's result must not be written to the cache")
+}
+
 func TestCacheMissRunsAndStores(t *testing.T) {
 	g, projects := singleProject(t)
 	runner := &countingRunner{}
