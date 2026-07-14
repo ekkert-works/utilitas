@@ -414,6 +414,7 @@ type config struct {
 	Version               string            `yaml:"version"`
 	DependsOn             []string          `yaml:"depends_on"`
 	Tasks                 map[string]string `yaml:"tasks"`
+	AlwaysRun             []string          `yaml:"always_run"`
 	GlobalDependencies    []string          `yaml:"global_dependencies"`
 	Versioning            string            `yaml:"versioning"`
 	DependencyConstraints []ConstraintRule  `yaml:"dependency_constraints"`
@@ -430,6 +431,7 @@ func (c config) applyTo(base Project) Project {
 	base.Version = c.Version
 	base.DependsOn = c.DependsOn
 	base.Tasks = c.Tasks
+	base.AlwaysRun = c.AlwaysRun
 	return base
 }
 
