@@ -65,6 +65,13 @@ func hasBaseFlag(f changeSourceFlags) bool {
 	return f.base != "" || f.to != ""
 }
 
+// scopeRequested reports whether any flag narrows a run to a change set. With
+// none set, run operates on every managed project and lets the cache decide
+// replay versus execute, rather than diffing against a base branch.
+func scopeRequested(f changeSourceFlags) bool {
+	return hasBaseFlag(f) || selectorCount(f) > 0
+}
+
 // changedFiles resolves the changed-file source from the flags and returns the
 // changed files for it. It is the shared edge wiring behind the affected and run
 // commands, mirroring releaseCommits for the release commands.
