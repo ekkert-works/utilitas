@@ -1,4 +1,4 @@
-package usecases_test
+package check_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/check"
 )
 
 // TestCheckReturnsCyclesAndConstraintViolations checks that Check reports both a
@@ -25,7 +25,7 @@ func TestCheckReturnsCyclesAndConstraintViolations(t *testing.T) {
 		"apps/api/utilitas.yaml":  &fstest.MapFile{Data: []byte("depends_on:\n  - example.com/web\n")},
 	}
 
-	result, err := usecases.Check(fsys)
+	result, err := check.Check(fsys)
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.Cycles, "want at least one cycle")
 	assert.NotEmpty(t, result.Violations, "want the libs -> apps violation")
