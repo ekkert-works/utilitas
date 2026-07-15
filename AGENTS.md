@@ -41,19 +41,25 @@ by a test, not by convention alone.
   adapter literal appears in a command file. Each command's `RunE` reads flags, calls a use
   case, then formats the result through a `RunX` presenter (for example `RunRun`,
   `RunVersion`) defined in the command's file.
-- `internal/usecases/` holds the application services: one framework-free feature per command
-  (`ListProjects`, `Run`, `Affected`, `BuildGraph`, `ResolveOwners`, `Check`, `PlanVersions`,
-  `PlanChangelogs`, `PlanTags`, `Release`, `PlanPublish`, `PlanOnboarding`, `PruneCache`). Each composes the
-  domain packages and returns a structured result; the CLI formats that result and emits
-  telemetry. The boundary test guards `usecases` as domain, so it imports no adapter, CLI, or
-  cobra.
+- Each user-facing operation is a vertical slice: one package under `internal/` that holds its
+  framework-free use case, the narrow ports it consumes, and its tests. The slices are `run`,
+  `affectedprojects`, `check`, `planpublish`, `planonboarding`, `prunecache`, `resolveowners`,
+  `graphdetail` (the `graph`, `graph show`, and `graph why` queries), and `release` (the
+  `version`, `changelog`, `tag`, and `release` operations, which share a planning core and the
+  `CommitSource` and `ReleaseEffects` ports). Each composes the domain packages and returns a
+  structured result; the CLI formats that result and emits telemetry. There is no shared
+  use-case layer. Selecting the workspace's managed projects is a domain concern,
+  `project.Managed`, that the slices and the `list` command call directly. See `docs/adr/0028`.
 - `internal/adapters/` holds the outbound adapters: `git` (shells out to `git`), `shell`
   (the command `Runner`), `cache` (the on-disk `CacheStore`), `npm` (the npm `Publisher`), and
   `pypi` (the PyPI `Publisher`).
-- Every other package under `internal/` is domain: `project`, `graph`, `affected`, `version`,
-  `task`, `owners`, `onboarding`, `publish`, `constraints`. These are pure and framework-free.
-- `internal/architecture/boundary_test.go` walks the domain packages and fails the build if
-  any of them imports an adapter, the CLI, or cobra/pflag. When adding a package under
+- The shared domain packages are `project`, `graph`, `affected`, `version`, `task`, `owners`,
+  `onboarding`, `publish`, `constraints`, and `glob`. These are pure and framework-free, and a
+  slice imports the ones it needs. `bootstrap` is a domain package that holds the scaffold
+  planning (`PlanRepo`, `PlanApp`); the `bootstrap` command calls it directly, so it needs no
+  separate slice.
+- `internal/architecture/boundary_test.go` walks the domain and slice packages and fails the
+  build if any of them imports an adapter, the CLI, or cobra/pflag. When adding a package under
   `internal/`, it is treated as domain unless its top directory is listed in `adapterPackages`
   in that test.
 
@@ -95,12 +101,12 @@ Domain code never touches the real filesystem, git, or the shell directly. Inste
   hit-rate. The level is the global `--log-level` flag, and logs go to stderr while data goes
   to stdout.
 
-When adding a command, follow the existing shape: put the feature in `internal/usecases/` as a
-framework-free function that takes `fs.FS` and the relevant ports and returns a structured
-result; add the command's file under `internal/cli/` with an `init` that registers its factory,
-draw any adapters it needs from the `app` composition root, and format the result in a `RunX`
-presenter. The boundary test keeps the use case framework-free, and it stays testable without
-real I/O.
+When adding a command, follow the existing shape: create a new slice package under `internal/`
+holding a framework-free function that takes `fs.FS` and the narrow ports it consumes and returns
+a structured result; add the command's file under `internal/cli/` with an `init` that registers
+its factory, draw any adapters it needs from the `app` composition root, and format the result in
+a `RunX` presenter. The boundary test keeps the slice framework-free, and it stays testable
+without real I/O.
 
 ## Domain model and correctness constraints
 
