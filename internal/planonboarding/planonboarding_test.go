@@ -1,4 +1,4 @@
-package usecases_test
+package planonboarding_test
 
 import (
 	"strings"
@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/planonboarding"
 )
 
 // TestOnboardingPlansWorkspaceSetup checks that PlanOnboarding scaffolds a config
@@ -18,7 +18,7 @@ func TestOnboardingPlansWorkspaceSetup(t *testing.T) {
 		"api/go.mod": &fstest.MapFile{Data: []byte("module example.com/api\n")},
 	}
 
-	plan, err := usecases.PlanOnboarding(fsys)
+	plan, err := planonboarding.PlanOnboarding(fsys)
 	require.NoError(t, err)
 
 	scaffoldsConfig := false

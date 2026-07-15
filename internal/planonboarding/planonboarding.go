@@ -1,4 +1,6 @@
-package usecases
+// Package planonboarding plans the setup that brings a workspace up to utilitas
+// conventions.
+package planonboarding
 
 import (
 	"io/fs"

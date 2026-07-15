@@ -9,7 +9,7 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/onboarding"
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/planonboarding"
 	"github.com/spf13/cobra"
 )
 
@@ -42,7 +42,7 @@ func onboardingPrerequisites(root string) onboarding.Prerequisites {
 // prerequisites, applies the pending setup actions (unless dryRun), and prints
 // example commands. It never overwrites existing files.
 func RunOnboard(root string, prereqs onboarding.Prerequisites, dryRun bool, out io.Writer) error {
-	plan, err := usecases.PlanOnboarding(os.DirFS(root))
+	plan, err := planonboarding.PlanOnboarding(os.DirFS(root))
 	if err != nil {
 		return err
 	}
