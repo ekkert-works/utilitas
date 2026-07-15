@@ -1,4 +1,4 @@
-package usecases_test
+package run_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ekkert/utilitas/internal/run"
 	"github.com/ekkert/utilitas/internal/task"
-	"github.com/ekkert/utilitas/internal/usecases"
 )
 
 type okRunner struct {
@@ -60,7 +60,7 @@ func affectedWorkspace() fstest.MapFS {
 // db <- api <- web chain: a change under db affects all three, and the use case
 // returns one result per affected project.
 func TestRunComposesAffectedProjectsAndReportsResults(t *testing.T) {
-	results, err := usecases.Run(context.Background(), usecases.RunInput{
+	results, err := run.Run(context.Background(), run.RunInput{
 		FS:           affectedWorkspace(),
 		ChangedFiles: []string{"db/schema.sql"},
 		Runner:       &okRunner{},

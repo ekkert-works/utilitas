@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/run"
 	"github.com/ekkert/utilitas/internal/task"
-	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -95,7 +95,7 @@ func RunRun(ctx context.Context, logger *slog.Logger, fsys fs.FS, changedFiles [
 		stream = prefixStreams(out)
 	}
 	start := time.Now()
-	results, err := usecases.Run(ctx, usecases.RunInput{
+	results, err := run.Run(ctx, run.RunInput{
 		FS:                fsys,
 		ChangedFiles:      changedFiles,
 		Runner:            runner,
