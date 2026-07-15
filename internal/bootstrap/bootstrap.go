@@ -142,6 +142,43 @@ const adaptersDoc = `// Package adapters holds the outbound adapters that talk t
 package adapters
 `
 
+// adaptersContent is an outbound adapter that implements the greet slice's
+// Greetings port from an in-memory map. It satisfies the port structurally, so
+// it never imports the slice, and it returns a domain-facing error the port
+// promises. A real adapter would read a store and translate its failures the
+// same way.
+const adaptersContent = `// Package adapters holds the outbound adapters. Each implements one or more
+// slices' ports; a single adapter can satisfy several slices at once. It does
+// so structurally, so it never imports a slice.
+package adapters
+
+import "errors"
+
+// ErrGreetingNotFound is the error the greet slice's Greetings port promises
+// when no template is stored under a key.
+var ErrGreetingNotFound = errors.New("greeting not found")
+
+// InMemoryGreetings implements the greet slice's Greetings port from a map.
+// Swap it for a real store without touching the slice.
+type InMemoryGreetings struct {
+	templates map[string]string
+}
+
+// NewInMemoryGreetings returns an adapter seeded with one example template.
+func NewInMemoryGreetings() InMemoryGreetings {
+	return InMemoryGreetings{templates: map[string]string{"hello": "Hello, %s!"}}
+}
+
+// Lookup returns the template stored under key, or ErrGreetingNotFound.
+func (g InMemoryGreetings) Lookup(key string) (string, error) {
+	template, ok := g.templates[key]
+	if !ok {
+		return "", ErrGreetingNotFound
+	}
+	return template, nil
+}
+`
+
 // PlanApp computes the hexagonal skeleton for a Go application named name: a
 // per-app module at name/ with module path modulePath and goVersion in go.mod.
 func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
@@ -160,6 +197,7 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet_test.go"), "example slice test", sliceTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
 		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
+		fileAction(fsys, path.Join(name, "internal", "adapters", "adapters.go"), "adapters package", adaptersContent),
 		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
 		fileAction(fsys, path.Join(name, "internal", "architecture", "boundary_test.go"), "boundary test", boundaryTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "utilitas.yaml"), "project config", appConfigContent(name)),
