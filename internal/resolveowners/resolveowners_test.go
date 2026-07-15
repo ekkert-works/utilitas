@@ -1,4 +1,4 @@
-package usecases_test
+package resolveowners_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/resolveowners"
 )
 
 // TestResolveOwnersReturnsOwnersForPath checks that ResolveOwners reads the
@@ -17,7 +17,7 @@ func TestResolveOwnersReturnsOwnersForPath(t *testing.T) {
 		"CODEOWNERS": &fstest.MapFile{Data: []byte("*\t@org/default\n*.go\t@org/go-team\n")},
 	}
 
-	resolved, err := usecases.ResolveOwners(fsys, "services/api/main.go")
+	resolved, err := resolveowners.ResolveOwners(fsys, "services/api/main.go")
 	require.NoError(t, err)
 	assert.Contains(t, resolved, "@org/go-team", "should include @org/go-team")
 }
