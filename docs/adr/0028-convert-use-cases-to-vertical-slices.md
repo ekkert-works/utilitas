@@ -2,9 +2,9 @@
 
 ## Status
 
-proposed
+accepted
 
-Proposed to supersede 0021.
+Supersedes 0021.
 
 ## Context
 
