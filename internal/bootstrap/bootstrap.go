@@ -57,10 +57,32 @@ func fileAction(fsys fs.FS, filePath, description, content string) Action {
 	return Action{Description: description, Path: filePath, Content: content, Pending: true}
 }
 
-const mainContent = `package main
+// mainContent is the entry point and the composition root: it builds the
+// adapters and passes them into the slices, then runs one. The domain never
+// constructs its own dependencies; wiring happens here at the edge.
+func mainContent(modulePath, name string) string {
+	return `// Command ` + name + ` is the entry point and the composition root: it builds
+// the adapters and passes them into the slices, then runs one.
+package main
 
-func main() {}
+import (
+	"fmt"
+
+	"` + modulePath + `/internal/adapters"
+	"` + modulePath + `/internal/greet"
+)
+
+func main() {
+	greetings := adapters.NewInMemoryGreetings()
+	message, err := greet.Greet("world", "hello", greetings)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(message)
+}
 `
+}
 
 // sliceContent is one vertical slice: a use case and the narrow outbound port it
 // consumes, declared in the same package. It is the shape a new operation
@@ -192,7 +214,7 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 	pkg := appPackageName(name)
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
-		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
+		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent(modulePath, name)),
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet.go"), "example slice", sliceContent),
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet_test.go"), "example slice test", sliceTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
