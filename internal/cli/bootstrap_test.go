@@ -49,7 +49,9 @@ func TestBootstrapAppWritesSkeletonAndUpdatesGoWork(t *testing.T) {
 	for _, rel := range []string{
 		"payments/go.mod",
 		"payments/cmd/payments/main.go",
-		"payments/internal/payments/doc.go",
+		"payments/internal/greet/greet.go",
+		"payments/internal/greet/greet_test.go",
+		"payments/internal/adapters/adapters.go",
 		"payments/internal/architecture/boundary_test.go",
 		"payments/utilitas.yaml",
 	} {

@@ -112,10 +112,6 @@ func Greet(name, key string, greetings Greetings) (string, error) {
 }
 `
 
-const usecasesDoc = `// Package usecases holds the application services that orchestrate the domain.
-package usecases
-`
-
 // sliceTestContent tests the slice through its port with an in-test fake, so the
 // scaffold ships a passing unit test that needs no adapter, database, or
 // network. It uses only the standard library, so a fresh app has no test
@@ -159,10 +155,6 @@ func TestGreetReturnsTheErrorWhenTheTemplateIsMissing(t *testing.T) {
 }
 `
 }
-
-const adaptersDoc = `// Package adapters holds the outbound adapters that talk to the outside world.
-package adapters
-`
 
 // adaptersContent is an outbound adapter that implements the greet slice's
 // Greetings port from an in-memory map. It satisfies the port structurally, so
@@ -211,16 +203,12 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 	if err != nil {
 		return nil, err
 	}
-	pkg := appPackageName(name)
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
 		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent(modulePath, name)),
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet.go"), "example slice", sliceContent),
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet_test.go"), "example slice test", sliceTestContent(modulePath)),
-		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
-		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
 		fileAction(fsys, path.Join(name, "internal", "adapters", "adapters.go"), "adapters package", adaptersContent),
-		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
 		fileAction(fsys, path.Join(name, "internal", "architecture", "boundary_test.go"), "boundary test", boundaryTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "utilitas.yaml"), "project config", appConfigContent(name)),
 		work,
@@ -290,11 +278,6 @@ func appendLine(content, line string) string {
 
 func goModContent(modulePath, goVersion string) string {
 	return "module " + modulePath + "\n\ngo " + goVersion + "\n"
-}
-
-func domainDoc(name string) string {
-	return "// Package " + name + " holds the domain: business logic with no framework\n" +
-		"// or I/O dependencies.\npackage " + name + "\n"
 }
 
 func appConfigContent(name string) string {
