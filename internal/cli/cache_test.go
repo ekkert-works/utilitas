@@ -15,16 +15,16 @@ import (
 
 	"github.com/ekkert/utilitas/internal/cli"
 	"github.com/ekkert/utilitas/internal/project"
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/prunecache"
 )
 
 func TestRunCachePruneReportsWhatWasPruned(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte("cache:\n  max_size: 1KiB\n")},
 	}
-	pruner := usecases.CachePruner{
-		Prune: func(project.CacheLimits) (usecases.CachePruneResult, error) {
-			return usecases.CachePruneResult{Removed: 3, BytesFreed: 4096}, nil
+	pruner := prunecache.CachePruner{
+		Prune: func(project.CacheLimits) (prunecache.CachePruneResult, error) {
+			return prunecache.CachePruneResult{Removed: 3, BytesFreed: 4096}, nil
 		},
 	}
 	var out bytes.Buffer
@@ -40,10 +40,10 @@ func TestStartCacheCleanupPrunesWithConfiguredLimits(t *testing.T) {
 		"utilitas.yaml": &fstest.MapFile{Data: []byte("cache:\n  max_size: 2KiB\n  ttl: 48h\n")},
 	}
 	pruned := make(chan project.CacheLimits, 1)
-	pruner := usecases.CachePruner{
-		Prune: func(limits project.CacheLimits) (usecases.CachePruneResult, error) {
+	pruner := prunecache.CachePruner{
+		Prune: func(limits project.CacheLimits) (prunecache.CachePruneResult, error) {
 			pruned <- limits
-			return usecases.CachePruneResult{Removed: 1, BytesFreed: 10}, nil
+			return prunecache.CachePruneResult{Removed: 1, BytesFreed: 10}, nil
 		},
 	}
 
@@ -63,9 +63,9 @@ func TestStartCacheCleanupSwallowsPruneErrors(t *testing.T) {
 	fsys := fstest.MapFS{
 		"utilitas.yaml": &fstest.MapFile{Data: []byte("cache:\n  ttl: 1h\n")},
 	}
-	pruner := usecases.CachePruner{
-		Prune: func(project.CacheLimits) (usecases.CachePruneResult, error) {
-			return usecases.CachePruneResult{}, errors.New("disk gone")
+	pruner := prunecache.CachePruner{
+		Prune: func(project.CacheLimits) (prunecache.CachePruneResult, error) {
+			return prunecache.CachePruneResult{}, errors.New("disk gone")
 		},
 	}
 	var logs bytes.Buffer

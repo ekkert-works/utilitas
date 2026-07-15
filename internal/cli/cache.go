@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/prunecache"
 	"github.com/spf13/cobra"
 )
 
@@ -41,12 +41,12 @@ func newCachePruneCommand(a *app) *cobra.Command {
 // join function waits for it, so callers join after the run's output is written and
 // the user never waits on cleanup. A prune error is logged, never returned, so
 // cleanup cannot fail the run. With no cache limits configured the prune is a no-op.
-func StartCacheCleanup(logger *slog.Logger, fsys fs.FS, pruner usecases.CachePruner) func() {
+func StartCacheCleanup(logger *slog.Logger, fsys fs.FS, pruner prunecache.CachePruner) func() {
 	logger = loggerOrDiscard(logger)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		result, err := usecases.PruneCache(fsys, pruner)
+		result, err := prunecache.PruneCache(fsys, pruner)
 		if err != nil {
 			logger.Warn("cache cleanup failed", "err", err)
 			return
@@ -60,11 +60,11 @@ func StartCacheCleanup(logger *slog.Logger, fsys fs.FS, pruner usecases.CachePru
 
 // RunCachePrune applies the workspace's cache limits through the pruner and writes
 // a one-line summary of what it removed to out.
-func RunCachePrune(logger *slog.Logger, fsys fs.FS, pruner usecases.CachePruner, out io.Writer) error {
+func RunCachePrune(logger *slog.Logger, fsys fs.FS, pruner prunecache.CachePruner, out io.Writer) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	result, err := usecases.PruneCache(fsys, pruner)
+	result, err := prunecache.PruneCache(fsys, pruner)
 	if err != nil {
 		return err
 	}

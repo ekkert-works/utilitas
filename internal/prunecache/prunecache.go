@@ -1,4 +1,6 @@
-package usecases
+// Package prunecache bounds the on-disk task cache to the workspace's configured
+// size and TTL limits.
+package prunecache
 
 import (
 	"io/fs"
