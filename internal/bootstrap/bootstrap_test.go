@@ -98,6 +98,17 @@ func TestPlanAppScaffoldsTheSliceTestWithStandardLibraryOnly(t *testing.T) {
 	assert.NotContains(t, test.Content, "testify", "the scaffold test uses only the standard library")
 }
 
+func TestPlanAppScaffoldsAnInMemoryAdapter(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	adapter := actionFor(t, actions, "payments/internal/adapters/adapters.go")
+	assert.True(t, adapter.Pending, "the adapters package should be scaffolded")
+	assert.Contains(t, adapter.Content, "package adapters", "the adapter is its own package")
+	assert.Contains(t, adapter.Content, "func (", "the adapter implements a Lookup method")
+	assert.NotContains(t, adapter.Content, "/internal/greet", "the adapter satisfies the port structurally, without importing the slice")
+}
+
 func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
 	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
 	require.NoError(t, err)
