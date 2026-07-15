@@ -59,26 +59,30 @@ utilitas bootstrap app payments --module example.com/team
 ```
   create  go module (payments/go.mod)
   create  entry point (payments/cmd/payments/main.go)
-  create  domain package (payments/internal/payments/doc.go)
-  create  use cases package (payments/internal/usecases/doc.go)
-  create  adapters package (payments/internal/adapters/doc.go)
+  create  example slice (payments/internal/greet/greet.go)
+  create  example slice test (payments/internal/greet/greet_test.go)
+  create  adapters package (payments/internal/adapters/adapters.go)
   create  boundary test (payments/internal/architecture/boundary_test.go)
   create  project config (payments/utilitas.yaml)
   create  register payments in go.work (go.work)
 ```
 
-The application is a framework-free domain (`internal/<name>`) surrounded by
-`internal/usecases` and `internal/adapters`, with an entry point under
-`cmd/<name>` and an architecture test (`internal/architecture/boundary_test.go`)
-that fails the build if the domain imports an adapter. It builds and tests with
-no third-party dependencies.
+The application is organized by vertical slice. Each slice is a package under
+`internal/` holding one operation's use case and the narrow ports it consumes;
+there is no shared use-cases layer above the slices. The scaffold ships one
+example slice, `internal/greet`, with a passing test that drives it through a
+fake port. Outbound adapters sit in `internal/adapters` and implement the
+slices' ports; `cmd/<name>/main.go` is the composition root that wires an adapter
+into the slice. An architecture test (`internal/architecture/boundary_test.go`)
+fails the build if a slice imports an adapter. It builds and tests with no
+third-party dependencies.
 
 The module path is `<prefix>/<name>`. The prefix comes from the repository's
 `origin` git remote (`git@github.com:org/repo.git` and
 `https://github.com/org/repo` both give `github.com/org/repo`); `--module` sets
 the prefix explicitly, which is needed when there is no remote yet. A hyphenated
-name keeps the hyphen in the directory, module path, and binary, while its domain
-package drops it (`my-service` gives package `myservice`).
+name keeps the hyphen in the directory, module path, and binary (`my-service`
+stays `my-service`); the slice keeps its own fixed package name either way.
 
 Re-running either subcommand reports each already-present file as `skip`, and
 `bootstrap app` reports an already-registered `go.work` entry as `skip` too.
