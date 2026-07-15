@@ -1,4 +1,4 @@
-package usecases_test
+package prunecache_test
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/project"
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/prunecache"
 )
 
 func TestPruneCacheForwardsConfiguredLimits(t *testing.T) {
@@ -17,19 +17,19 @@ func TestPruneCacheForwardsConfiguredLimits(t *testing.T) {
 		"utilitas.yaml": &fstest.MapFile{Data: []byte("cache:\n  max_size: 2KiB\n  ttl: 48h\n")},
 	}
 	var got project.CacheLimits
-	pruner := usecases.CachePruner{
-		Prune: func(limits project.CacheLimits) (usecases.CachePruneResult, error) {
+	pruner := prunecache.CachePruner{
+		Prune: func(limits project.CacheLimits) (prunecache.CachePruneResult, error) {
 			got = limits
-			return usecases.CachePruneResult{Removed: 3, BytesFreed: 4096}, nil
+			return prunecache.CachePruneResult{Removed: 3, BytesFreed: 4096}, nil
 		},
 	}
 
-	result, err := usecases.PruneCache(fsys, pruner)
+	result, err := prunecache.PruneCache(fsys, pruner)
 	require.NoError(t, err)
 
 	assert.Equal(t, int64(2<<10), got.MaxSize, "pruner should receive max_size 2KiB")
 	assert.Equal(t, 48*time.Hour, got.TTL, "pruner should receive ttl 48h")
-	want := usecases.CachePruneResult{Removed: 3, BytesFreed: 4096}
+	want := prunecache.CachePruneResult{Removed: 3, BytesFreed: 4096}
 	assert.Equal(t, want, result, "result should pass through the pruner's result")
 }
 
@@ -38,16 +38,16 @@ func TestPruneCacheSkipsThePrunerWhenNoLimitsConfigured(t *testing.T) {
 		"utilitas.yaml": &fstest.MapFile{Data: []byte("global_dependencies:\n  - Dockerfile\n")},
 	}
 	called := false
-	pruner := usecases.CachePruner{
-		Prune: func(project.CacheLimits) (usecases.CachePruneResult, error) {
+	pruner := prunecache.CachePruner{
+		Prune: func(project.CacheLimits) (prunecache.CachePruneResult, error) {
 			called = true
-			return usecases.CachePruneResult{}, nil
+			return prunecache.CachePruneResult{}, nil
 		},
 	}
 
-	result, err := usecases.PruneCache(fsys, pruner)
+	result, err := prunecache.PruneCache(fsys, pruner)
 	require.NoError(t, err)
 
 	assert.False(t, called, "pruner should be skipped when no cache limits are configured")
-	assert.Equal(t, usecases.CachePruneResult{}, result, "result should be the zero result when nothing is configured")
+	assert.Equal(t, prunecache.CachePruneResult{}, result, "result should be the zero result when nothing is configured")
 }

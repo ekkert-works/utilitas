@@ -14,6 +14,7 @@ import (
 	"github.com/ekkert/utilitas/internal/adapters/pypi"
 	"github.com/ekkert/utilitas/internal/adapters/shell"
 	"github.com/ekkert/utilitas/internal/project"
+	"github.com/ekkert/utilitas/internal/prunecache"
 	"github.com/ekkert/utilitas/internal/publish"
 	"github.com/ekkert/utilitas/internal/task"
 	"github.com/ekkert/utilitas/internal/usecases"
@@ -57,12 +58,12 @@ func (a *app) cache() task.CacheStore {
 
 // cachePruner wires the cache prune to the on-disk cache adapter, resolving the
 // current time at the edge so the use case stays clock-free.
-func (a *app) cachePruner() usecases.CachePruner {
+func (a *app) cachePruner() prunecache.CachePruner {
 	store := cache.New(a.cacheDir())
-	return usecases.CachePruner{
-		Prune: func(limits project.CacheLimits) (usecases.CachePruneResult, error) {
+	return prunecache.CachePruner{
+		Prune: func(limits project.CacheLimits) (prunecache.CachePruneResult, error) {
 			removed, freed, err := store.Prune(limits.MaxSize, limits.TTL, time.Now())
-			return usecases.CachePruneResult{Removed: removed, BytesFreed: freed}, err
+			return prunecache.CachePruneResult{Removed: removed, BytesFreed: freed}, err
 		},
 	}
 }
