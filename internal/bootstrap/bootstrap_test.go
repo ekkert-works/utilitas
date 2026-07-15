@@ -87,6 +87,17 @@ func TestPlanAppScaffoldsTheExampleSlice(t *testing.T) {
 	assert.Contains(t, slice.Content, "Greetings interface", "the slice declares the outbound port it consumes")
 }
 
+func TestPlanAppScaffoldsTheSliceTestWithStandardLibraryOnly(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	test := actionFor(t, actions, "payments/internal/greet/greet_test.go")
+	assert.True(t, test.Pending, "the slice test should be scaffolded")
+	assert.Contains(t, test.Content, "package greet_test", "the test lives in the slice's external test package")
+	assert.Contains(t, test.Content, "github.com/org/repo/payments/internal/greet", "the test imports the slice under test")
+	assert.NotContains(t, test.Content, "testify", "the scaffold test uses only the standard library")
+}
+
 func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
 	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
 	require.NoError(t, err)
