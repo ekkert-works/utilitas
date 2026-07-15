@@ -48,14 +48,25 @@ several slices is allowed.
 
 ### Slice boundaries
 
-Nine operations become one slice each: `ListProjects`, `Run`, `Affected`, `BuildGraph`,
-`ResolveOwners`, `Check`, `PlanPublish`, `PlanOnboarding`, `PruneCache`. Each holds its use case,
-its tests, and any port it owns. `PruneCache` carries `CachePruner`.
+Seven operations become one slice each: `ListProjects`, `Run`, `Affected`, `ResolveOwners`,
+`Check`, `PlanPublish`, `PlanOnboarding`, `PruneCache`. Each holds its use case, its tests, and
+any port it owns. `PruneCache` carries `CachePruner`, and `PlanPublish` carries its write-side
+partner `ApplyPublish`.
 
-The four release operations (`PlanVersions`, `PlanChangelogs`, `PlanTags`, `Release`) become a
-single `internal/release` slice. They share the `releaseplan.go` planning core and the
-`CommitSource` and `ReleaseEffects` ports, so those move into the release slice alongside the
-four services.
+The graph queries (`BuildGraph`, `ShowProject`, `WhyPath` with `ProjectDetail` and
+`DependencyPath`) become a single graph slice, since they read the same graph and back the
+`graph`, `graph show`, and `graph why` commands.
+
+The four release operations (`PlanVersions`, `PlanChangelogs`, `PlanTags`, `Release`, with their
+write-side partners `ApplyVersions` and `ApplyChangelogs`) become a single `internal/release`
+slice. They share the `releaseplan.go` planning core and the `CommitSource` and `ReleaseEffects`
+ports, so those move into the release slice alongside the services.
+
+The bootstrap operation (`BootstrapRepo`, `BootstrapApp`) needs no new slice. `internal/bootstrap`
+already holds the planning logic (`PlanRepo`, `PlanApp`) that is the bootstrap slice; the two
+use-case functions are pass-throughs that add nothing. They are removed, the bootstrap command
+calls `bootstrap.PlanRepo` and `bootstrap.PlanApp` directly, and the duplicate wrapper tests go,
+since `internal/bootstrap/bootstrap_test.go` already covers the planning behavior.
 
 ### Naming
 
