@@ -54,7 +54,7 @@ func Release(fsys fs.FS, base string, includeAll, write, push bool, effects Rele
 	if push && !write {
 		return ReleaseResult{}, errors.New("release --push requires --write")
 	}
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return ReleaseResult{}, err
 	}

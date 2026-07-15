@@ -4,6 +4,7 @@ import (
 	"io/fs"
 
 	"github.com/ekkert/utilitas/internal/graph"
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -12,7 +13,7 @@ import (
 // mode. By default only opted-in projects are managed; includeAll considers every
 // discovered project.
 func PlanChangelogs(fsys fs.FS, base string, includeAll bool, source CommitSource) ([]version.ProjectChangelog, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return nil, err
 	}

@@ -25,7 +25,7 @@ func Check(fsys fs.FS) (CheckResult, error) {
 	if err != nil {
 		return CheckResult{}, err
 	}
-	projects, err := ListProjects(fsys, false)
+	projects, err := project.Managed(fsys, false)
 	if err != nil {
 		return CheckResult{}, err
 	}

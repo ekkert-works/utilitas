@@ -25,7 +25,7 @@ const pyprojectFile = "pyproject.toml"
 // default only opted-in projects are managed; includeAll considers every
 // discovered project.
 func PlanVersions(fsys fs.FS, base string, includeAll bool, source CommitSource) ([]version.PlanEntry, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return nil, err
 	}

@@ -14,7 +14,7 @@ import (
 // only opted-in projects are considered; includeAll considers every discovered
 // project.
 func Affected(fsys fs.FS, changedFiles []string, includeAll bool) ([]string, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return nil, err
 	}

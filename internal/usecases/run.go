@@ -40,7 +40,7 @@ type RunInput struct {
 // returns one result per affected project. Progress is reported through the
 // optional Start, Report, and Stream seams.
 func Run(ctx context.Context, in RunInput) ([]task.ProjectResult, error) {
-	projects, err := ListProjects(in.FS, in.IncludeAll)
+	projects, err := project.Managed(in.FS, in.IncludeAll)
 	if err != nil {
 		return nil, err
 	}

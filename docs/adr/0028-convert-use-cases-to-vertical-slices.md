@@ -48,10 +48,17 @@ several slices is allowed.
 
 ### Slice boundaries
 
-Seven operations become one slice each: `ListProjects`, `Run`, `Affected`, `ResolveOwners`,
-`Check`, `PlanPublish`, `PlanOnboarding`, `PruneCache`. Each holds its use case, its tests, and
-any port it owns. `PruneCache` carries `CachePruner`, and `PlanPublish` carries its write-side
-partner `ApplyPublish`.
+Seven operations become one slice each: `Run`, `Affected`, `ResolveOwners`, `Check`,
+`PlanPublish`, `PlanOnboarding`, `PruneCache`. Each holds its use case, its tests, and any port
+it owns. `PruneCache` carries `CachePruner`, and `PlanPublish` carries its write-side partner
+`ApplyPublish`.
+
+The `ListProjects` use case is not a slice. It selected the workspace's managed projects
+(discover, then keep the opted-in set unless `includeAll`), and eight of the other use cases
+called it, so it was a shared domain selection rather than one command's feature. That selection
+moves into the domain as `project.Managed(fsys, includeAll)`. Every slice that needs the managed
+set calls it, and the `list` command calls it directly, so no slice depends on another slice and
+there is no `list` slice.
 
 The graph queries (`BuildGraph`, `ShowProject`, `WhyPath` with `ProjectDetail` and
 `DependencyPath`) become a single graph slice, since they read the same graph and back the
