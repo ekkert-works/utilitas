@@ -79,8 +79,9 @@ since `internal/bootstrap/bootstrap_test.go` already covers the planning behavio
 
 A slice is named after its operation. Where the operation name matches the domain package the
 slice consumes, the slice takes a distinct operation-oriented name and the domain package keeps
-its noun name. The concrete name for each slice is settled in the migration, recorded in the
-plan on the branch.
+its noun name. The slice packages are `run`, `check`, `prunecache`, `resolveowners`,
+`planpublish`, `planonboarding`, `affectedprojects` (the `affected` domain keeps its name),
+`graphdetail` (the `graph` domain keeps its name), and `release`.
 
 ### Ports move with their consumers
 
