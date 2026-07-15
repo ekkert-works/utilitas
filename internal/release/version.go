@@ -1,4 +1,4 @@
-package usecases
+package release
 
 import (
 	"io/fs"

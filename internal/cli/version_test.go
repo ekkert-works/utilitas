@@ -11,15 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
 // commitsReturning builds a CommitSource that yields the given commits for any
 // range, so a presenter test can drive planning from a fixed commit list without
 // git. With an explicit base the release plans that one shared range.
-func commitsReturning(commits ...version.Commit) usecases.CommitSource {
-	return usecases.CommitSource{
+func commitsReturning(commits ...version.Commit) release.CommitSource {
+	return release.CommitSource{
 		Commits:              func(string) ([]version.Commit, error) { return commits, nil },
 		MostRecentTag:        func() (string, bool, error) { return "", false, nil },
 		MostRecentProjectTag: func(string) (string, bool, error) { return "", false, nil },

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/cli"
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -32,8 +32,8 @@ func newReleaseRecorder() *releaseRecorder {
 	return &releaseRecorder{writes: map[string]string{}, existing: map[string]bool{}}
 }
 
-func (r *releaseRecorder) effects() usecases.ReleaseEffects {
-	return usecases.ReleaseEffects{
+func (r *releaseRecorder) effects() release.ReleaseEffects {
+	return release.ReleaseEffects{
 		WriteFile: func(path, content string) error {
 			r.writes[path] = content
 			r.order = append(r.order, "write:"+path)

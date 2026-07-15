@@ -1,11 +1,11 @@
-package usecases_test
+package release_test
 
 import (
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
-// commitSourceStub builds a usecases.CommitSource for tests. Unset seams default
+// commitSourceStub builds a release.CommitSource for tests. Unset seams default
 // to "no commits" and "no tag", so a test wires only the seam it exercises.
 type commitSourceStub struct {
 	commits              func(ref string) ([]version.Commit, error)
@@ -13,7 +13,7 @@ type commitSourceStub struct {
 	mostRecentProjectTag func(name string) (string, bool, error)
 }
 
-func (s commitSourceStub) source() usecases.CommitSource {
+func (s commitSourceStub) source() release.CommitSource {
 	commits := s.commits
 	if commits == nil {
 		commits = func(string) ([]version.Commit, error) { return nil, nil }
@@ -26,7 +26,7 @@ func (s commitSourceStub) source() usecases.CommitSource {
 	if mostRecentProjectTag == nil {
 		mostRecentProjectTag = func(string) (string, bool, error) { return "", false, nil }
 	}
-	return usecases.CommitSource{
+	return release.CommitSource{
 		Commits:              commits,
 		MostRecentTag:        mostRecentTag,
 		MostRecentProjectTag: mostRecentProjectTag,

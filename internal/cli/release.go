@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/spf13/cobra"
 )
 
@@ -39,11 +39,11 @@ func newReleaseCommand(a *app) *cobra.Command {
 // according to the workspace's versioning mode. By default it previews the plan
 // and changes nothing; write applies it (version write-back, changelogs, one
 // release commit, then a tag per released project) and push publishes the result.
-func RunRelease(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, out io.Writer, includeAll, write, push bool, effects usecases.ReleaseEffects) error {
+func RunRelease(logger *slog.Logger, fsys fs.FS, base string, source release.CommitSource, out io.Writer, includeAll, write, push bool, effects release.ReleaseEffects) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	result, err := usecases.Release(fsys, base, includeAll, write, push, effects, source)
+	result, err := release.Release(fsys, base, includeAll, write, push, effects, source)
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func RunRelease(logger *slog.Logger, fsys fs.FS, base string, source usecases.Co
 // writeReleasePreview prints the version plan followed by the concrete actions a
 // --write run would take: the files it would write, the commit it would make, and
 // the tags it would create.
-func writeReleasePreview(out io.Writer, result usecases.ReleaseResult) error {
+func writeReleasePreview(out io.Writer, result release.ReleaseResult) error {
 	if err := writeVersionText(out, result.Entries); err != nil {
 		return err
 	}

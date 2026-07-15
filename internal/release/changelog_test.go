@@ -1,4 +1,4 @@
-package usecases_test
+package release_test
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -17,7 +17,7 @@ func TestChangelogRendersEntriesPerProject(t *testing.T) {
 		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
 	}.source()
 
-	changelogs, err := usecases.PlanChangelogs(versionWorkspace(), "main", false, source)
+	changelogs, err := release.PlanChangelogs(versionWorkspace(), "main", false, source)
 	require.NoError(t, err)
 	require.Len(t, changelogs, 1)
 	assert.Contains(t, changelogs[0].Section, "1.1.0", "section should name the new version")

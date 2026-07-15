@@ -1,4 +1,4 @@
-package usecases_test
+package release_test
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -42,7 +42,7 @@ func TestPlanVersionsLockstepBumpsEveryProjectToTheSharedVersion(t *testing.T) {
 		commits: fixedCommits(version.Commit{Subject: "feat: alpha feature", Files: []string{"alpha/feature.go"}}),
 	}.source()
 
-	entries, err := usecases.PlanVersions(lockstepWorkspace(), "", false, source)
+	entries, err := release.PlanVersions(lockstepWorkspace(), "", false, source)
 	require.NoError(t, err)
 	require.Len(t, entries, 2, "lockstep should plan both projects")
 	for _, e := range entries {
@@ -60,7 +60,7 @@ func TestPlanVersionsLockstepWithBaseSkipsTheTagLookup(t *testing.T) {
 		mostRecentTag: func() (string, bool, error) { tagCalls++; return "example.com/alpha@2.0.0", true, nil },
 	}.source()
 
-	_, err := usecases.PlanVersions(lockstepWorkspace(), "develop", false, source)
+	_, err := release.PlanVersions(lockstepWorkspace(), "develop", false, source)
 	require.NoError(t, err)
 	assert.Zero(t, tagCalls, "MostRecentTag should not be called when base is explicit")
 }
@@ -76,7 +76,7 @@ func TestPlanVersionsLockstepWithoutTagRangesFromFullHistory(t *testing.T) {
 		},
 	}.source()
 
-	_, err := usecases.PlanVersions(lockstepWorkspace(), "", false, source)
+	_, err := release.PlanVersions(lockstepWorkspace(), "", false, source)
 	require.NoError(t, err)
 	assert.Empty(t, gotRef, "range ref should be empty for the full history when there is no tag")
 }
@@ -95,7 +95,7 @@ func TestPlanVersionsIndependentRangesEachProjectFromItsOwnTag(t *testing.T) {
 		},
 	}.source()
 
-	entries, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
+	entries, err := release.PlanVersions(twoProjectWorkspace(), "", false, source)
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "only alpha should be released")
 	assert.Equal(t, "example.com/alpha", entries[0].Project.Name)
@@ -114,7 +114,7 @@ func TestPlanVersionsIndependentRangesFromFullHistoryWithoutTag(t *testing.T) {
 		},
 	}.source()
 
-	_, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
+	_, err := release.PlanVersions(twoProjectWorkspace(), "", false, source)
 	require.NoError(t, err)
 	assert.True(t, seen[""], "a project with no tag should range from the empty ref")
 }
@@ -127,6 +127,6 @@ func TestPlanVersionsPropagatesTagLookupError(t *testing.T) {
 		mostRecentProjectTag: func(string) (string, bool, error) { return "", false, wantErr },
 	}.source()
 
-	_, err := usecases.PlanVersions(twoProjectWorkspace(), "", false, source)
+	_, err := release.PlanVersions(twoProjectWorkspace(), "", false, source)
 	assert.ErrorIs(t, err, wantErr, "error should carry the tag lookup failure")
 }

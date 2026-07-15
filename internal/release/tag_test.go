@@ -1,4 +1,4 @@
-package usecases_test
+package release_test
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -17,7 +17,7 @@ func TestPlanTagsNamesEachReleasedProject(t *testing.T) {
 		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
 	}.source()
 
-	tags, err := usecases.PlanTags(versionWorkspace(), "main", false, source)
+	tags, err := release.PlanTags(versionWorkspace(), "main", false, source)
 	require.NoError(t, err)
 	require.Len(t, tags, 1)
 	assert.Equal(t, "example.com/api@1.1.0", tags[0].Name)

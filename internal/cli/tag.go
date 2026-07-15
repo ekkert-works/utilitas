@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/spf13/cobra"
 )
 
@@ -34,11 +34,11 @@ func newTagCommand(a *app) *cobra.Command {
 // for each released project through createTag, resolving the commit ranges from
 // source according to the workspace's versioning mode. By default only opted-in
 // projects are managed; includeAll considers every discovered project.
-func RunTag(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, createTag func(name, message string) error, out io.Writer, includeAll bool) error {
+func RunTag(logger *slog.Logger, fsys fs.FS, base string, source release.CommitSource, createTag func(name, message string) error, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	tags, err := usecases.PlanTags(fsys, base, includeAll, source)
+	tags, err := release.PlanTags(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}
