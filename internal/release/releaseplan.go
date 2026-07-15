@@ -1,4 +1,4 @@
-package usecases
+package release
 
 import (
 	"github.com/ekkert/utilitas/internal/graph"

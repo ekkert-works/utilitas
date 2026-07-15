@@ -1,4 +1,4 @@
-package usecases_test
+package release_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -26,7 +26,7 @@ func TestPlanVersionsComputesBumpsFromCommits(t *testing.T) {
 		commits: fixedCommits(version.Commit{Subject: "feat: add endpoint", Files: []string{"api/main.go"}}),
 	}.source()
 
-	entries, err := usecases.PlanVersions(versionWorkspace(), "main", false, source)
+	entries, err := release.PlanVersions(versionWorkspace(), "main", false, source)
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	assert.Equal(t, "1.1.0", entries[0].Next)

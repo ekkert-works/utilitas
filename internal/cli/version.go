@@ -9,7 +9,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 	"github.com/spf13/cobra"
 )
@@ -46,18 +46,18 @@ func newVersionCommand(a *app) *cobra.Command {
 // default only opted-in projects are managed; includeAll considers every
 // discovered project. When writeConfig is non-nil, each released project's Next
 // version is persisted through it to that project's utilitas.yaml.
-func RunVersion(logger *slog.Logger, fsys fs.FS, base string, source usecases.CommitSource, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error) error {
+func RunVersion(logger *slog.Logger, fsys fs.FS, base string, source release.CommitSource, out io.Writer, asJSON, includeAll bool, writeConfig func(path, content string) error) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	entries, err := usecases.PlanVersions(fsys, base, includeAll, source)
+	entries, err := release.PlanVersions(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}
 	logger.Info("planned version changes", "entries", len(entries), "durationMs", time.Since(start).Milliseconds())
 
 	if writeConfig != nil {
-		written, err := usecases.ApplyVersions(fsys, entries, writeConfig)
+		written, err := release.ApplyVersions(fsys, entries, writeConfig)
 		if err != nil {
 			return err
 		}

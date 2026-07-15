@@ -1,4 +1,4 @@
-package usecases_test
+package release_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -25,8 +25,8 @@ type effectsRecorder struct {
 	pushed    bool
 }
 
-func (r *effectsRecorder) effects() usecases.ReleaseEffects {
-	return usecases.ReleaseEffects{
+func (r *effectsRecorder) effects() release.ReleaseEffects {
+	return release.ReleaseEffects{
 		WriteFile: func(path, content string) error { r.writes[path] = content; return nil },
 		TagExists: func(string) (bool, error) { return false, nil },
 		CreateTag: func(name, _ string) error { r.tags = append(r.tags, name); return nil },
@@ -43,7 +43,7 @@ func TestReleasePlanBumpsWritesAndTags(t *testing.T) {
 	}.source()
 	rec := &effectsRecorder{writes: map[string]string{}}
 
-	result, err := usecases.Release(releaseNodeWorkspace(), "main", false, true, false, rec.effects(), source)
+	result, err := release.Release(releaseNodeWorkspace(), "main", false, true, false, rec.effects(), source)
 	require.NoError(t, err)
 
 	for _, f := range []string{"web/utilitas.yaml", "web/package.json", "web/CHANGELOG.md"} {

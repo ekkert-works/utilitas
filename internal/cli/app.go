@@ -16,8 +16,8 @@ import (
 	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/prunecache"
 	"github.com/ekkert/utilitas/internal/publish"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/ekkert/utilitas/internal/task"
-	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/ekkert/utilitas/internal/version"
 )
 
@@ -89,8 +89,8 @@ func (a *app) createTag(name, message string) error {
 // commitSource wires the release-range reads to git: the commits in a range and
 // the most recent release and per-project tags. It is the read-side counterpart of
 // releaseEffects.
-func (a *app) commitSource() usecases.CommitSource {
-	return usecases.CommitSource{
+func (a *app) commitSource() release.CommitSource {
+	return release.CommitSource{
 		Commits:              func(ref string) ([]version.Commit, error) { return commitsFrom(a.root, ref) },
 		MostRecentTag:        func() (string, bool, error) { return git.MostRecentTag(a.root) },
 		MostRecentProjectTag: func(name string) (string, bool, error) { return git.MostRecentProjectTag(a.root, name) },
@@ -113,8 +113,8 @@ func commitsFrom(root, ref string) ([]version.Commit, error) {
 }
 
 // releaseEffects wires the release side effects to the real filesystem and git.
-func (a *app) releaseEffects() usecases.ReleaseEffects {
-	return usecases.ReleaseEffects{
+func (a *app) releaseEffects() release.ReleaseEffects {
+	return release.ReleaseEffects{
 		WriteFile: a.writeFile,
 		TagExists: func(name string) (bool, error) { return git.TagExists(a.root, name) },
 		CreateTag: a.createTag,

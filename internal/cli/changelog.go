@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/release"
 	"github.com/spf13/cobra"
 )
 
@@ -35,19 +35,19 @@ func newChangelogCommand(a *app) *cobra.Command {
 // prepends each to that project's CHANGELOG.md under root, resolving the commit
 // ranges from source according to the workspace's versioning mode. By default only
 // opted-in projects are managed; includeAll considers every discovered project.
-func RunChangelog(logger *slog.Logger, root string, base string, source usecases.CommitSource, out io.Writer, includeAll bool) error {
+func RunChangelog(logger *slog.Logger, root string, base string, source release.CommitSource, out io.Writer, includeAll bool) error {
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
 	fsys := os.DirFS(root)
-	changelogs, err := usecases.PlanChangelogs(fsys, base, includeAll, source)
+	changelogs, err := release.PlanChangelogs(fsys, base, includeAll, source)
 	if err != nil {
 		return err
 	}
 	writeFile := func(rel, content string) error {
 		return os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(content), 0o644)
 	}
-	written, err := usecases.ApplyChangelogs(fsys, changelogs, writeFile)
+	written, err := release.ApplyChangelogs(fsys, changelogs, writeFile)
 	if err != nil {
 		return err
 	}

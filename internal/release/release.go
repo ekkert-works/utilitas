@@ -1,4 +1,6 @@
-package usecases
+// Package release plans and applies a release: the version bump, changelog, and
+// tag for each released project, and the release side effects behind ports.
+package release
 
 import (
 	"errors"
