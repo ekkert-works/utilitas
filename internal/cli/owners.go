@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/resolveowners"
 	"github.com/spf13/cobra"
 )
 
@@ -35,7 +35,7 @@ func RunOwners(logger *slog.Logger, fsys fs.FS, targetPath string, out io.Writer
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	resolved, err := usecases.ResolveOwners(fsys, targetPath)
+	resolved, err := resolveowners.ResolveOwners(fsys, targetPath)
 	if err != nil {
 		return err
 	}
