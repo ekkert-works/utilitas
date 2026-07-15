@@ -1,4 +1,6 @@
-package usecases
+// Package check lints the workspace for dependency cycles and constraint
+// violations.
+package check
 
 import (
 	"io/fs"

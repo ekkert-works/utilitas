@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ekkert/utilitas/internal/check"
 	"github.com/ekkert/utilitas/internal/constraints"
-	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -38,7 +38,7 @@ func RunCheck(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bool) error
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	result, err := usecases.Check(fsys)
+	result, err := check.Check(fsys)
 	if err != nil {
 		return err
 	}
