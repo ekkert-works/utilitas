@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/ekkert/utilitas/internal/planpublish"
 	"github.com/ekkert/utilitas/internal/publish"
-	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +40,7 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]pub
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	actions, err := usecases.PlanPublish(fsys, includeAll)
+	actions, err := planpublish.PlanPublish(fsys, includeAll)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]pub
 		return writePublishPreview(out, actions)
 	}
 
-	counts, err := usecases.ApplyPublish(publishers, actions)
+	counts, err := planpublish.ApplyPublish(publishers, actions)
 	if err != nil {
 		return err
 	}

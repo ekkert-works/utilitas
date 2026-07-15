@@ -1,4 +1,6 @@
-package usecases
+// Package planpublish computes and applies the publish action for each managed
+// project.
+package planpublish
 
 import (
 	"io/fs"

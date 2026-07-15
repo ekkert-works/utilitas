@@ -1,4 +1,4 @@
-package usecases_test
+package planpublish_test
 
 import (
 	"testing"
@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ekkert/utilitas/internal/planpublish"
 	"github.com/ekkert/utilitas/internal/publish"
-	"github.com/ekkert/utilitas/internal/usecases"
 )
 
 // TestPublishSelectsReleasedProjectsPerRegistry checks that PlanPublish routes a
@@ -21,7 +21,7 @@ func TestPublishSelectsReleasedProjectsPerRegistry(t *testing.T) {
 		"svc/utilitas.yaml":  &fstest.MapFile{Data: []byte("version: 3.0.0\n")},
 	}
 
-	actions, err := usecases.PlanPublish(fsys, false)
+	actions, err := planpublish.PlanPublish(fsys, false)
 	require.NoError(t, err)
 
 	kinds := map[string]publish.Kind{}
