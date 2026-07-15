@@ -62,6 +62,34 @@ const mainContent = `package main
 func main() {}
 `
 
+// sliceContent is one vertical slice: a use case and the narrow outbound port it
+// consumes, declared in the same package. It is the shape a new operation
+// copies, so it stands alone and depends on no adapter.
+const sliceContent = `// Package greet is one vertical slice: the Greet use case and the narrow port
+// it consumes. A slice owns its use case and its own ports; no shared use-case
+// layer sits above the slices. Replace it with your own operations.
+package greet
+
+import "fmt"
+
+// Greetings supplies a greeting template by key. It is the outbound port this
+// slice consumes; an adapter implements it. Declaring the port here, in the
+// code that uses it, keeps the slice self-contained.
+type Greetings interface {
+	Lookup(key string) (string, error)
+}
+
+// Greet renders the template stored under key for name. It returns the port's
+// error unchanged when the template is missing.
+func Greet(name, key string, greetings Greetings) (string, error) {
+	template, err := greetings.Lookup(key)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(template, name), nil
+}
+`
+
 const usecasesDoc = `// Package usecases holds the application services that orchestrate the domain.
 package usecases
 `
@@ -84,6 +112,7 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 	return []Action{
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
 		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
+		fileAction(fsys, path.Join(name, "internal", "greet", "greet.go"), "example slice", sliceContent),
 		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
 		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
 		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
