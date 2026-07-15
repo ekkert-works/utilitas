@@ -94,6 +94,50 @@ const usecasesDoc = `// Package usecases holds the application services that orc
 package usecases
 `
 
+// sliceTestContent tests the slice through its port with an in-test fake, so the
+// scaffold ships a passing unit test that needs no adapter, database, or
+// network. It uses only the standard library, so a fresh app has no test
+// dependency.
+func sliceTestContent(modulePath string) string {
+	return `package greet_test
+
+import (
+	"errors"
+	"testing"
+
+	"` + modulePath + `/internal/greet"
+)
+
+// fakeGreetings is an in-test stand-in for the Greetings port, so the slice is
+// exercised with no adapter behind it.
+type fakeGreetings map[string]string
+
+func (f fakeGreetings) Lookup(key string) (string, error) {
+	template, ok := f[key]
+	if !ok {
+		return "", errors.New("not found")
+	}
+	return template, nil
+}
+
+func TestGreetRendersTheStoredTemplate(t *testing.T) {
+	message, err := greet.Greet("world", "hello", fakeGreetings{"hello": "Hello, %s!"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if message != "Hello, world!" {
+		t.Errorf("got %q, want %q", message, "Hello, world!")
+	}
+}
+
+func TestGreetReturnsTheErrorWhenTheTemplateIsMissing(t *testing.T) {
+	if _, err := greet.Greet("world", "absent", fakeGreetings{}); err == nil {
+		t.Error("expected an error when the template is missing")
+	}
+}
+`
+}
+
 const adaptersDoc = `// Package adapters holds the outbound adapters that talk to the outside world.
 package adapters
 `
@@ -113,6 +157,7 @@ func PlanApp(fsys fs.FS, name, modulePath, goVersion string) ([]Action, error) {
 		fileAction(fsys, path.Join(name, "go.mod"), "go module", goModContent(modulePath, goVersion)),
 		fileAction(fsys, path.Join(name, "cmd", name, "main.go"), "entry point", mainContent),
 		fileAction(fsys, path.Join(name, "internal", "greet", "greet.go"), "example slice", sliceContent),
+		fileAction(fsys, path.Join(name, "internal", "greet", "greet_test.go"), "example slice test", sliceTestContent(modulePath)),
 		fileAction(fsys, path.Join(name, "internal", pkg, "doc.go"), "domain package", domainDoc(pkg)),
 		fileAction(fsys, path.Join(name, "internal", "usecases", "doc.go"), "use cases package", usecasesDoc),
 		fileAction(fsys, path.Join(name, "internal", "adapters", "doc.go"), "adapters package", adaptersDoc),
