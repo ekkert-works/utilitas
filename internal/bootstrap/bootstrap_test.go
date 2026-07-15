@@ -109,6 +109,15 @@ func TestPlanAppScaffoldsAnInMemoryAdapter(t *testing.T) {
 	assert.NotContains(t, adapter.Content, "/internal/greet", "the adapter satisfies the port structurally, without importing the slice")
 }
 
+func TestPlanAppEntryPointIsACompositionRoot(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	main := actionFor(t, actions, "payments/cmd/payments/main.go")
+	assert.Contains(t, main.Content, "github.com/org/repo/payments/internal/adapters", "main builds the adapter")
+	assert.Contains(t, main.Content, "github.com/org/repo/payments/internal/greet", "main calls the slice")
+}
+
 func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
 	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
 	require.NoError(t, err)
