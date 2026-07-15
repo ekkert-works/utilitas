@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/graphdetail"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +37,7 @@ func RunGraphWhy(logger *slog.Logger, fsys fs.FS, out io.Writer, from, to, forma
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	result, err := usecases.WhyPath(fsys, from, to, includeAll)
+	result, err := graphdetail.WhyPath(fsys, from, to, includeAll)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func RunGraphWhy(logger *slog.Logger, fsys fs.FS, out io.Writer, from, to, forma
 	}
 }
 
-func writeWhyText(out io.Writer, result usecases.DependencyPath) error {
+func writeWhyText(out io.Writer, result graphdetail.DependencyPath) error {
 	if result.Path != nil {
 		_, err := fmt.Fprintln(out, strings.Join(result.Path, " -> "))
 		return err
@@ -74,7 +74,7 @@ type whyView struct {
 	ReverseExists bool     `json:"reverseExists"`
 }
 
-func writeWhyJSON(out io.Writer, result usecases.DependencyPath) error {
+func writeWhyJSON(out io.Writer, result graphdetail.DependencyPath) error {
 	view := whyView{
 		From:          result.From,
 		To:            result.To,

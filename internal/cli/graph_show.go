@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/usecases"
+	"github.com/ekkert/utilitas/internal/graphdetail"
 	"github.com/spf13/cobra"
 )
 
@@ -38,7 +38,7 @@ func RunGraphShow(logger *slog.Logger, fsys fs.FS, out io.Writer, name, format s
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	detail, err := usecases.ShowProject(fsys, name, includeAll)
+	detail, err := graphdetail.ShowProject(fsys, name, includeAll)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func RunGraphShow(logger *slog.Logger, fsys fs.FS, out io.Writer, name, format s
 	}
 }
 
-func writeShowText(out io.Writer, detail usecases.ProjectDetail) error {
+func writeShowText(out io.Writer, detail graphdetail.ProjectDetail) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n", detail.Name)
 	fmt.Fprintf(&b, "language: %s\n", detail.Language)
@@ -101,7 +101,7 @@ type showView struct {
 	TransitiveDependents   []string          `json:"transitiveDependents"`
 }
 
-func writeShowJSON(out io.Writer, detail usecases.ProjectDetail) error {
+func writeShowJSON(out io.Writer, detail graphdetail.ProjectDetail) error {
 	view := showView{
 		Name:                   detail.Name,
 		Language:               string(detail.Language),

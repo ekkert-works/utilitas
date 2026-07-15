@@ -1,4 +1,4 @@
-package usecases_test
+package graphdetail_test
 
 import (
 	"testing"
@@ -7,9 +7,19 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ekkert/utilitas/internal/graphdetail"
 	"github.com/ekkert/utilitas/internal/project"
-	"github.com/ekkert/utilitas/internal/usecases"
 )
+
+// affectedWorkspace is the db <- api <- web chain: api requires db and web
+// requires api.
+func affectedWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"db/go.mod":  &fstest.MapFile{Data: []byte("module example.com/db\n")},
+		"api/go.mod": &fstest.MapFile{Data: []byte("module example.com/api\n\nrequire example.com/db v0.0.0\n")},
+		"web/go.mod": &fstest.MapFile{Data: []byte("module example.com/web\n\nrequire example.com/api v0.0.0\n")},
+	}
+}
 
 // introspectWorkspace lays down the Go chain frontend → web → api → db → util,
 // every project opted in. api sits in the middle so it has both transitive
@@ -43,7 +53,7 @@ func introspectWorkspace() fstest.MapFS {
 // db <- api <- web chain carries every project as a node and each in-repo
 // dependency as an edge.
 func TestBuildGraphReturnsProjectsAndEdges(t *testing.T) {
-	g, err := usecases.BuildGraph(affectedWorkspace(), true)
+	g, err := graphdetail.BuildGraph(affectedWorkspace(), true)
 	require.NoError(t, err)
 
 	for _, want := range []string{"example.com/db", "example.com/api", "example.com/web"} {
@@ -54,7 +64,7 @@ func TestBuildGraphReturnsProjectsAndEdges(t *testing.T) {
 }
 
 func TestShowProjectReturnsFacts(t *testing.T) {
-	detail, err := usecases.ShowProject(introspectWorkspace(), "api", true)
+	detail, err := graphdetail.ShowProject(introspectWorkspace(), "api", true)
 	require.NoError(t, err)
 
 	assert.Equal(t, "api", detail.Name)
@@ -64,7 +74,7 @@ func TestShowProjectReturnsFacts(t *testing.T) {
 }
 
 func TestShowProjectReturnsDependencyLists(t *testing.T) {
-	detail, err := usecases.ShowProject(introspectWorkspace(), "api", true)
+	detail, err := graphdetail.ShowProject(introspectWorkspace(), "api", true)
 	require.NoError(t, err)
 
 	// api → db → util downward, frontend → web → api upward.
@@ -75,14 +85,14 @@ func TestShowProjectReturnsDependencyLists(t *testing.T) {
 }
 
 func TestShowProjectErrorsOnUnknownProject(t *testing.T) {
-	_, err := usecases.ShowProject(introspectWorkspace(), "nope", true)
+	_, err := graphdetail.ShowProject(introspectWorkspace(), "nope", true)
 
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "nope", "error should name the unknown project")
 }
 
 func TestWhyPathReturnsTheDependencyPath(t *testing.T) {
-	result, err := usecases.WhyPath(introspectWorkspace(), "frontend", "db", true)
+	result, err := graphdetail.WhyPath(introspectWorkspace(), "frontend", "db", true)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"frontend", "web", "api", "db"}, result.Path)
@@ -90,7 +100,7 @@ func TestWhyPathReturnsTheDependencyPath(t *testing.T) {
 
 func TestWhyPathFlagsTheReverseRelationship(t *testing.T) {
 	// db does not depend on frontend, but frontend transitively depends on db.
-	result, err := usecases.WhyPath(introspectWorkspace(), "db", "frontend", true)
+	result, err := graphdetail.WhyPath(introspectWorkspace(), "db", "frontend", true)
 	require.NoError(t, err)
 
 	assert.Nil(t, result.Path, "there is no forward path from db to frontend")
@@ -98,11 +108,11 @@ func TestWhyPathFlagsTheReverseRelationship(t *testing.T) {
 }
 
 func TestWhyPathErrorsOnUnknownProject(t *testing.T) {
-	_, fromErr := usecases.WhyPath(introspectWorkspace(), "nope", "db", true)
+	_, fromErr := graphdetail.WhyPath(introspectWorkspace(), "nope", "db", true)
 	require.Error(t, fromErr)
 	assert.ErrorContains(t, fromErr, "nope", "error should name the unknown source")
 
-	_, toErr := usecases.WhyPath(introspectWorkspace(), "db", "nope", true)
+	_, toErr := graphdetail.WhyPath(introspectWorkspace(), "db", "nope", true)
 	require.Error(t, toErr)
 	assert.ErrorContains(t, toErr, "nope", "error should name the unknown target")
 }

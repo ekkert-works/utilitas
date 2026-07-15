@@ -1,4 +1,6 @@
-package usecases
+// Package graphdetail builds the workspace dependency graph and answers
+// introspection queries about it.
+package graphdetail
 
 import (
 	"fmt"
