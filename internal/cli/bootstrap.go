@@ -9,7 +9,6 @@ import (
 
 	"github.com/ekkert/utilitas/internal/adapters/git"
 	"github.com/ekkert/utilitas/internal/bootstrap"
-	"github.com/ekkert/utilitas/internal/usecases"
 	"github.com/spf13/cobra"
 )
 
@@ -96,7 +95,7 @@ func resolveModulePath(name, moduleFlag string, originRemote func() (string, boo
 // pending root files and reports what it did. It never overwrites an existing
 // file. goVersion is written into go.work.
 func RunBootstrapRepo(root, name, goVersion string, dryRun bool, out io.Writer) error {
-	actions, err := usecases.BootstrapRepo(os.DirFS(root), name, goVersion)
+	actions, err := bootstrap.PlanRepo(os.DirFS(root), name, goVersion)
 	if err != nil {
 		return err
 	}
@@ -107,7 +106,7 @@ func RunBootstrapRepo(root, name, goVersion string, dryRun bool, out io.Writer) 
 // path modulePath: it writes the hexagonal skeleton, registers the app in the
 // root go.work, and reports what it did. It never overwrites an existing file.
 func RunBootstrapApp(root, name, modulePath, goVersion string, dryRun bool, out io.Writer) error {
-	actions, err := usecases.BootstrapApp(os.DirFS(root), name, modulePath, goVersion)
+	actions, err := bootstrap.PlanApp(os.DirFS(root), name, modulePath, goVersion)
 	if err != nil {
 		return err
 	}
