@@ -1,4 +1,6 @@
-package usecases
+// Package run runs a task across the projects affected by a change set, with
+// caching and parallelism.
+package run
 
 import (
 	"context"
@@ -30,8 +32,8 @@ type RunInput struct {
 	// versus execute, instead of narrowing to the projects the change set affects.
 	AllProjects bool
 	Start       func(project.Project)
-	Report            func(task.ProjectResult)
-	Stream            func(project.Project) io.Writer
+	Report      func(task.ProjectResult)
+	Stream      func(project.Project) io.Writer
 }
 
 // Run runs the task across the projects affected by the change set. It discovers
