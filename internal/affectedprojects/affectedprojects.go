@@ -1,4 +1,5 @@
-package usecases
+// Package affectedprojects computes the managed projects reached by a change set.
+package affectedprojects
 
 import (
 	"io/fs"
