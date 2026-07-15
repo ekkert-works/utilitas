@@ -59,9 +59,9 @@ func TestPlanAppScaffoldsHexagonalSkeleton(t *testing.T) {
 	for _, path := range []string{
 		"payments/go.mod",
 		"payments/cmd/payments/main.go",
-		"payments/internal/payments/doc.go",
-		"payments/internal/usecases/doc.go",
-		"payments/internal/adapters/doc.go",
+		"payments/internal/greet/greet.go",
+		"payments/internal/greet/greet_test.go",
+		"payments/internal/adapters/adapters.go",
 		"payments/internal/architecture/boundary_test.go",
 		"payments/utilitas.yaml",
 	} {
@@ -72,7 +72,6 @@ func TestPlanAppScaffoldsHexagonalSkeleton(t *testing.T) {
 	assert.Contains(t, goMod, "module github.com/org/repo/payments", "go.mod should carry the module path")
 	assert.Contains(t, goMod, "go 1.26.4", "go.mod should carry the Go version")
 	assert.Contains(t, actionFor(t, actions, "payments/cmd/payments/main.go").Content, "package main")
-	assert.Contains(t, actionFor(t, actions, "payments/internal/payments/doc.go").Content, "package payments")
 	assert.Contains(t, actionFor(t, actions, "payments/utilitas.yaml").Content, "name: payments")
 }
 
@@ -116,6 +115,16 @@ func TestPlanAppEntryPointIsACompositionRoot(t *testing.T) {
 	main := actionFor(t, actions, "payments/cmd/payments/main.go")
 	assert.Contains(t, main.Content, "github.com/org/repo/payments/internal/adapters", "main builds the adapter")
 	assert.Contains(t, main.Content, "github.com/org/repo/payments/internal/greet", "main calls the slice")
+}
+
+func TestPlanAppOmitsTheSharedUseCasesLayer(t *testing.T) {
+	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "payments", "github.com/org/repo/payments", "1.26.4")
+	require.NoError(t, err)
+
+	for _, a := range actions {
+		assert.NotContains(t, a.Path, "internal/usecases", "a vertical slice owns its use case, so there is no shared use-cases layer")
+		assert.NotEqual(t, "payments/internal/payments/doc.go", a.Path, "there is no app-named domain package; the domain lives in the slices")
+	}
 }
 
 func TestPlanAppBoundaryTestEnforcesTheBoundary(t *testing.T) {
@@ -187,9 +196,8 @@ func TestPlanAppAllowsHyphenatedName(t *testing.T) {
 	actions, err := bootstrap.PlanApp(fstest.MapFS{}, "my-service", "example.com/my-service", "1.26.4")
 	require.NoError(t, err, "a hyphenated app name should be allowed")
 
-	// The directory keeps the hyphen; the domain package drops it to stay a valid identifier.
+	// The directory and entry point keep the hyphen; the slice keeps its own
+	// fixed name, so no package identifier is derived from the app name.
 	assert.True(t, actionFor(t, actions, "my-service/cmd/my-service/main.go").Pending, "the app directory should keep the hyphen")
-	doc := actionFor(t, actions, "my-service/internal/myservice/doc.go")
-	assert.True(t, doc.Pending, "the domain package directory should drop the hyphen")
-	assert.Contains(t, doc.Content, "package myservice", "the package clause should be a valid identifier")
+	assert.True(t, actionFor(t, actions, "my-service/internal/greet/greet.go").Pending, "the slice lives under internal/greet regardless of the app name")
 }
