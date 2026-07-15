@@ -3,6 +3,7 @@ package usecases
 import (
 	"io/fs"
 
+	"github.com/ekkert/utilitas/internal/project"
 	"github.com/ekkert/utilitas/internal/publish"
 )
 
@@ -10,7 +11,7 @@ import (
 // its ecosystem publishes to and the version to publish. By default only opted-in
 // projects are managed; includeAll considers every discovered project.
 func PlanPublish(fsys fs.FS, includeAll bool) ([]publish.Action, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return nil, err
 	}

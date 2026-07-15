@@ -14,7 +14,7 @@ import (
 // default only opted-in projects are considered; includeAll considers every
 // discovered project.
 func BuildGraph(fsys fs.FS, includeAll bool) (*graph.Graph, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ type ProjectDetail struct {
 // name. By default only opted-in projects are considered; includeAll considers
 // every discovered project.
 func ShowProject(fsys fs.FS, name string, includeAll bool) (ProjectDetail, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return ProjectDetail{}, err
 	}
@@ -81,7 +81,7 @@ type DependencyPath struct {
 // holds. By default only opted-in projects are considered; includeAll considers
 // every discovered project.
 func WhyPath(fsys fs.FS, from, to string, includeAll bool) (DependencyPath, error) {
-	projects, err := ListProjects(fsys, includeAll)
+	projects, err := project.Managed(fsys, includeAll)
 	if err != nil {
 		return DependencyPath{}, err
 	}
