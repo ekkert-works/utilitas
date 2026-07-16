@@ -52,11 +52,11 @@ func RunPublish(logger *slog.Logger, fsys fs.FS, publishers map[publish.Kind]pub
 		return writePublishPreview(out, actions)
 	}
 
-	counts, err := planpublish.ApplyPublish(publishers, actions)
+	applied, counts, err := planpublish.ApplyPublish(publishers, actions)
 	if err != nil {
 		return err
 	}
-	writePublishApplied(out, actions)
+	writePublishApplied(out, applied)
 	logger.Info("published", "npm", counts[publish.Npm], "pypi", counts[publish.Pypi], "durationMs", time.Since(start).Milliseconds())
 	return nil
 }

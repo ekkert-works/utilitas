@@ -21,19 +21,25 @@ func PlanPublish(fsys fs.FS, includeAll bool) ([]publish.Action, error) {
 }
 
 // ApplyPublish publishes each Node or Python action through the publisher for its
-// ecosystem, and returns how many it published per registry. A Go action is
+// ecosystem, and returns the applied actions and how many it published per
+// registry. Each published action carries the version the publisher reported, so a
+// dynamic version resolved at build time reaches the caller. A Go action is
 // published by its pushed tag, and any other ecosystem is not yet supported, so
 // neither is published here.
-func ApplyPublish(publishers map[publish.Kind]publish.Publisher, actions []publish.Action) (map[publish.Kind]int, error) {
+func ApplyPublish(publishers map[publish.Kind]publish.Publisher, actions []publish.Action) ([]publish.Action, map[publish.Kind]int, error) {
 	counts := map[publish.Kind]int{}
-	for _, a := range actions {
+	applied := make([]publish.Action, len(actions))
+	for i, a := range actions {
+		applied[i] = a
 		switch a.Kind {
 		case publish.Npm, publish.Pypi:
-			if _, err := publishers[a.Kind].Publish(a.Project, a.Version); err != nil {
-				return counts, err
+			version, err := publishers[a.Kind].Publish(a.Project, a.Version)
+			if err != nil {
+				return applied, counts, err
 			}
+			applied[i].Version = version
 			counts[a.Kind]++
 		}
 	}
-	return counts, nil
+	return applied, counts, nil
 }
