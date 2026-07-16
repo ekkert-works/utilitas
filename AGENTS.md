@@ -43,7 +43,7 @@ by a test, not by convention alone.
   `RunVersion`) defined in the command's file.
 - Each user-facing operation is a vertical slice: one package under `internal/` that holds its
   framework-free use case, the narrow ports it consumes, and its tests. The slices are `run`,
-  `affectedprojects`, `check`, `planpublish`, `planonboarding`, `prunecache`, `resolveowners`,
+  `resolveaffected`, `check`, `planpublish`, `planonboarding`, `prunecache`, `resolveowners`,
   `graphdetail` (the `graph`, `graph show`, and `graph why` queries), and `release` (the
   `version`, `changelog`, `tag`, and `release` operations, which share a planning core and the
   `CommitSource` and `ReleaseEffects` ports). Each composes the domain packages and returns a

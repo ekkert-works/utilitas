@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/ekkert/utilitas/internal/affectedprojects"
+	"github.com/ekkert/utilitas/internal/resolveaffected"
 	"github.com/spf13/cobra"
 )
 
@@ -54,7 +54,7 @@ func RunAffected(logger *slog.Logger, fsys fs.FS, changedFiles []string, out io.
 	logger = loggerOrDiscard(logger)
 	start := time.Now()
 
-	names, err := affectedprojects.Affected(fsys, changedFiles, includeAll)
+	names, err := resolveaffected.Affected(fsys, changedFiles, includeAll)
 	if err != nil {
 		return err
 	}

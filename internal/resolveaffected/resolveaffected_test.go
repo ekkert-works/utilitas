@@ -1,4 +1,4 @@
-package affectedprojects_test
+package resolveaffected_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ekkert/utilitas/internal/affectedprojects"
+	"github.com/ekkert/utilitas/internal/resolveaffected"
 )
 
 // affectedWorkspace is the db <- api <- web chain: api requires db and web
@@ -24,7 +24,7 @@ func affectedWorkspace() fstest.MapFS {
 // in the db <- api <- web chain affects db and every project that transitively
 // depends on it.
 func TestAffectedReturnsProjectsAffectedByChangedFiles(t *testing.T) {
-	names, err := affectedprojects.Affected(affectedWorkspace(), []string{"db/schema.sql"}, true)
+	names, err := resolveaffected.Affected(affectedWorkspace(), []string{"db/schema.sql"}, true)
 	require.NoError(t, err)
 
 	for _, name := range []string{"example.com/db", "example.com/api", "example.com/web"} {
