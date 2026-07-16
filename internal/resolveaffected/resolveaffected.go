@@ -1,5 +1,5 @@
-// Package affectedprojects computes the managed projects reached by a change set.
-package affectedprojects
+// Package resolveaffected computes the managed projects reached by a change set.
+package resolveaffected
 
 import (
 	"io/fs"
