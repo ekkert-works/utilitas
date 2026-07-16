@@ -16,14 +16,19 @@ import (
 )
 
 // publishRecorder is a fake publish.Publisher that records each project it was
-// asked to publish and can be told to fail.
+// asked to publish and can be told to fail. When resolved is set it reports that
+// version, standing in for a build that derives a dynamic version.
 type publishRecorder struct {
 	published []string
+	resolved  string
 	err       error
 }
 
 func (r *publishRecorder) Publish(p project.Project, version string) (string, error) {
 	r.published = append(r.published, p.Name+"@"+version)
+	if r.resolved != "" {
+		return r.resolved, r.err
+	}
 	return version, r.err
 }
 
@@ -51,6 +56,43 @@ func publishMixedWorkspace() fstest.MapFS {
 		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\nversion = \"3.0.0\"\n")},
 		"svc/utilitas.yaml":  &fstest.MapFile{Data: []byte("version: 3.0.0\n")},
 	}
+}
+
+// publishDynamicWorkspace holds a Python project whose version is dynamic, with a
+// version recorded in utilitas.yaml that publish must not treat as the manifest
+// version.
+func publishDynamicWorkspace() fstest.MapFS {
+	return fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\ndynamic = [\"version\"]\n")},
+		"svc/utilitas.yaml":  &fstest.MapFile{Data: []byte("version: 3.0.0\n")},
+	}
+}
+
+// pypiOnly wires a single recorder as the pypi publisher.
+func pypiOnly(rec *publishRecorder) map[publish.Kind]publish.Publisher {
+	return map[publish.Kind]publish.Publisher{publish.Pypi: rec}
+}
+
+func TestPublishAppliedReportsResolvedDynamicVersion(t *testing.T) {
+	rec := &publishRecorder{resolved: "7.7.7"}
+
+	var out bytes.Buffer
+	require.NoError(t, cli.RunPublish(nil, publishDynamicWorkspace(), pypiOnly(rec), &out, false, true))
+
+	assert.Contains(t, out.String(), "published svc@7.7.7", "the applied output should report the version the build resolved")
+	assert.Equal(t, []string{"svc@"}, rec.published, "the publisher is asked to publish with no manifest version")
+}
+
+func TestPublishPreviewMarksDynamicVersionResolvedAtBuild(t *testing.T) {
+	rec := &publishRecorder{}
+
+	var out bytes.Buffer
+	require.NoError(t, cli.RunPublish(nil, publishDynamicWorkspace(), pypiOnly(rec), &out, false, false))
+
+	text := out.String()
+	assert.Contains(t, text, "resolved at build", "the preview should say a dynamic version is resolved at build")
+	assert.NotContains(t, text, "svc@", "the preview must not print an empty version")
+	assert.Empty(t, rec.published, "preview must not publish")
 }
 
 func TestPublishPreviewListsActionsWithoutPublishing(t *testing.T) {

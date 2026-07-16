@@ -69,7 +69,11 @@ func writePublishPreview(out io.Writer, actions []publish.Action) error {
 		case publish.Npm:
 			fmt.Fprintf(out, "would publish %s@%s to npm\n", a.Project.Name, a.Version)
 		case publish.Pypi:
-			fmt.Fprintf(out, "would publish %s@%s to PyPI\n", a.Project.Name, a.Version)
+			if a.Project.DynamicVersion {
+				fmt.Fprintf(out, "would publish %s to PyPI (version resolved at build)\n", a.Project.Name)
+			} else {
+				fmt.Fprintf(out, "would publish %s@%s to PyPI\n", a.Project.Name, a.Version)
+			}
 		case publish.GoTag:
 			fmt.Fprintf(out, "%s is published via its tag\n", a.Project.Name)
 		default:
