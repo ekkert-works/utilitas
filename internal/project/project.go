@@ -22,6 +22,11 @@ type Project struct {
 	Root string
 	// Version is the published version, set from the project's config.
 	Version string
+	// DynamicVersion is true when the native manifest declares its version as
+	// dynamic, so there is no static version to read or rewrite. A Python project
+	// with dynamic = ["version"] in pyproject.toml sets it; its version comes from a
+	// git tag or a source file at build time.
+	DynamicVersion bool
 	// ManifestName is the identity other projects use to require this one within
 	// its ecosystem (module path for Go, package name for Node, distribution name
 	// for Python). It is independent of Name, which a config may override.

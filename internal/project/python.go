@@ -1,6 +1,7 @@
 package project
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -20,6 +21,7 @@ func (pythonEcosystem) parse(content []byte) (manifestInfo, bool, error) {
 		Project struct {
 			Name         string   `toml:"name"`
 			Dependencies []string `toml:"dependencies"`
+			Dynamic      []string `toml:"dynamic"`
 		} `toml:"project"`
 	}
 	if err := toml.Unmarshal(content, &manifest); err != nil {
@@ -33,7 +35,8 @@ func (pythonEcosystem) parse(content []byte) (manifestInfo, bool, error) {
 		}
 	}
 	name := manifest.Project.Name
-	return manifestInfo{name: name, deps: deps}, name != "", nil
+	dynamicVersion := slices.Contains(manifest.Project.Dynamic, "version")
+	return manifestInfo{name: name, deps: deps, dynamicVersion: dynamicVersion}, name != "", nil
 }
 
 // distributionName extracts the distribution name from a PEP 508 requirement

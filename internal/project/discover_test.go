@@ -366,6 +366,30 @@ func TestNestedGitignoreNegatesAParentRule(t *testing.T) {
 	assert.Equal(t, want, projects)
 }
 
+func TestDiscoverMarksPyprojectDynamicVersion(t *testing.T) {
+	fsys := fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\ndynamic = [\"version\"]\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	require.NoError(t, err)
+
+	require.Len(t, projects, 1)
+	assert.True(t, projects[0].DynamicVersion, "a [project].dynamic containing version marks the project dynamic")
+}
+
+func TestDiscoverStaticVersionIsNotDynamic(t *testing.T) {
+	fsys := fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\nversion = \"1.0.0\"\n")},
+	}
+
+	projects, err := project.Discover(fsys)
+	require.NoError(t, err)
+
+	require.Len(t, projects, 1)
+	assert.False(t, projects[0].DynamicVersion, "a static version field is not dynamic")
+}
+
 func TestDiscoversProjectsAcrossLanguages(t *testing.T) {
 	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0">
   <groupId>com.example</groupId>

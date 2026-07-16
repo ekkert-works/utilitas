@@ -284,6 +284,9 @@ func detectDir(fsys fs.FS, dirPath string, names map[string]bool, ecoScopes scop
 type manifestInfo struct {
 	name string
 	deps []string
+	// dynamicVersion is true when the manifest declares its version as dynamic, so
+	// there is no static version field to read.
+	dynamicVersion bool
 }
 
 // ecosystem is one language's discovery rules: the manifest files it recognizes,
@@ -394,11 +397,12 @@ func detectManifest(fsys fs.FS, dirPath string, names map[string]bool, ecoScopes
 			}
 			name := eco.identity(info, dirPath, ecoScopes[eco.language()])
 			return Project{
-				Name:         name,
-				Language:     eco.language(),
-				Root:         dirPath,
-				ManifestName: name,
-				ManifestDeps: info.deps,
+				Name:           name,
+				Language:       eco.language(),
+				Root:           dirPath,
+				ManifestName:   name,
+				ManifestDeps:   info.deps,
+				DynamicVersion: info.dynamicVersion,
 			}, true, nil
 		}
 	}
