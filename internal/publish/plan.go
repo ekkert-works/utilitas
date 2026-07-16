@@ -80,6 +80,11 @@ func planNode(fsys fs.FS, p project.Project) (Action, error) {
 }
 
 func planPython(fsys fs.FS, p project.Project) (Action, error) {
+	// A dynamic version has no field in pyproject.toml, so there is nothing to read
+	// or reconcile; the build resolves the real version at publish time.
+	if p.DynamicVersion {
+		return Action{Project: p, Kind: Pypi}, nil
+	}
 	manifestVersion, err := readPyprojectVersion(fsys, p.Root)
 	if err != nil {
 		return Action{}, err

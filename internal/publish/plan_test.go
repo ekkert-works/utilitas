@@ -52,6 +52,21 @@ func TestPlanRoutesPythonToPypiWithManifestVersion(t *testing.T) {
 	assert.Equal(t, "3.0.0", actions[0].Version, "version should come from pyproject.toml")
 }
 
+func TestPlanDynamicPythonSkipsParityAndManifestVersion(t *testing.T) {
+	fsys := fstest.MapFS{
+		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\ndynamic = [\"version\"]\n")},
+	}
+	projects := []project.Project{
+		{Name: "svc", Language: project.Python, Root: "svc", Version: "3.0.0", DynamicVersion: true},
+	}
+
+	actions, err := publish.Plan(fsys, projects)
+	require.NoError(t, err, "a dynamic version has no manifest version to reconcile")
+	require.Len(t, actions, 1)
+	assert.Equal(t, publish.Pypi, actions[0].Kind)
+	assert.Empty(t, actions[0].Version, "there is no manifest version until the build resolves it")
+}
+
 func TestPlanErrorsOnPythonVersionMismatch(t *testing.T) {
 	fsys := fstest.MapFS{
 		"svc/pyproject.toml": &fstest.MapFile{Data: []byte("[project]\nname = \"svc\"\nversion = \"3.0.0\"\n")},
