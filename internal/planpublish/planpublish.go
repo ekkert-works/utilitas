@@ -29,7 +29,7 @@ func ApplyPublish(publishers map[publish.Kind]publish.Publisher, actions []publi
 	for _, a := range actions {
 		switch a.Kind {
 		case publish.Npm, publish.Pypi:
-			if err := publishers[a.Kind].Publish(a.Project, a.Version); err != nil {
+			if _, err := publishers[a.Kind].Publish(a.Project, a.Version); err != nil {
 				return counts, err
 			}
 			counts[a.Kind]++

@@ -22,9 +22,9 @@ type publishRecorder struct {
 	err       error
 }
 
-func (r *publishRecorder) Publish(p project.Project, version string) error {
+func (r *publishRecorder) Publish(p project.Project, version string) (string, error) {
 	r.published = append(r.published, p.Name+"@"+version)
-	return r.err
+	return version, r.err
 }
 
 // npmOnly wires a single recorder as the npm publisher, for the Node-only tests.

@@ -30,16 +30,19 @@ func TestPublishRunsNpmPublishInProjectDir(t *testing.T) {
 	root := t.TempDir()
 	proj := project.Project{Name: "@org/web", Root: root}
 
-	require.NoError(t, (npm.Publisher{}).Publish(proj, "1.2.3"))
+	version, err := (npm.Publisher{}).Publish(proj, "1.2.3")
+	require.NoError(t, err)
 
 	ran, err := os.ReadFile(filepath.Join(root, "npm-ran"))
 	require.NoError(t, err, "npm was not run in the project directory")
 	assert.Equal(t, "publish", strings.TrimSpace(string(ran)), "npm args")
+	assert.Equal(t, "1.2.3", version, "npm reports the version it published")
 }
 
 func TestPublishErrorsWhenNpmExitsNonZero(t *testing.T) {
 	fakeNpm(t, 1)
 	proj := project.Project{Name: "@org/web", Root: t.TempDir()}
 
-	require.Error(t, (npm.Publisher{}).Publish(proj, "1.2.3"), "npm publish exiting non-zero should error")
+	_, err := (npm.Publisher{}).Publish(proj, "1.2.3")
+	require.Error(t, err, "npm publish exiting non-zero should error")
 }
