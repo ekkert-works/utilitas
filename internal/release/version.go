@@ -69,13 +69,16 @@ func ApplyVersions(fsys fs.FS, entries []version.PlanEntry, writeFile func(path,
 
 // writeNativeManifest rewrites a released project's native manifest version so the
 // version its ecosystem publishes stays in step with the config. It reports
-// whether a manifest was written; a project whose ecosystem has no manifest to
-// sync (Go) writes nothing.
+// whether a manifest was written; a project with no manifest version to sync
+// writes nothing: a Go project, or a Python project whose version is dynamic.
 func writeNativeManifest(fsys fs.FS, e version.PlanEntry, writeFile func(path, content string) error) (bool, error) {
 	switch e.Project.Language {
 	case project.Node:
 		return true, writeManifestVersion(fsys, e, writeFile)
 	case project.Python:
+		if e.Project.DynamicVersion {
+			return false, nil
+		}
 		return true, writePyprojectVersion(fsys, e, writeFile)
 	default:
 		return false, nil
