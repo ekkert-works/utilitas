@@ -13,8 +13,9 @@ func init() { register(newGenDocsCommand) }
 func newGenDocsCommand(a *app) *cobra.Command {
 	var dir string
 	genDocsCmd := &cobra.Command{
-		Use:   "gen-docs",
-		Short: "Generate CLI reference docs as markdown",
+		Use:    "gen-docs",
+		Short:  "Generate CLI reference docs as markdown",
+		Hidden: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return RunGenDocs(a.logger(cmd.ErrOrStderr()), cmd.Root(), dir)
 		},
