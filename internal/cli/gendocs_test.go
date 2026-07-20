@@ -22,3 +22,12 @@ func TestGenDocsWritesMarkdownForEachCommand(t *testing.T) {
 		assert.NotEmptyf(t, content, "generated doc %q should not be empty", name)
 	}
 }
+
+func TestGenDocsCreatesOutputDirectoryWhenMissing(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "nested", "docs")
+
+	require.NoError(t, cli.RunGenDocs(nil, cli.NewRootCommand(), dir))
+
+	_, err := os.Stat(filepath.Join(dir, "utilitas.md"))
+	require.NoError(t, err, "gen-docs should create the output directory and write into it")
+}
