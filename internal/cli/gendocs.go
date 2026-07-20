@@ -2,6 +2,7 @@ package cli
 
 import (
 	"log/slog"
+	"os"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/cobra/doc"
@@ -12,6 +13,10 @@ import (
 // tree generator, so gen-docs does not document itself.
 func RunGenDocs(logger *slog.Logger, root *cobra.Command, dir string) error {
 	logger = loggerOrDiscard(logger)
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 
 	if err := doc.GenMarkdownTree(root, dir); err != nil {
 		return err
