@@ -8,6 +8,21 @@ import (
 	"github.com/spf13/cobra/doc"
 )
 
+func init() { register(newGenDocsCommand) }
+
+func newGenDocsCommand(a *app) *cobra.Command {
+	var dir string
+	genDocsCmd := &cobra.Command{
+		Use:   "gen-docs",
+		Short: "Generate CLI reference docs as markdown",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return RunGenDocs(a.logger(cmd.ErrOrStderr()), cmd.Root(), dir)
+		},
+	}
+	genDocsCmd.Flags().StringVar(&dir, "dir", "docs/cli", "directory to write the generated docs into")
+	return genDocsCmd
+}
+
 // RunGenDocs writes markdown reference docs for the whole command tree rooted at
 // root into dir, one file per command. Hidden commands are skipped by cobra's
 // tree generator, so gen-docs does not document itself.
