@@ -92,10 +92,39 @@ func shadowedBy(pattern string, later []line) bool {
 	return false
 }
 
-// covers reports whether every path matched by inner is also matched by outer.
+// covers reports whether every path matched by inner is also matched by outer,
+// following the same pattern grammar as matches: "*", "*.ext", and a directory
+// or anchored prefix.
 func covers(outer, inner string) bool {
-	if outer == "*" {
+	if outer == "*" || outer == inner {
 		return true
 	}
-	return outer == inner
+	return prefixCovers(outer, inner)
+}
+
+// prefixCovers reports whether outer and inner are both directory or anchored
+// prefix patterns and outer's prefix contains inner's.
+func prefixCovers(outer, inner string) bool {
+	outerPrefix, ok := prefixKey(outer)
+	if !ok {
+		return false
+	}
+	innerPrefix, ok := prefixKey(inner)
+	if !ok {
+		return false
+	}
+	return innerPrefix == outerPrefix || strings.HasPrefix(innerPrefix, outerPrefix+"/")
+}
+
+// prefixKey returns the path a directory or anchored prefix pattern matches
+// against, matching how matches normalizes it. It reports false for the "*" and
+// "*.ext" forms, which are not prefix patterns.
+func prefixKey(pattern string) (string, bool) {
+	if pattern == "*" || strings.HasPrefix(pattern, "*.") {
+		return "", false
+	}
+	if strings.HasSuffix(pattern, "/") {
+		return strings.Trim(pattern, "/"), true
+	}
+	return strings.TrimPrefix(pattern, "/"), true
 }
