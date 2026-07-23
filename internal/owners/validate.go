@@ -99,7 +99,30 @@ func covers(outer, inner string) bool {
 	if outer == "*" || outer == inner {
 		return true
 	}
-	return prefixCovers(outer, inner)
+	return prefixCovers(outer, inner) || suffixCovers(outer, inner)
+}
+
+// suffixCovers reports whether outer and inner are both "*.ext" patterns and
+// every path ending in inner's suffix also ends in outer's.
+func suffixCovers(outer, inner string) bool {
+	outerSuffix, ok := suffixKey(outer)
+	if !ok {
+		return false
+	}
+	innerSuffix, ok := suffixKey(inner)
+	if !ok {
+		return false
+	}
+	return strings.HasSuffix(innerSuffix, outerSuffix)
+}
+
+// suffixKey returns the suffix a "*.ext" pattern matches, including the leading
+// dot. It reports false for any other pattern form.
+func suffixKey(pattern string) (string, bool) {
+	if strings.HasPrefix(pattern, "*.") {
+		return pattern[1:], true
+	}
+	return "", false
 }
 
 // prefixCovers reports whether outer and inner are both directory or anchored
