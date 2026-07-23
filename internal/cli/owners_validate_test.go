@@ -71,3 +71,15 @@ func TestOwnersValidateJSONEmitsProblems(t *testing.T) {
 	assert.Equal(t, "invalid-owner", got.Problems[0].Kind)
 	assert.Equal(t, "bob", got.Problems[0].Owner)
 }
+
+func TestOwnersValidateLogsSummary(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("*   @org/default\n")},
+	}
+
+	var logs, out bytes.Buffer
+	require.NoError(t, cli.RunOwnersValidate(infoLogger(&logs), fsys, &out, false))
+
+	assert.Contains(t, logs.String(), "validated CODEOWNERS", "missing the validate summary log")
+	assert.Contains(t, logs.String(), "problems=", "summary should carry the problems count")
+}
