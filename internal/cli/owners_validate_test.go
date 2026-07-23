@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 	"testing/fstest"
 
@@ -45,4 +46,28 @@ func TestOwnersValidateReturnsErrorWhenProblemsExist(t *testing.T) {
 	err := cli.RunOwnersValidate(nil, fsys, &out, false)
 
 	require.Error(t, err, "a file with problems should exit non-zero")
+}
+
+func TestOwnersValidateJSONEmitsProblems(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("*.go   bob\n")},
+	}
+
+	var out bytes.Buffer
+	err := cli.RunOwnersValidate(nil, fsys, &out, true)
+	require.Error(t, err, "a file with problems should exit non-zero in JSON mode too")
+
+	var got struct {
+		Problems []struct {
+			Line    int    `json:"line"`
+			Kind    string `json:"kind"`
+			Pattern string `json:"pattern"`
+			Owner   string `json:"owner"`
+		} `json:"problems"`
+	}
+	require.NoErrorf(t, json.Unmarshal(out.Bytes(), &got), "output is not valid JSON\n%s", out.String())
+	require.Len(t, got.Problems, 1)
+	assert.Equal(t, 1, got.Problems[0].Line)
+	assert.Equal(t, "invalid-owner", got.Problems[0].Kind)
+	assert.Equal(t, "bob", got.Problems[0].Owner)
 }

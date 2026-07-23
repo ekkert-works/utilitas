@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -39,6 +40,9 @@ func RunOwnersValidate(logger *slog.Logger, fsys fs.FS, out io.Writer, asJSON bo
 	}
 	logger.Info("validated CODEOWNERS", "problems", len(problems), "durationMs", time.Since(start).Milliseconds())
 
+	if asJSON {
+		return writeOwnersValidateJSON(out, problems)
+	}
 	return writeOwnersValidateText(out, problems)
 }
 
@@ -67,6 +71,40 @@ func describeProblem(problem owners.Problem) string {
 	default:
 		return string(problem.Kind)
 	}
+}
+
+// ownerProblemView is the JSON shape of a single CODEOWNERS problem.
+type ownerProblemView struct {
+	Line    int    `json:"line"`
+	Kind    string `json:"kind"`
+	Pattern string `json:"pattern"`
+	Owner   string `json:"owner,omitempty"`
+}
+
+// ownersValidateView is the JSON shape of the whole validation outcome.
+type ownersValidateView struct {
+	Problems []ownerProblemView `json:"problems"`
+}
+
+func writeOwnersValidateJSON(out io.Writer, problems []owners.Problem) error {
+	view := ownersValidateView{Problems: make([]ownerProblemView, 0, len(problems))}
+	for _, problem := range problems {
+		view.Problems = append(view.Problems, ownerProblemView{
+			Line:    problem.Line,
+			Kind:    string(problem.Kind),
+			Pattern: problem.Pattern,
+			Owner:   problem.Owner,
+		})
+	}
+
+	encoded, err := json.MarshalIndent(view, "", "  ")
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(out, string(encoded)); err != nil {
+		return err
+	}
+	return ownersProblemsError(problems)
 }
 
 // ownersProblemsError returns a non-nil error naming the problem count when any
