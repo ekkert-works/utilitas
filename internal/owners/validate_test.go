@@ -31,3 +31,14 @@ func TestValidateFlagsPatternWithNoOwner(t *testing.T) {
 	assert.Equal(t, owners.Malformed, problems[0].Kind)
 	assert.Equal(t, 2, problems[0].Line)
 }
+
+func TestValidateFlagsInvalidOwnerToken(t *testing.T) {
+	content := "*   alice\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.InvalidOwner, problems[0].Kind)
+	assert.Equal(t, "alice", problems[0].Owner)
+	assert.Equal(t, 1, problems[0].Line)
+}
