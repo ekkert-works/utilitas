@@ -82,3 +82,14 @@ func TestValidateFlagsNestedDirectoryShadowedByBroaderPrefix(t *testing.T) {
 	assert.Equal(t, 1, problems[0].Line)
 	assert.Equal(t, "/docs/api/", problems[0].Pattern)
 }
+
+func TestValidateFlagsNarrowerSuffixShadowedByBroaderSuffix(t *testing.T) {
+	content := "*.min.go   @org/min\n*.go   @org/go\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.Shadowed, problems[0].Kind)
+	assert.Equal(t, 1, problems[0].Line)
+	assert.Equal(t, "*.min.go", problems[0].Pattern)
+}
