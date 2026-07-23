@@ -26,6 +26,7 @@ func newOwnersCommand(a *app) *cobra.Command {
 		},
 	}
 	ownersCmd.Flags().BoolVar(&ownersJSON, "json", false, "emit JSON")
+	ownersCmd.AddCommand(newOwnersValidateCommand(a))
 	return ownersCmd
 }
 

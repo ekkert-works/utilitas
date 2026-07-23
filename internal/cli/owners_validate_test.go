@@ -83,3 +83,10 @@ func TestOwnersValidateLogsSummary(t *testing.T) {
 	assert.Contains(t, logs.String(), "validated CODEOWNERS", "missing the validate summary log")
 	assert.Contains(t, logs.String(), "problems=", "summary should carry the problems count")
 }
+
+func TestOwnersValidateIsRegisteredSubcommand(t *testing.T) {
+	cmd, _, err := cli.NewRootCommand().Find([]string{"owners", "validate"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "validate", cmd.Name(), "owners validate should be wired as a subcommand of owners")
+}
