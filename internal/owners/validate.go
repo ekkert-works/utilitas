@@ -94,5 +94,8 @@ func shadowedBy(pattern string, later []line) bool {
 
 // covers reports whether every path matched by inner is also matched by outer.
 func covers(outer, inner string) bool {
-	return outer == "*"
+	if outer == "*" {
+		return true
+	}
+	return outer == inner
 }
