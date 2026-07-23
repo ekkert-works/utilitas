@@ -22,3 +22,9 @@ func TestValidateOwnersReturnsProblemsForDiscoveredFile(t *testing.T) {
 	require.Len(t, problems, 1)
 	assert.Equal(t, owners.Malformed, problems[0].Kind)
 }
+
+func TestValidateOwnersErrorsWhenNoCodeownersExists(t *testing.T) {
+	_, err := validateowners.ValidateOwners(fstest.MapFS{})
+
+	require.Error(t, err)
+}
