@@ -93,3 +93,11 @@ func TestValidateFlagsNarrowerSuffixShadowedByBroaderSuffix(t *testing.T) {
 	assert.Equal(t, 1, problems[0].Line)
 	assert.Equal(t, "*.min.go", problems[0].Pattern)
 }
+
+func TestValidateDoesNotFlagIndependentPatterns(t *testing.T) {
+	content := "*.go   @org/go-team\n/docs/   @org/docs-team\n*.md   @org/writers\n"
+
+	problems := owners.Validate(content)
+
+	assert.Empty(t, problems)
+}
