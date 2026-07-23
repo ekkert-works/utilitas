@@ -42,3 +42,11 @@ func TestValidateFlagsInvalidOwnerToken(t *testing.T) {
 	assert.Equal(t, "alice", problems[0].Owner)
 	assert.Equal(t, 1, problems[0].Line)
 }
+
+func TestValidateAcceptsHandleTeamAndEmailOwners(t *testing.T) {
+	content := "*.go   @alice @org/go-team dev@example.com\n"
+
+	problems := owners.Validate(content)
+
+	assert.Empty(t, problems)
+}
