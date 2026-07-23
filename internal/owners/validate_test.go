@@ -101,3 +101,12 @@ func TestValidateDoesNotFlagIndependentPatterns(t *testing.T) {
 
 	assert.Empty(t, problems)
 }
+
+func TestValidateOrdersProblemsByLine(t *testing.T) {
+	content := "/orphan/\n*.go   bob\n\n/docs/   badowner\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 3)
+	assert.Equal(t, []int{1, 2, 4}, []int{problems[0].Line, problems[1].Line, problems[2].Line})
+}
