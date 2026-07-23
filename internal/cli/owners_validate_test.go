@@ -1,0 +1,24 @@
+package cli_test
+
+import (
+	"bytes"
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/ekkert/utilitas/internal/cli"
+)
+
+func TestOwnersValidateTextListsProblems(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("/orphan/\n")},
+	}
+
+	var out bytes.Buffer
+	_ = cli.RunOwnersValidate(nil, fsys, &out, false)
+
+	assert.Contains(t, out.String(), "line 1", "should name the problem line number")
+	assert.Contains(t, out.String(), "malformed", "should name the problem kind")
+	assert.Contains(t, out.String(), "/orphan/", "should name the offending pattern")
+}
