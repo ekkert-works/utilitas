@@ -46,3 +46,9 @@ func TestReadReturnsFirstExistingLocation(t *testing.T) {
 		})
 	}
 }
+
+func TestReadErrorsWhenNoCodeownersExists(t *testing.T) {
+	_, err := owners.Read(fstest.MapFS{})
+
+	require.Error(t, err)
+}
