@@ -23,4 +23,5 @@ utilitas owners <path> [flags]
 ### SEE ALSO
 
 * [utilitas](utilitas.md)	 - Monorepo management tool
+* [utilitas owners validate](utilitas_owners_validate.md)	 - Validate the workspace CODEOWNERS file
 
