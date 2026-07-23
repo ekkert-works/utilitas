@@ -515,6 +515,24 @@ utilitas owners services/api/main.go
 services/api/main.go	@org/backend
 ```
 
+#### owners validate
+
+Checks the workspace CODEOWNERS file and reports every problem at once: a line with a
+pattern but no owner (`malformed`), an owner that is not a `@handle`, `@org/team`, or
+email (`invalid-owner`), and a rule a later rule's pattern fully covers, so it can never
+match (`shadowed`). On a clean file it prints an all-clear; otherwise it lists every
+problem with its line number and exits non-zero. Pass `--json` for structured output.
+
+```sh
+utilitas owners validate
+```
+
+```
+line 3: invalid-owner: owner "bob" is not a handle, team, or email
+line 4: malformed: pattern "/orphan/" has no owner
+Error: 2 CODEOWNERS problem(s)
+```
+
 ### check
 
 Lints the workspace and reports every problem at once. It parses every `utilitas.yaml`
