@@ -61,3 +61,13 @@ func TestValidateFlagsRuleShadowedByLaterCatchAll(t *testing.T) {
 	assert.Equal(t, 1, problems[0].Line)
 	assert.Equal(t, "/docs/", problems[0].Pattern)
 }
+
+func TestValidateFlagsDuplicatePatternAsShadowed(t *testing.T) {
+	content := "*.go   @org/first\n*.go   @org/second\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.Shadowed, problems[0].Kind)
+	assert.Equal(t, 1, problems[0].Line)
+}
