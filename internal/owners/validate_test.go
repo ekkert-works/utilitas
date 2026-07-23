@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/owners"
 )
@@ -19,4 +20,14 @@ func TestValidateAcceptsWellFormedCodeowners(t *testing.T) {
 	problems := owners.Validate(content)
 
 	assert.Empty(t, problems)
+}
+
+func TestValidateFlagsPatternWithNoOwner(t *testing.T) {
+	content := "*   @org/default\n/orphan/\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.Malformed, problems[0].Kind)
+	assert.Equal(t, 2, problems[0].Line)
 }
