@@ -50,3 +50,14 @@ func TestValidateAcceptsHandleTeamAndEmailOwners(t *testing.T) {
 
 	assert.Empty(t, problems)
 }
+
+func TestValidateFlagsRuleShadowedByLaterCatchAll(t *testing.T) {
+	content := "/docs/   @org/docs-team\n*   @org/default\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.Shadowed, problems[0].Kind)
+	assert.Equal(t, 1, problems[0].Line)
+	assert.Equal(t, "/docs/", problems[0].Pattern)
+}

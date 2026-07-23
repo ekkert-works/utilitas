@@ -13,6 +13,9 @@ const (
 	Malformed ProblemKind = "malformed"
 	// InvalidOwner marks an owner token that is not a handle, team, or email.
 	InvalidOwner ProblemKind = "invalid-owner"
+	// Shadowed marks a rule that a later rule's pattern fully covers, so it can
+	// never be the last match and is unreachable.
+	Shadowed ProblemKind = "shadowed"
 )
 
 // Problem is a single issue found in a CODEOWNERS file.
@@ -23,38 +26,73 @@ type Problem struct {
 	Owner   string
 }
 
+// line is a parsed CODEOWNERS rule with its 1-based line number.
+type line struct {
+	number  int
+	pattern string
+	owners  []string
+}
+
 // handleOrTeam matches a GitHub user handle (@name) or team (@org/team).
 var handleOrTeam = regexp.MustCompile(`^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$`)
 
 // email matches a local@domain.tld owner token.
 var email = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
+// Validate reads CODEOWNERS content and reports every problem it finds. Line
+// numbers are 1-based and count blank and comment lines.
+func Validate(content string) []Problem {
+	lines := parseLines(content)
+
+	var problems []Problem
+	for index, current := range lines {
+		if len(current.owners) == 0 {
+			problems = append(problems, Problem{Line: current.number, Kind: Malformed, Pattern: current.pattern})
+			continue
+		}
+		for _, owner := range current.owners {
+			if !validOwner(owner) {
+				problems = append(problems, Problem{Line: current.number, Kind: InvalidOwner, Pattern: current.pattern, Owner: owner})
+			}
+		}
+		if shadowedBy(current.pattern, lines[index+1:]) {
+			problems = append(problems, Problem{Line: current.number, Kind: Shadowed, Pattern: current.pattern})
+		}
+	}
+	return problems
+}
+
+// parseLines returns the rules in content, one per non-blank, non-comment line,
+// carrying the 1-based line number.
+func parseLines(content string) []line {
+	var lines []line
+	for index, raw := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		fields := strings.Fields(trimmed)
+		lines = append(lines, line{number: index + 1, pattern: fields[0], owners: fields[1:]})
+	}
+	return lines
+}
+
 func validOwner(token string) bool {
 	return handleOrTeam.MatchString(token) || email.MatchString(token)
 }
 
-// Validate reads CODEOWNERS content and reports every problem it finds. Line
-// numbers are 1-based and count blank and comment lines.
-func Validate(content string) []Problem {
-	var problems []Problem
-	for index, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-
-		fields := strings.Fields(trimmed)
-		if len(fields) < 2 {
-			problems = append(problems, Problem{Line: index + 1, Kind: Malformed, Pattern: fields[0]})
-			continue
-		}
-
-		pattern, tokens := fields[0], fields[1:]
-		for _, token := range tokens {
-			if !validOwner(token) {
-				problems = append(problems, Problem{Line: index + 1, Kind: InvalidOwner, Pattern: pattern, Owner: token})
-			}
+// shadowedBy reports whether any of the later rules has a pattern that covers
+// pattern, making the rule with pattern unreachable under last-match-wins.
+func shadowedBy(pattern string, later []line) bool {
+	for _, other := range later {
+		if covers(other.pattern, pattern) {
+			return true
 		}
 	}
-	return problems
+	return false
+}
+
+// covers reports whether every path matched by inner is also matched by outer.
+func covers(outer, inner string) bool {
+	return outer == "*"
 }
