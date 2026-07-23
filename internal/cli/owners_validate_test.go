@@ -35,3 +35,14 @@ func TestOwnersValidateTextReportsCleanFile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), "no CODEOWNERS problems", "a clean file should report an all-clear")
 }
+
+func TestOwnersValidateReturnsErrorWhenProblemsExist(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("/orphan/\n")},
+	}
+
+	var out bytes.Buffer
+	err := cli.RunOwnersValidate(nil, fsys, &out, false)
+
+	require.Error(t, err, "a file with problems should exit non-zero")
+}
