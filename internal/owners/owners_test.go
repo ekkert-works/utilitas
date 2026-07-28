@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/ekkert/utilitas/internal/owners"
 )
@@ -110,6 +111,17 @@ func TestResolveUsesLastMatchingRule(t *testing.T) {
 		assert.Truef(t, ok, "Resolve(%q) should find an owner", tc.path)
 		assert.Equalf(t, tc.want, got, "Resolve(%q)", tc.path)
 	}
+}
+
+// Resolve compiles the pattern itself, so a caller may build a Rule without
+// going through Parse.
+func TestResolveMatchesHandBuiltRule(t *testing.T) {
+	rules := []owners.Rule{{Pattern: "apps/", Owners: []string{"@team"}}}
+
+	got, ok := owners.Resolve(rules, "web/apps/a.go")
+
+	require.True(t, ok, "a hand-built rule should match")
+	assert.Equal(t, []string{"@team"}, got)
 }
 
 func TestResolveReportsNoMatch(t *testing.T) {
