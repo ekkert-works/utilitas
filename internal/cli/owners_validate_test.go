@@ -25,6 +25,18 @@ func TestOwnersValidateTextListsProblems(t *testing.T) {
 	assert.Contains(t, out.String(), "/orphan/", "should name the offending pattern")
 }
 
+func TestOwnersValidateTextExplainsUnsupportedPattern(t *testing.T) {
+	fsys := fstest.MapFS{
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("!vendor/   @org/vendor\n")},
+	}
+
+	var out bytes.Buffer
+	_ = cli.RunOwnersValidate(nil, fsys, &out, false)
+
+	assert.Contains(t, out.String(), "unsupported-pattern", "should name the problem kind")
+	assert.Contains(t, out.String(), "the line is skipped", "should say the rule has no effect")
+}
+
 func TestOwnersValidateTextReportsCleanFile(t *testing.T) {
 	fsys := fstest.MapFS{
 		"CODEOWNERS": &fstest.MapFile{Data: []byte("*   @org/default\n")},

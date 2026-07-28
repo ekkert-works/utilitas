@@ -66,6 +66,8 @@ func describeProblem(problem owners.Problem) string {
 		return fmt.Sprintf("pattern %q has no owner", problem.Pattern)
 	case owners.InvalidOwner:
 		return fmt.Sprintf("owner %q is not a handle, team, or email", problem.Owner)
+	case owners.UnsupportedPattern:
+		return fmt.Sprintf("pattern %q uses a form CODEOWNERS does not support, so the line is skipped", problem.Pattern)
 	case owners.Shadowed:
 		return fmt.Sprintf("pattern %q is covered by a later rule", problem.Pattern)
 	default:
