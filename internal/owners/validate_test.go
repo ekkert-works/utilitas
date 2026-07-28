@@ -32,6 +32,20 @@ func TestValidateFlagsPatternWithNoOwner(t *testing.T) {
 	assert.Equal(t, 2, problems[0].Line)
 }
 
+// An unsupported pattern makes the line invalid, so the resolver skips it. The
+// validator reports it rather than letting it own nothing in silence.
+func TestValidateReportsUnsupportedPatternWithLineNumber(t *testing.T) {
+	content := "*   @org/default\n!vendor/   @org/vendor\nsrc/[a-z]*.go   @org/src\na***b   @org/star\n\\#hash   @org/hash\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 4)
+	for index, problem := range problems {
+		assert.Equal(t, owners.UnsupportedPattern, problem.Kind)
+		assert.Equalf(t, index+2, problem.Line, "problem %d line", index)
+	}
+}
+
 func TestValidateFlagsInvalidOwnerToken(t *testing.T) {
 	content := "*   alice\n"
 

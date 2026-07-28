@@ -13,6 +13,9 @@ const (
 	Malformed ProblemKind = "malformed"
 	// InvalidOwner marks an owner token that is not a handle, team, or email.
 	InvalidOwner ProblemKind = "invalid-owner"
+	// UnsupportedPattern marks a pattern using a form CODEOWNERS excludes from
+	// gitignore syntax, which makes the line invalid and so skipped.
+	UnsupportedPattern ProblemKind = "unsupported-pattern"
 	// Shadowed marks a rule that a later rule's pattern fully covers, so it can
 	// never be the last match and is unreachable.
 	Shadowed ProblemKind = "shadowed"
@@ -46,6 +49,10 @@ func Validate(content string) []Problem {
 
 	var problems []Problem
 	for index, current := range lines {
+		if unsupportedPattern(current.pattern) {
+			problems = append(problems, Problem{Line: current.number, Kind: UnsupportedPattern, Pattern: current.pattern})
+			continue
+		}
 		if len(current.owners) == 0 {
 			problems = append(problems, Problem{Line: current.number, Kind: Malformed, Pattern: current.pattern})
 			continue
