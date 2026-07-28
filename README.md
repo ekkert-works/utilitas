@@ -517,11 +517,12 @@ services/api/main.go	@org/backend
 
 #### owners validate
 
-Checks the workspace CODEOWNERS file and reports every problem at once: a line with a
-pattern but no owner (`malformed`), an owner that is not a `@handle`, `@org/team`, or
-email (`invalid-owner`), and a rule a later rule's pattern fully covers, so it can never
-match (`shadowed`). On a clean file it prints an all-clear; otherwise it lists every
-problem with its line number and exits non-zero. Pass `--json` for structured output.
+Checks the workspace CODEOWNERS file and reports every problem at once: a pattern using
+a form CODEOWNERS does not support, which makes the whole line skipped
+(`unsupported-pattern`), an owner that is not a `@handle`, `@org/team`, or email
+(`invalid-owner`), and a rule a later rule's pattern fully covers, so it can never match
+(`shadowed`). On a clean file it prints an all-clear; otherwise it lists every problem
+with its line number and exits non-zero. Pass `--json` for structured output.
 
 ```sh
 utilitas owners validate
@@ -529,9 +530,12 @@ utilitas owners validate
 
 ```
 line 3: invalid-owner: owner "bob" is not a handle, team, or email
-line 4: malformed: pattern "/orphan/" has no owner
+line 4: unsupported-pattern: pattern "!vendor/" uses a form CODEOWNERS does not support, so the line is skipped
 Error: 2 CODEOWNERS problem(s)
 ```
+
+A line carrying a pattern and no owner is not a problem: that is how CODEOWNERS leaves a
+path unowned, so `owners` reports no owners for it.
 
 ### check
 
@@ -793,9 +797,28 @@ GitHub CODEOWNERS semantics.
 *.go     @org/backend
 ```
 
-The supported pattern forms are `*` (everything), `*.ext` (by extension), a
-trailing-slash directory prefix such as `/web/`, and an anchored path or path
-prefix.
+Patterns follow the CODEOWNERS spec, which borrows most of gitignore's syntax:
+
+| Pattern | Matches |
+| --- | --- |
+| `*` | every path |
+| `*.js` | any `.js` file, at any depth |
+| `/docs/` | everything under the root `docs` directory |
+| `docs/*` | files directly in the root `docs` directory, nothing deeper |
+| `docs/api/` | everything under the root `docs/api` directory |
+| `apps/` | everything under an `apps` directory, at any depth |
+| `**/logs` | any `logs` directory at any depth, and everything under it |
+| `apps/*/src/` | everything under a `src` directory one level below the root `apps` |
+
+A pattern is anchored to the workspace root when it starts with a slash or carries one
+anywhere but its end; otherwise it matches at any depth. A trailing slash names a
+directory and owns everything below it. A `*` matches within one path segment and a `**`
+spans zero or more segments, so `docs/*` never reaches into a subdirectory while `**/logs`
+matches at any depth.
+
+The spec excludes four gitignore forms: `!` negation, `[ ]` and `[! ]` character ranges,
+and escaping a leading `#` with a backslash. A line using one is invalid, so it is skipped
+and `owners validate` reports it as `unsupported-pattern`.
 
 ## How it works
 
