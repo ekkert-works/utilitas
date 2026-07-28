@@ -2,8 +2,7 @@
 
 ## Status
 
-accepted. The grammar this argument rests on was replaced in 0030, which re-derives `covers`
-and restates the completeness argument.
+accepted. Amended by 0030.
 
 ## Context
 
