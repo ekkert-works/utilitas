@@ -48,7 +48,12 @@ func Resolve(rules []Rule, filePath string) ([]string, bool) {
 
 // matches reports whether a CODEOWNERS pattern matches the path.
 func matches(pattern, filePath string) bool {
-	return glob.Match(compilePattern(pattern), filePath)
+	for _, compiled := range compilePattern(pattern) {
+		if glob.Match(compiled, filePath) {
+			return true
+		}
+	}
+	return false
 }
 
 // compilePattern rewrites a CODEOWNERS pattern as a root-anchored glob pattern
@@ -57,15 +62,26 @@ func matches(pattern, filePath string) bool {
 // as if written with a leading "**/". A trailing slash names a directory, which
 // owns every path below it: the "/*/**" tail demands at least one segment there,
 // so the pattern never matches a file carrying the directory's own name.
-func compilePattern(pattern string) string {
+//
+// A last segment of "*" matches exactly one segment and never descends, which is
+// why "docs/*" owns a file directly in docs but nothing deeper. Any other last
+// segment may name a directory, so it owns both the path and its subtree, and
+// needs a second pattern to say so.
+func compilePattern(pattern string) []string {
 	core, dirOnly := strings.CutSuffix(strings.TrimPrefix(pattern, "/"), "/")
 	anchored := strings.HasPrefix(pattern, "/") || strings.Contains(core, "/")
 
 	if !anchored {
 		core = "**/" + core
 	}
-	if dirOnly {
-		return core + "/*/**"
+	subtree := core + "/*/**"
+
+	switch last := path.Base(core); {
+	case dirOnly:
+		return []string{subtree}
+	case last == "*" || last == "**":
+		return []string{core}
+	default:
+		return []string{core, subtree}
 	}
-	return core
 }
