@@ -80,6 +80,20 @@ func TestResolveMatchesMidPathWildcardSegment(t *testing.T) {
 	assertOwns(t, "apps/*/src/", []string{"apps/web/src/a.ts"}, []string{"apps/web/lib/a.ts"})
 }
 
+func TestResolveMatchesDoubleStarAtAnyDepth(t *testing.T) {
+	assertOwns(t, "**/logs", []string{"build/logs/x.txt", "deeply/nested/logs/y.txt"}, []string{"build/out/x.txt"})
+}
+
+// A literal last segment may name a directory, so it owns the path itself and
+// everything below it.
+func TestResolveExtendsLiteralLastSegmentToSubtree(t *testing.T) {
+	assertOwns(t, "/apps/github", []string{"apps/github", "apps/github/x/y.md"}, []string{"apps/other/y.md"})
+}
+
+func TestResolveMatchesSingleCharacterWildcard(t *testing.T) {
+	assertOwns(t, "docs/v?.md", []string{"docs/v1.md"}, []string{"docs/v10.md"})
+}
+
 func TestResolveUsesLastMatchingRule(t *testing.T) {
 	rules := owners.Parse("*\t@org/default\n/docs/\t@org/docs-team\n*.go\t@org/go-team\n")
 
