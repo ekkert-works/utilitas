@@ -14,8 +14,9 @@ type Rule struct {
 	Owners  []string
 }
 
-// Parse reads CODEOWNERS content into ordered rules, skipping blank and comment
-// lines. Order is preserved so later rules can override earlier ones.
+// Parse reads CODEOWNERS content into ordered rules, skipping blank lines,
+// comment lines, and any line whose pattern uses an unsupported form. Order is
+// preserved so later rules can override earlier ones.
 func Parse(content string) []Rule {
 	var rules []Rule
 	for line := range strings.SplitSeq(content, "\n") {
@@ -25,9 +26,23 @@ func Parse(content string) []Rule {
 		}
 
 		fields := strings.Fields(line)
+		if unsupportedPattern(fields[0]) {
+			continue
+		}
 		rules = append(rules, Rule{Pattern: fields[0], Owners: fields[1:]})
 	}
 	return rules
+}
+
+// unsupportedPattern reports whether the pattern uses a form the CODEOWNERS spec
+// excludes from the gitignore syntax it borrows: negation, a character range,
+// three consecutive asterisks, or an escaped leading "#". A line carrying one is
+// invalid, and an invalid line is skipped.
+func unsupportedPattern(pattern string) bool {
+	return strings.HasPrefix(pattern, "!") ||
+		strings.ContainsAny(pattern, "[]") ||
+		strings.Contains(pattern, "***") ||
+		strings.HasPrefix(pattern, `\#`)
 }
 
 // Resolve returns the owners of the last rule whose pattern matches the path,
