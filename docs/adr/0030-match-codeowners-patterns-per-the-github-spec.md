@@ -20,8 +20,8 @@ leading `#`.
 Three rules appear only in the spec's examples:
 
 - `docs/*` matches `docs/getting-started.md` but not `docs/build-app/troubleshooting.md`. A trailing
-  `*` does not descend.
-- `**/logs` owns any file in a `logs` directory. A literal last segment does descend.
+  `*` stops at one segment.
+- `**/logs` owns any file in a `logs` directory. A literal last segment includes the subtree.
 - A pattern with no owner leaves a path unowned.
 
 `internal/glob` already matches paths against anchored glob patterns, with `**` spanning zero or
@@ -42,8 +42,9 @@ Compile each pattern into root-anchored glob patterns and match with `internal/g
 | `apps/` | `**/apps/*/**` |
 | `**/logs` | `**/logs`, `**/logs/*/**` |
 
-A pattern is anchored when it starts with a slash or holds one anywhere but its end. An unanchored
-pattern gains a leading `**/`. A last segment of exactly `*` or `**` compiles to one pattern; any
+A pattern is anchored when it starts with a slash, or when a slash appears anywhere except at the
+end. An unanchored pattern gains a leading `**/`. A last segment of exactly `*` or `**` compiles to
+one pattern; any
 other last segment may name a directory, so it gains a second pattern for its subtree. The `/*/**`
 tail requires one segment below the directory, so `apps/` does not match a file named `apps`.
 
@@ -66,18 +67,18 @@ rejects `@org/team.name`, and the package imports `os/exec` to shell out to `git
 reads through `fs.FS`.
 
 Share one pattern engine with `internal/project/ignore.go`. Gitignore has negation, directory-only
-matching, and per-directory scopes; CODEOWNERS has none of these and descends into a literal last
-segment, which gitignore does not. One engine would need a flag per difference.
+matching, and per-directory scopes. CODEOWNERS has none of these, and it extends a literal last
+segment to the subtree. One engine would need a flag per difference.
 
 ## Consequences
 
 - `docs/` now owns `web/docs/x.md`. A file relying on the old root-anchored reading resolves to
-  different owners, matching what GitHub reported for it all along.
+  different owners, matching what GitHub reports.
 - `*.ext` owns files under a directory named with that extension, such as `three.js/src/a.txt`.
 - The `malformed` problem kind is gone. A `--json` consumer switching on it now sees
   `unsupported-pattern` for a bad pattern, and no problem for an ownerless line.
-- 0029's completeness argument now rests on the coverage classification rather than the four-form
-  grammar. An unknown pattern still yields "not covered", so a missed shadow stays possible and a
-  false one does not.
+- 0029's completeness argument now covers the classification instead of the four-form grammar. An
+  unknown pattern yields "not covered", so the validator can miss a real shadow. It never reports a
+  false one.
 - `matches` compiles on every call, keeping `Rule` plain data a caller can build by hand. Compiled
   patterns can be cached later without a behavior change.

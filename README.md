@@ -517,12 +517,12 @@ services/api/main.go	@org/backend
 
 #### owners validate
 
-Checks the workspace CODEOWNERS file and reports every problem at once: a pattern using
-a form CODEOWNERS does not support, which makes the whole line skipped
-(`unsupported-pattern`), an owner that is not a `@handle`, `@org/team`, or email
-(`invalid-owner`), and a rule a later rule's pattern fully covers, so it can never match
-(`shadowed`). On a clean file it prints an all-clear; otherwise it lists every problem
-with its line number and exits non-zero. Pass `--json` for structured output.
+Checks the workspace CODEOWNERS file and reports every problem at once: an unsupported
+pattern, which invalidates the line (`unsupported-pattern`), an owner that is not a
+`@handle`, `@org/team`, or email (`invalid-owner`), and a rule a later rule's pattern fully
+covers, so it can never match (`shadowed`). On a clean file it prints an all-clear;
+otherwise it lists every problem with its line number and exits non-zero. Pass `--json`
+for structured output.
 
 ```sh
 utilitas owners validate
@@ -534,8 +534,8 @@ line 4: unsupported-pattern: pattern "!vendor/" uses a form CODEOWNERS does not 
 Error: 2 CODEOWNERS problem(s)
 ```
 
-A line carrying a pattern and no owner is not a problem: that is how CODEOWNERS leaves a
-path unowned, so `owners` reports no owners for it.
+A line with a pattern and no owner leaves that path unowned. `owners` reports no owners
+for it.
 
 ### check
 
@@ -797,7 +797,7 @@ GitHub CODEOWNERS semantics.
 *.go     @org/backend
 ```
 
-Patterns follow the CODEOWNERS spec, which borrows most of gitignore's syntax:
+Patterns follow the CODEOWNERS spec, which uses most of gitignore's syntax:
 
 | Pattern | Matches |
 | --- | --- |
@@ -810,14 +810,13 @@ Patterns follow the CODEOWNERS spec, which borrows most of gitignore's syntax:
 | `**/logs` | any `logs` directory at any depth, and everything under it |
 | `apps/*/src/` | everything under a `src` directory one level below the root `apps` |
 
-A pattern is anchored to the workspace root when it starts with a slash or carries one
-anywhere but its end; otherwise it matches at any depth. A trailing slash names a
-directory and owns everything below it. A `*` matches within one path segment and a `**`
-spans zero or more segments, so `docs/*` never reaches into a subdirectory while `**/logs`
-matches at any depth.
+A pattern is anchored to the workspace root when it starts with a slash, or when a slash
+appears anywhere except at the end. An unanchored pattern matches at any depth. A trailing
+slash names a directory and owns everything below it. `*` matches inside one path segment.
+`**` matches zero or more segments.
 
 The spec excludes four gitignore forms: `!` negation, `[ ]` and `[! ]` character ranges,
-and escaping a leading `#` with a backslash. A line using one is invalid, so it is skipped
+and escaping a leading `#` with a backslash. A line using one is invalid: it is skipped,
 and `owners validate` reports it as `unsupported-pattern`.
 
 ## How it works
