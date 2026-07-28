@@ -4,6 +4,8 @@ package owners
 import (
 	"path"
 	"strings"
+
+	"github.com/ekkert/utilitas/internal/glob"
 )
 
 // Rule maps a path pattern to its owners, as one CODEOWNERS line.
@@ -44,20 +46,25 @@ func Resolve(rules []Rule, filePath string) ([]string, bool) {
 	return owners, found
 }
 
-// matches reports whether a CODEOWNERS pattern matches the path. It supports the
-// common forms: "*" (everything), "*.ext" (by extension), a trailing-slash
-// directory prefix, and an anchored path or path prefix.
+// matches reports whether a CODEOWNERS pattern matches the path.
 func matches(pattern, filePath string) bool {
-	switch {
-	case pattern == "*":
-		return true
-	case strings.HasPrefix(pattern, "*."):
-		return strings.HasSuffix(filePath, pattern[1:])
-	case strings.HasSuffix(pattern, "/"):
-		dir := strings.Trim(pattern, "/")
-		return filePath == dir || strings.HasPrefix(filePath, dir+"/")
-	default:
-		anchored := strings.TrimPrefix(pattern, "/")
-		return filePath == anchored || strings.HasPrefix(filePath, anchored+"/")
+	return glob.Match(compilePattern(pattern), filePath)
+}
+
+// compilePattern rewrites a CODEOWNERS pattern as a root-anchored glob pattern
+// matching the same paths. A pattern is anchored to the root when it starts with
+// a slash or holds one anywhere but its end; otherwise it matches at any depth,
+// as if written with a leading "**/". A trailing slash names a directory, which
+// owns everything below it.
+func compilePattern(pattern string) string {
+	core, dirOnly := strings.CutSuffix(strings.TrimPrefix(pattern, "/"), "/")
+	anchored := strings.HasPrefix(pattern, "/") || strings.Contains(core, "/")
+
+	if dirOnly {
+		return core + "/**"
 	}
+	if !anchored {
+		return "**/" + core
+	}
+	return core
 }
