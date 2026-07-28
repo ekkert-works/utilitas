@@ -108,6 +108,47 @@ func TestValidateFlagsNarrowerSuffixShadowedByBroaderSuffix(t *testing.T) {
 	assert.Equal(t, "*.min.go", problems[0].Pattern)
 }
 
+// An unanchored pattern matches its directory at any depth, so it covers an
+// anchored rule whose path runs through that directory.
+func TestValidateFlagsAnchoredRuleShadowedByLaterAnyDepthRule(t *testing.T) {
+	content := "docs/api/   @org/api-team\ndocs/   @org/docs-team\n"
+
+	problems := owners.Validate(content)
+
+	require.Len(t, problems, 1)
+	assert.Equal(t, owners.Shadowed, problems[0].Kind)
+	assert.Equal(t, 1, problems[0].Line)
+	assert.Equal(t, "docs/api/", problems[0].Pattern)
+}
+
+// The reverse does not hold: the anchored rule never matches web/docs/x.md, so
+// the unanchored rule stays reachable.
+func TestValidateDoesNotFlagAnyDepthRuleShadowedByAnchoredRule(t *testing.T) {
+	content := "docs/   @org/docs-team\n/docs/   @org/root-docs\n"
+
+	problems := owners.Validate(content)
+
+	assert.Empty(t, problems)
+}
+
+func TestValidateDoesNotFlagRuleShadowedByNarrowerDirectChildRule(t *testing.T) {
+	content := "docs/   @org/docs-team\ndocs/*   @org/docs-index\n"
+
+	problems := owners.Validate(content)
+
+	assert.Empty(t, problems)
+}
+
+// Coverage reasons about catch-all, extension, and literal-path patterns only. A
+// wildcard anywhere else makes the pattern cover nothing, so no rule is flagged.
+func TestValidateTreatsWildcardPatternAsCoveringNothing(t *testing.T) {
+	content := "apps/web/src/   @org/web\napps/*/src/   @org/apps\n"
+
+	problems := owners.Validate(content)
+
+	assert.Empty(t, problems)
+}
+
 func TestValidateDoesNotFlagIndependentPatterns(t *testing.T) {
 	content := "*.go   @org/go-team\n/docs/   @org/docs-team\n*.md   @org/writers\n"
 

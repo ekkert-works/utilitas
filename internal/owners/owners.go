@@ -34,6 +34,16 @@ func Parse(content string) []Rule {
 	return rules
 }
 
+// splitPattern separates a pattern into its path and the two facts every reader
+// of a pattern needs: whether it is anchored to the workspace root, and whether
+// it names a directory. Matching and shadow detection both derive their answers
+// from this, so the two agree on what a pattern means.
+func splitPattern(pattern string) (core string, anchored, dirOnly bool) {
+	core, dirOnly = strings.CutSuffix(strings.TrimPrefix(pattern, "/"), "/")
+	anchored = strings.HasPrefix(pattern, "/") || strings.Contains(core, "/")
+	return core, anchored, dirOnly
+}
+
 // unsupportedPattern reports whether the pattern uses a form the CODEOWNERS spec
 // excludes from the gitignore syntax it borrows: negation, a character range,
 // three consecutive asterisks, or an escaped leading "#". A line carrying one is
@@ -83,8 +93,7 @@ func matches(pattern, filePath string) bool {
 // segment may name a directory, so it owns both the path and its subtree, and
 // needs a second pattern to say so.
 func compilePattern(pattern string) []string {
-	core, dirOnly := strings.CutSuffix(strings.TrimPrefix(pattern, "/"), "/")
-	anchored := strings.HasPrefix(pattern, "/") || strings.Contains(core, "/")
+	core, anchored, dirOnly := splitPattern(pattern)
 
 	if !anchored {
 		core = "**/" + core
