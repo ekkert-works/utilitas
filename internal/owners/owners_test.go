@@ -95,6 +95,26 @@ func TestResolveMatchesSingleCharacterWildcard(t *testing.T) {
 	assertOwns(t, "docs/v?.md", []string{"docs/v1.md"}, []string{"docs/v10.md"})
 }
 
+// The spec excludes negation, character ranges, three consecutive asterisks, and
+// an escaped leading "#" from the gitignore syntax CODEOWNERS borrows, and skips
+// any line whose syntax is invalid.
+func TestParseSkipsUnsupportedPatterns(t *testing.T) {
+	for _, pattern := range []string{"!vendor/", "src/[a-z]*.go", "src/[!a-z]*.go", "a***b", `\#hash`} {
+		rules := owners.Parse(pattern + " @team\n")
+
+		assert.Emptyf(t, rules, "Parse(%q) should skip the line", pattern)
+	}
+}
+
+func TestResolveFallsBackToEarlierRuleWhenLineIsSkipped(t *testing.T) {
+	rules := owners.Parse("*\t@org/default\n!vendor/\t@org/vendor\n")
+
+	got, ok := owners.Resolve(rules, "vendor/x.go")
+
+	require.True(t, ok, "the earlier rule should still own the path")
+	assert.Equal(t, []string{"@org/default"}, got)
+}
+
 func TestResolveUsesLastMatchingRule(t *testing.T) {
 	rules := owners.Parse("*\t@org/default\n/docs/\t@org/docs-team\n*.go\t@org/go-team\n")
 
