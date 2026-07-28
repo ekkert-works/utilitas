@@ -13,14 +13,14 @@ import (
 
 func TestValidateOwnersReturnsProblemsForDiscoveredFile(t *testing.T) {
 	fsys := fstest.MapFS{
-		"CODEOWNERS": &fstest.MapFile{Data: []byte("/orphan/\n")},
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("!vendor/   @org/vendor\n")},
 	}
 
 	problems, err := validateowners.ValidateOwners(fsys)
 
 	require.NoError(t, err)
 	require.Len(t, problems, 1)
-	assert.Equal(t, owners.Malformed, problems[0].Kind)
+	assert.Equal(t, owners.UnsupportedPattern, problems[0].Kind)
 }
 
 func TestValidateOwnersErrorsWhenNoCodeownersExists(t *testing.T) {
