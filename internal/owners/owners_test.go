@@ -144,6 +144,17 @@ func TestResolveMatchesHandBuiltRule(t *testing.T) {
 	assert.Equal(t, []string{"@team"}, got)
 }
 
+// A pattern with no owner is how the spec leaves a subdirectory unowned, so the
+// rule matches and carries no owner.
+func TestResolveReturnsNoOwnersForOwnerlessRule(t *testing.T) {
+	rules := owners.Parse("/apps/\t@octocat\n/apps/github\n")
+
+	got, ok := owners.Resolve(rules, "apps/github/main.go")
+
+	require.True(t, ok, "the ownerless rule should be the last match")
+	assert.Empty(t, got)
+}
+
 func TestResolveReportsNoMatch(t *testing.T) {
 	rules := []owners.Rule{{Pattern: "/docs/", Owners: []string{"@org/docs-team"}}}
 
