@@ -27,6 +27,41 @@ func TestParseOrdersRulesAndSkipsCommentsAndBlanks(t *testing.T) {
 	assert.Equal(t, want, rules)
 }
 
+// assertOwns checks a single-rule CODEOWNERS: every path in owned resolves to
+// the rule's owner, and no path in notOwned resolves at all.
+func assertOwns(t *testing.T, pattern string, owned, notOwned []string) {
+	t.Helper()
+
+	rules := owners.Parse(pattern + " @team\n")
+	for _, filePath := range owned {
+		got, ok := owners.Resolve(rules, filePath)
+		assert.Truef(t, ok, "pattern %q should own %q", pattern, filePath)
+		assert.Equalf(t, []string{"@team"}, got, "pattern %q owners of %q", pattern, filePath)
+	}
+	for _, filePath := range notOwned {
+		_, ok := owners.Resolve(rules, filePath)
+		assert.Falsef(t, ok, "pattern %q should not own %q", pattern, filePath)
+	}
+}
+
+func TestResolveMatchesEveryPathForStar(t *testing.T) {
+	assertOwns(t, "*", []string{"README.md", "a/b/c.go"}, nil)
+}
+
+func TestResolveMatchesExtensionAtAnyDepth(t *testing.T) {
+	assertOwns(t, "*.js", []string{"a.js", "web/src/a.js"}, []string{"a.ts"})
+}
+
+func TestResolveAnchorsLeadingSlashToRoot(t *testing.T) {
+	assertOwns(t, "/docs/", []string{"docs/x.md", "docs/api/y.md"}, []string{"web/docs/x.md"})
+}
+
+// A trailing "*" matches one path segment and never descends, so docs/* owns a
+// file directly in docs but not one in a subdirectory of it.
+func TestResolveLimitsTrailingStarToDirectChildren(t *testing.T) {
+	assertOwns(t, "docs/*", []string{"docs/getting-started.md"}, []string{"docs/build-app/troubleshooting.md"})
+}
+
 func TestResolveUsesLastMatchingRule(t *testing.T) {
 	rules := owners.Parse("*\t@org/default\n/docs/\t@org/docs-team\n*.go\t@org/go-team\n")
 
