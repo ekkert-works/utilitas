@@ -62,6 +62,24 @@ func TestResolveLimitsTrailingStarToDirectChildren(t *testing.T) {
 	assertOwns(t, "docs/*", []string{"docs/getting-started.md"}, []string{"docs/build-app/troubleshooting.md"})
 }
 
+// A pattern whose only slash is its last one is not anchored, so it names a
+// directory at any depth.
+func TestResolveMatchesDirectoryPatternAtAnyDepth(t *testing.T) {
+	assertOwns(t, "apps/", []string{"apps/a.go", "web/apps/a.go"}, []string{"web/other/a.go"})
+}
+
+func TestResolveDoesNotMatchDirectoryPatternAgainstFileOfSameName(t *testing.T) {
+	assertOwns(t, "apps/", nil, []string{"apps", "web/apps"})
+}
+
+func TestResolveAnchorsInnerSlashWithoutLeadingSlash(t *testing.T) {
+	assertOwns(t, "docs/api/", []string{"docs/api/x.md"}, []string{"web/docs/api/x.md"})
+}
+
+func TestResolveMatchesMidPathWildcardSegment(t *testing.T) {
+	assertOwns(t, "apps/*/src/", []string{"apps/web/src/a.ts"}, []string{"apps/web/lib/a.ts"})
+}
+
 func TestResolveUsesLastMatchingRule(t *testing.T) {
 	rules := owners.Parse("*\t@org/default\n/docs/\t@org/docs-team\n*.go\t@org/go-team\n")
 

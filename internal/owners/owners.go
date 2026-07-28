@@ -55,16 +55,17 @@ func matches(pattern, filePath string) bool {
 // matching the same paths. A pattern is anchored to the root when it starts with
 // a slash or holds one anywhere but its end; otherwise it matches at any depth,
 // as if written with a leading "**/". A trailing slash names a directory, which
-// owns everything below it.
+// owns every path below it: the "/*/**" tail demands at least one segment there,
+// so the pattern never matches a file carrying the directory's own name.
 func compilePattern(pattern string) string {
 	core, dirOnly := strings.CutSuffix(strings.TrimPrefix(pattern, "/"), "/")
 	anchored := strings.HasPrefix(pattern, "/") || strings.Contains(core, "/")
 
-	if dirOnly {
-		return core + "/**"
-	}
 	if !anchored {
-		return "**/" + core
+		core = "**/" + core
+	}
+	if dirOnly {
+		return core + "/*/**"
 	}
 	return core
 }
