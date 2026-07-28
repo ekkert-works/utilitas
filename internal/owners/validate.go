@@ -9,8 +9,6 @@ import (
 type ProblemKind string
 
 const (
-	// Malformed marks a non-comment line that declares a pattern but no owner.
-	Malformed ProblemKind = "malformed"
 	// InvalidOwner marks an owner token that is not a handle, team, or email.
 	InvalidOwner ProblemKind = "invalid-owner"
 	// UnsupportedPattern marks a pattern using a form CODEOWNERS excludes from
@@ -51,10 +49,6 @@ func Validate(content string) []Problem {
 	for index, current := range lines {
 		if unsupportedPattern(current.pattern) {
 			problems = append(problems, Problem{Line: current.number, Kind: UnsupportedPattern, Pattern: current.pattern})
-			continue
-		}
-		if len(current.owners) == 0 {
-			problems = append(problems, Problem{Line: current.number, Kind: Malformed, Pattern: current.pattern})
 			continue
 		}
 		for _, owner := range current.owners {

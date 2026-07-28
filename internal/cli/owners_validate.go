@@ -62,8 +62,6 @@ func writeOwnersValidateText(out io.Writer, problems []owners.Problem) error {
 // describeProblem renders a human-readable explanation of a single problem.
 func describeProblem(problem owners.Problem) string {
 	switch problem.Kind {
-	case owners.Malformed:
-		return fmt.Sprintf("pattern %q has no owner", problem.Pattern)
 	case owners.InvalidOwner:
 		return fmt.Sprintf("owner %q is not a handle, team, or email", problem.Owner)
 	case owners.UnsupportedPattern:

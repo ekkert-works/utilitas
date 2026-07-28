@@ -14,15 +14,15 @@ import (
 
 func TestOwnersValidateTextListsProblems(t *testing.T) {
 	fsys := fstest.MapFS{
-		"CODEOWNERS": &fstest.MapFile{Data: []byte("/orphan/\n")},
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("/docs/   @org/docs-team\n*   @org/default\n")},
 	}
 
 	var out bytes.Buffer
 	_ = cli.RunOwnersValidate(nil, fsys, &out, false)
 
 	assert.Contains(t, out.String(), "line 1", "should name the problem line number")
-	assert.Contains(t, out.String(), "malformed", "should name the problem kind")
-	assert.Contains(t, out.String(), "/orphan/", "should name the offending pattern")
+	assert.Contains(t, out.String(), "shadowed", "should name the problem kind")
+	assert.Contains(t, out.String(), "/docs/", "should name the offending pattern")
 }
 
 func TestOwnersValidateTextExplainsUnsupportedPattern(t *testing.T) {
@@ -51,7 +51,7 @@ func TestOwnersValidateTextReportsCleanFile(t *testing.T) {
 
 func TestOwnersValidateReturnsErrorWhenProblemsExist(t *testing.T) {
 	fsys := fstest.MapFS{
-		"CODEOWNERS": &fstest.MapFile{Data: []byte("/orphan/\n")},
+		"CODEOWNERS": &fstest.MapFile{Data: []byte("*   alice\n")},
 	}
 
 	var out bytes.Buffer

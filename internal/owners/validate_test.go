@@ -22,14 +22,14 @@ func TestValidateAcceptsWellFormedCodeowners(t *testing.T) {
 	assert.Empty(t, problems)
 }
 
-func TestValidateFlagsPatternWithNoOwner(t *testing.T) {
-	content := "*   @org/default\n/orphan/\n"
+// A pattern with no owner is the spec's way of leaving a path unowned, so it is
+// a legal line rather than a problem.
+func TestValidateAcceptsOwnerlessRule(t *testing.T) {
+	content := "/apps/   @octocat\n/apps/github\n"
 
 	problems := owners.Validate(content)
 
-	require.Len(t, problems, 1)
-	assert.Equal(t, owners.Malformed, problems[0].Kind)
-	assert.Equal(t, 2, problems[0].Line)
+	assert.Empty(t, problems)
 }
 
 // An unsupported pattern makes the line invalid, so the resolver skips it. The
@@ -117,7 +117,7 @@ func TestValidateDoesNotFlagIndependentPatterns(t *testing.T) {
 }
 
 func TestValidateOrdersProblemsByLine(t *testing.T) {
-	content := "/orphan/\n*.go   bob\n\n/docs/   badowner\n"
+	content := "!vendor/   @org/vendor\n*.go   bob\n\n/docs/   badowner\n"
 
 	problems := owners.Validate(content)
 
